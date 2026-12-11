@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>뿅뿅 미니게임 파티</title>
+<meta name="claude:search" content="뿅뿅 미니게임 파티는 버튼 하나(스페이스·클릭·터치)로 즐기는 원버튼 미니게임 10종 모음입니다. 닉네임을 만들고 줄넘기, 달리기, 풍선, 떡 쌓기, 벽 타기 등에서 최고 점수와 별을 모아 귀여운 동물 캐릭터 12종을 엽니다. 서버를 켜면 초대 코드로 최대 12명이 모여 힘을 합쳐 열쇠를 들고 문까지 가는 협동 모험과 대결 파티를 할 수 있고, 실시간 랭킹이 갱신됩니다. 밝은 파스텔 색의 캐주얼 아케이드·협동 파티 게임입니다.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='10' width='52' height='50' rx='22' fill='%238BE04E' stroke='%233b2a4a' stroke-width='5'/%3E%3Ccircle cx='24' cy='32' r='4' fill='%233b2a4a'/%3E%3Ccircle cx='40' cy='32' r='4' fill='%233b2a4a'/%3E%3C/svg%3E">
+<style>
+@font-face { font-family: Jua; src: url(fonts/Jua-Regular.ttf) format('truetype'); font-display: swap; }
+:root { --ink: #3b2a4a; --paper: #FFF9EE; --yellow: #FFD93B; --pink: #FF7FA8; --sky: #6EC6FF; --mint: #6FE0B5; --purple: #9B7BFF; }
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { width: 100%; height: 100%; overflow: hidden; touch-action: manipulation; background: #2a1f38; font-family: Jua, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; color: var(--ink); user-select: none; -webkit-user-select: none; }
+#board { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; transform-origin: center; overflow: hidden; background: #7FD4FF; touch-action: none; }
+#cv { position: absolute; inset: 0; width: 1280px; height: 720px; display: block; }
+.scr { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
+.scr.on { display: flex; }
+.scr.dim { background: rgba(59, 42, 74, .5); }
+button, input { font-family: inherit; color: inherit; }
+.btn { position: relative; border: 4px solid var(--ink); border-radius: 20px; background: var(--yellow); box-shadow: 0 6px 0 var(--ink); font-size: 30px; padding: 12px 30px; cursor: pointer; line-height: 1.1; transition: transform .06s, box-shadow .06s; }
+.btn:hover { filter: brightness(1.06); }
+.btn:active { transform: translateY(5px); box-shadow: 0 1px 0 var(--ink); }
+.btn:disabled { filter: grayscale(.8) opacity(.6); cursor: default; }
+.btn.pink { background: var(--pink); color: #fff; } .btn.sky { background: var(--sky); } .btn.mint { background: var(--mint); } .btn.white { background: #fff; } .btn.purple { background: var(--purple); color: #fff; }
+.btn.big { font-size: 38px; padding: 18px 30px; border-radius: 28px; min-width: 290px; }
+.btn.sm { font-size: 22px; padding: 8px 18px; border-radius: 16px; box-shadow: 0 4px 0 var(--ink); }
+.btn small { display: block; font-size: 20px; opacity: .9; margin-top: 4px; }
+.panel { background: var(--paper); border: 5px solid var(--ink); border-radius: 32px; box-shadow: 0 10px 0 var(--ink); padding: 30px 40px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.row { display: flex; gap: 20px; align-items: center; justify-content: center; }
+h2 { font-size: 44px; font-weight: normal; }
+.topbar { position: absolute; left: 0; right: 0; top: 0; height: 90px; display: flex; align-items: center; justify-content: space-between; padding: 0 28px; }
+.topbar h2 { color: #fff; -webkit-text-stroke: 9px var(--ink); paint-order: stroke fill; }
+.pill { background: #fff; border: 4px solid var(--ink); border-radius: 30px; padding: 8px 20px; font-size: 26px; box-shadow: 0 4px 0 var(--ink); }
+
+/* 타이틀 */
+.logo { font-weight: normal; font-size: 108px; color: #fff; -webkit-text-stroke: 18px var(--ink); paint-order: stroke fill; text-shadow: 0 10px 0 var(--ink); letter-spacing: 2px; line-height: 1; text-align: center; margin-top: -120px; }
+.logo span { color: var(--yellow); display: inline-block; animation: bop 1s infinite alternate ease-in-out; }
+.logo span:nth-child(2) { animation-delay: .5s; color: var(--pink); }
+@keyframes bop { from { transform: translateY(0) rotate(-4deg); } to { transform: translateY(-16px) rotate(4deg); } }
+.sub { font-size: 27px; color: #fff; -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; margin-bottom: 8px; }
+#me-pill { position: absolute; left: 22px; top: 18px; display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 4px 18px 4px 8px; font-size: 26px; font-family: inherit; }
+#me-pill canvas { width: 52px; height: 52px; }
+#me-pill small { font-size: 18px; color: #8a7a9c; }
+#online { position: absolute; right: 22px; top: 22px; font-size: 22px; display: none; align-items: center; gap: 8px; }
+#online.on { display: flex; }
+.live { width: 14px; height: 14px; border-radius: 50%; background: #2fd16b; box-shadow: 0 0 0 0 rgba(47, 209, 107, .7); animation: pulse 1.2s infinite; flex: none; }
+@keyframes pulse { to { box-shadow: 0 0 0 12px rgba(47, 209, 107, 0); } }
+#snd { position: absolute; right: 20px; bottom: 18px; display: flex; gap: 10px; z-index: 30; }
+#snd .btn { width: 56px; height: 56px; padding: 0; font-size: 26px; border-radius: 50%; box-shadow: 0 4px 0 var(--ink); background: #fff; }
+#snd .btn.off { background: #bbb; opacity: .7; }
+#quit { position: absolute; left: 20px; bottom: 18px; z-index: 30; display: none; }
+#quit.on { display: block; }
+
+/* 게임 고르기 */
+#grid { display: grid; grid-template-columns: repeat(5, 226px); gap: 18px; margin-top: 70px; }
+.card { height: 262px; border: 5px solid var(--ink); border-radius: 26px; background: var(--paper); box-shadow: 0 8px 0 var(--ink); cursor: pointer; overflow: hidden; display: flex; flex-direction: column; align-items: center; transition: transform .08s; }
+.card:hover { transform: translateY(-6px); }
+.card:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--ink); }
+.card .ic { width: 100%; height: 118px; display: flex; align-items: center; justify-content: center; font-size: 68px; border-bottom: 5px solid var(--ink); }
+.card .nm { font-size: 30px; margin-top: 10px; }
+.card .bs { font-size: 21px; color: #8a7a9c; margin-top: 2px; }
+.stars { font-size: 30px; letter-spacing: 4px; margin-top: 2px; color: #d9d0e4; }
+.stars b { color: #FFB800; font-weight: normal; -webkit-text-stroke: 1.5px var(--ink); }
+
+/* 캐릭터 */
+#chargrid { display: grid; grid-template-columns: repeat(6, 170px); gap: 16px; margin-top: 60px; }
+.cc { height: 216px; border: 5px solid var(--ink); border-radius: 24px; background: var(--paper); box-shadow: 0 6px 0 var(--ink); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 26px; position: relative; }
+.cc.sel { background: #FFF0A8; outline: 6px solid var(--pink); outline-offset: 3px; }
+.cc.lock { background: #cfc6da; cursor: default; }
+.cc.lock canvas { filter: brightness(0) opacity(.45); }
+.cc .need { font-size: 20px; color: #6b5a80; }
+
+/* 안내 · 결과 */
+.gicon { width: 130px; height: 130px; border-radius: 34px; border: 5px solid var(--ink); display: flex; align-items: center; justify-content: center; font-size: 76px; margin-top: -90px; box-shadow: 0 6px 0 var(--ink); }
+.how { font-size: 27px; text-align: center; max-width: 640px; line-height: 1.4; }
+.ctl { font-size: 24px; background: #FFE9A8; border: 3px solid var(--ink); border-radius: 14px; padding: 8px 18px; text-align: center; }
+.keys { font-size: 20px; color: #8a7a9c; }
+.bigscore { font-size: 92px; line-height: 1; }
+.rec { font-size: 30px; color: #fff; background: var(--pink); border: 4px solid var(--ink); border-radius: 16px; padding: 4px 18px; transform: rotate(-4deg); animation: bop 0.5s infinite alternate; }
+
+/* 닉네임 · 멀티 */
+input.inp { font-size: 32px; border: 4px solid var(--ink); border-radius: 18px; padding: 10px 18px; width: 300px; text-align: center; background: #fff; outline: none; user-select: text; -webkit-user-select: text; }
+input.inp:focus { border-color: var(--pink); }
+.lbl { font-size: 24px; color: #6b5a80; }
+.err { font-size: 22px; color: #E03131; min-height: 26px; text-align: center; max-width: 620px; }
+.sep { width: 100%; height: 4px; background: #e6dcc8; border-radius: 2px; }
+#lobbyL { position: absolute; left: 30px; top: 100px; width: 340px; height: 500px; padding: 16px; gap: 6px; }
+#lobbyR { position: absolute; left: 390px; top: 100px; width: 860px; height: 500px; padding: 22px; }
+#code { font-size: 66px; letter-spacing: 6px; line-height: 1; color: var(--pink); -webkit-text-stroke: 3px var(--ink); user-select: text; -webkit-user-select: text; }
+#qr { width: 150px; height: 150px; background: #fff; border: 4px solid var(--ink); border-radius: 14px; padding: 6px; }
+#qr svg, #qr img { width: 100%; height: 100%; display: block; }
+#share { font-size: 17px; text-align: center; word-break: break-all; user-select: text; -webkit-user-select: text; line-height: 1.25; color: #6b5a80; }
+#slots { display: grid; grid-template-columns: repeat(6, 124px); gap: 12px; }
+.slot { height: 190px; border: 4px dashed #cbbfd9; border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 22px; color: #b3a6c4; position: relative; }
+.slot.in { border: 4px solid var(--ink); background: #fff; color: var(--ink); }
+.slot.me { background: #FFF0A8; cursor: pointer; }
+.slot .crown { position: absolute; top: -18px; font-size: 30px; }
+.slot .tap { font-size: 15px; color: #8a7a9c; }
+#lobbyB { position: absolute; left: 30px; right: 170px; bottom: 26px; height: 78px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.seg { display: flex; align-items: center; gap: 8px; font-size: 26px; color: #fff; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; }
+.seg .btn { -webkit-text-stroke: 0; color: var(--ink); min-width: 64px; padding: 8px 14px; font-size: 25px; background: #fff; }
+.seg .btn.on { background: var(--yellow); }
+#mscore { position: absolute; right: 12px; top: 12px; width: 206px; display: none; flex-direction: column; gap: 3px; z-index: 20; pointer-events: none; }
+#mscore.on { display: flex; }
+#mscore .r { display: flex; align-items: center; gap: 6px; background: rgba(59, 42, 74, .8); color: #fff; border-radius: 12px; padding: 2px 9px; font-size: 19px; height: 27px; }
+#mscore .r.me { background: rgba(255, 127, 168, .95); }
+#mscore .r.out { opacity: .55; }
+#mscore .r i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; flex: none; }
+#mscore .r b { flex: 1; font-weight: normal; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rtab { width: 720px; display: flex; flex-direction: column; gap: 5px; }
+.rtab .r { display: flex; align-items: center; gap: 12px; font-size: 25px; background: #fff; border: 3px solid var(--ink); border-radius: 14px; padding: 2px 16px; height: 38px; }
+.rtab .r.me { background: #FFF0A8; }
+.rtab .r .rk { width: 62px; white-space: nowrap; } .rtab .r .n { flex: 1; text-align: left; display: flex; align-items: center; gap: 8px; overflow: hidden; white-space: nowrap; }
+.rtab .r .n i { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--ink); flex: none; }
+.rtab .r .sc { width: 150px; text-align: right; white-space: nowrap; } .rtab .r .pt { width: 70px; text-align: right; color: #E64980; } .rtab .r .tt { width: 110px; text-align: right; white-space: nowrap; }
+.rtab .hd { font-size: 19px; color: #8a7a9c; display: flex; gap: 12px; padding: 0 19px; }
+.rtab .hd span:nth-child(1) { width: 62px; } .rtab .hd span:nth-child(2) { flex: 1; text-align: left; } .rtab .hd span:nth-child(3) { width: 150px; text-align: right; } .rtab .hd span:nth-child(4) { width: 70px; text-align: right; } .rtab .hd span:nth-child(5) { width: 110px; text-align: right; }
+#podium { display: flex; align-items: flex-end; gap: 14px; height: 300px; }
+.pod { display: flex; flex-direction: column; align-items: center; font-size: 26px; }
+.pod .st { width: 170px; border: 5px solid var(--ink); border-bottom: none; border-radius: 18px 18px 0 0; display: flex; align-items: flex-start; justify-content: center; font-size: 46px; padding-top: 6px; }
+.pod .pts { font-size: 20px; color: #6b5a80; }
+#rest { display: grid; grid-template-columns: repeat(3, 230px); gap: 6px 14px; font-size: 21px; }
+#rest div { background: #fff; border: 3px solid var(--ink); border-radius: 12px; padding: 2px 12px; display: flex; justify-content: space-between; }
+
+/* 랭킹 */
+#ranktabs { position: absolute; left: 28px; top: 96px; width: 250px; bottom: 24px; display: flex; flex-direction: column; gap: 7px; }
+#ranktabs .btn { font-size: 21px; padding: 5px 12px; border-radius: 14px; box-shadow: 0 3px 0 var(--ink); background: #fff; text-align: left; white-space: nowrap; }
+#ranktabs .btn.on { background: var(--yellow); }
+#rankpanel { position: absolute; left: 296px; right: 28px; top: 96px; bottom: 24px; padding: 14px 22px; gap: 6px; justify-content: flex-start; }
+#rankhead { width: 100%; display: flex; align-items: center; justify-content: space-between; font-size: 28px; }
+#rankhead .lv { display: flex; align-items: center; gap: 8px; font-size: 20px; color: #2b9a55; }
+#ranklist { width: 100%; flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; padding-right: 6px; touch-action: pan-y; }
+#ranklist .r { display: flex; align-items: center; gap: 12px; font-size: 24px; background: #fff; border: 3px solid var(--ink); border-radius: 14px; padding: 2px 16px; min-height: 40px; flex: none; }
+#ranklist .r.me { background: #FFF0A8; }
+#ranklist .r.top1 { background: #FFE27A; } #ranklist .r.top2 { background: #E9ECF2; } #ranklist .r.top3 { background: #F3CFA8; }
+#ranklist .r.flash { animation: flash 1.2s; }
+@keyframes flash { 0% { transform: scale(1.04); box-shadow: 0 0 0 6px var(--pink); } 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 127, 168, 0); } }
+#ranklist .rk { width: 58px; white-space: nowrap; } #ranklist .n { flex: 1; display: flex; align-items: center; gap: 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#ranklist .n i { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--ink); flex: none; }
+#ranklist .sc { white-space: nowrap; text-align: right; } #ranklist .ex { font-size: 18px; color: #8a7a9c; white-space: nowrap; }
+#ranklist .empty { font-size: 24px; color: #8a7a9c; text-align: center; margin-top: 60px; line-height: 1.6; }
+#rankmine { font-size: 22px; color: #6b5a80; }
+
+/* 협동 모험 */
+#cbar { position: absolute; right: 14px; top: 14px; display: none; gap: 10px; z-index: 30; }
+#cbar.on { display: flex; }
+#pad { position: absolute; inset: 0; display: none; z-index: 25; pointer-events: none; }
+#pad.on { display: block; }
+#pad .pb { position: absolute; bottom: 26px; width: 120px; height: 120px; border-radius: 50%; border: 5px solid var(--ink); background: rgba(255, 255, 255, .6); font-size: 52px; display: flex; align-items: center; justify-content: center; pointer-events: auto; touch-action: none; }
+#pad .pb.act { background: var(--yellow); transform: scale(.94); }
+#pad .pb[data-k=l] { left: 26px; } #pad .pb[data-k=r] { left: 166px; } #pad .pb[data-k=j] { right: 26px; width: 140px; height: 140px; }
+.team { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; max-width: 760px; }
+.team div { display: flex; flex-direction: column; align-items: center; font-size: 19px; width: 86px; }
+
+#toast { position: absolute; left: 50%; top: 40px; transform: translateX(-50%); background: var(--ink); color: #fff; font-size: 26px; padding: 12px 28px; border-radius: 20px; display: none; z-index: 50; white-space: nowrap; }
+#toast.on { display: block; }
+#news { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: rgba(255, 255, 255, .95); border: 4px solid var(--ink); font-size: 22px; padding: 6px 22px; border-radius: 20px; display: none; z-index: 40; white-space: nowrap; pointer-events: none; }
+#news.on { display: block; animation: newsin .35s; }
+@keyframes newsin { from { transform: translate(-50%, 60px); } to { transform: translate(-50%, 0); } }
+#rot { position: fixed; left: 0; right: 0; bottom: 8%; text-align: center; color: #fff; font-size: 18px; opacity: .8; display: none; pointer-events: none; }
+@media (orientation: portrait) { #rot { display: block; } }
+</style>
+</head>
+<body>
+<div id="board">
+  <canvas id="cv" width="1280" height="720"></canvas>
+
+  <section id="s-nick" class="scr dim">
+    <div class="panel" style="min-width:600px">
+      <canvas id="n-char" width="150" height="150" style="margin-top:-100px"></canvas>
+      <h2 id="n-title">반가워요! 닉네임을 정해 주세요</h2>
+      <p class="lbl">랭킹과 멀티 방에서 이 이름으로 보여요.</p>
+      <input class="inp" id="n-name" maxlength="8" placeholder="닉네임 (8자까지)" autocomplete="off" style="width:380px">
+      <div class="err" id="n-err"></div>
+      <button class="btn pink" data-act="nickok" style="min-width:300px">시작하기!</button>
+    </div>
+  </section>
+
+  <section id="s-title" class="scr">
+    <button class="pill" id="me-pill" data-act="nick"></button>
+    <div class="pill" id="online"><span class="live"></span><span id="online-n">지금 1명 접속 중</span></div>
+    <h1 class="logo"><span>뿅</span><span>뿅</span> 미니게임 파티</h1>
+    <p class="sub">버튼 하나 미니게임 10종 · 12명 협동 모험 · 실시간 랭킹</p>
+    <div class="row">
+      <button class="btn big" data-act="solo">혼자 하기<small>미니게임 10종</small></button>
+      <button class="btn big pink" data-act="multi">친구랑 하기<small>협동 · 대결 (최대 12명)</small></button>
+    </div>
+    <div class="row"><button class="btn purple" data-act="rank">🏆 실시간 랭킹</button><button class="btn sky" data-act="chars">캐릭터 고르기</button></div>
+  </section>
+
+  <section id="s-select" class="scr">
+    <div class="topbar"><button class="btn sm white" data-act="home">← 처음으로</button><h2>미니게임 고르기</h2><div class="pill" id="starsum">⭐ 0 / 30</div></div>
+    <div id="grid"></div>
+  </section>
+
+  <section id="s-chars" class="scr">
+    <div class="topbar"><button class="btn sm white" data-act="home">← 처음으로</button><h2>캐릭터 고르기</h2><div class="pill" id="starsum2">⭐ 0 / 30</div></div>
+    <div id="chargrid"></div>
+  </section>
+
+  <section id="s-rank" class="scr">
+    <div class="topbar"><button class="btn sm white" data-act="home">← 처음으로</button><h2>실시간 랭킹</h2><div class="pill" id="rank-online" style="font-size:22px;display:flex;align-items:center;gap:8px"><span class="live"></span><span>LIVE</span></div></div>
+    <div id="ranktabs"></div>
+    <div class="panel" id="rankpanel">
+      <div id="rankhead"><span id="ranktitle"></span><span id="rankmine"></span></div>
+      <div id="ranklist"></div>
+    </div>
+  </section>
+
+  <section id="s-intro" class="scr dim">
+    <div class="panel" style="min-width:620px">
+      <div class="gicon" id="i-icon"></div>
+      <h2 id="i-name"></h2>
+      <p class="how" id="i-how"></p>
+      <p class="ctl" id="i-ctl"></p>
+      <p class="keys">버튼 = 스페이스바 · 마우스 클릭 · 화면 터치</p>
+      <div class="stars" id="i-stars"></div>
+      <div class="row"><button class="btn white" data-act="list">목록</button><button class="btn" data-act="go" style="min-width:240px">시작!</button></div>
+    </div>
+  </section>
+
+  <section id="s-result" class="scr dim">
+    <div class="panel" style="min-width:560px;gap:12px">
+      <h2 id="r-name"></h2>
+      <div class="rec" id="r-rec">신기록!</div>
+      <div class="bigscore" id="r-score">0</div>
+      <div class="lbl" id="r-best"></div>
+      <div class="stars" id="r-stars" style="font-size:54px"></div>
+      <div class="lbl" id="r-rank" style="color:#7048e8"></div>
+      <div class="lbl" id="r-unlock" style="color:#E64980"></div>
+      <div class="row"><button class="btn white" data-act="list">목록</button><button class="btn" data-act="go" style="min-width:240px">다시 하기</button></div>
+    </div>
+  </section>
+
+  <section id="s-mp" class="scr dim">
+    <div class="panel" style="min-width:640px">
+      <h2>친구랑 하기</h2>
+      <p class="lbl" id="m-who"></p>
+      <button class="btn pink" data-act="create" style="min-width:420px">새 방 만들기<small>초대 코드가 만들어져요</small></button>
+      <div class="sep"></div>
+      <div class="lbl">초대 코드를 받았다면</div>
+      <div class="row"><input class="inp" id="m-code" maxlength="6" placeholder="초대 코드 6자리" autocomplete="off" autocapitalize="characters" style="width:290px;text-transform:uppercase"><button class="btn sky" data-act="join">참가하기</button></div>
+      <div class="err" id="m-err"></div>
+      <button class="btn sm white" data-act="home">← 처음으로</button>
+    </div>
+  </section>
+
+  <section id="s-lobby" class="scr">
+    <div class="topbar"><button class="btn sm white" data-act="leave">← 방 나가기</button><h2>파티 대기실</h2><div class="pill" id="l-count">1 / 12명</div></div>
+    <div class="panel" id="lobbyL">
+      <div class="lbl">초대 코드</div>
+      <div id="code">······</div>
+      <button class="btn sm mint" data-act="copy">🔗 초대 링크 복사</button>
+      <div id="qr"></div>
+      <div id="share"></div>
+    </div>
+    <div class="panel" id="lobbyR"><div id="slots"></div><div class="lbl" id="l-hint" style="font-size:21px;text-align:center"></div></div>
+    <div id="lobbyB">
+      <div class="seg" id="l-mode"></div>
+      <div class="seg" id="l-rounds"></div>
+      <div class="sub" id="l-wait" style="margin:0;font-size:24px"></div>
+      <button class="btn big pink" id="l-start" data-act="mstart" style="padding:14px 34px;min-width:0">시작!</button>
+    </div>
+  </section>
+
+  <section id="s-mround" class="scr dim">
+    <div class="panel" style="min-width:640px">
+      <div class="gicon" id="mr-icon"></div>
+      <div class="pill" id="mr-round">ROUND 1 / 5</div>
+      <h2 id="mr-name"></h2>
+      <p class="how" id="mr-how"></p>
+      <p class="ctl" id="mr-ctl"></p>
+      <p class="keys">버튼 = 스페이스바 · 마우스 클릭 · 화면 터치</p>
+    </div>
+  </section>
+
+  <section id="s-mwait" class="scr dim">
+    <div class="panel"><h2>게임이 진행 중이에요</h2><p class="how">다음 판부터 함께할 수 있어요. 잠시만 기다려 주세요!</p><button class="btn sm white" data-act="leave">← 방 나가기</button></div>
+  </section>
+
+  <section id="s-mresult" class="scr dim">
+    <div class="panel" style="padding:20px 34px;gap:10px">
+      <h2 id="mres-title" style="font-size:36px"></h2>
+      <div class="rtab" id="mres-tab"></div>
+      <div class="lbl" id="mres-next"></div>
+    </div>
+  </section>
+
+  <section id="s-final" class="scr dim">
+    <div class="panel" style="padding:20px 40px;gap:12px">
+      <h2>🏆 최종 순위 🏆</h2>
+      <div id="podium"></div>
+      <div id="rest"></div>
+      <div class="row"><button class="btn pink" id="f-lobby" data-act="tolobby">대기실로 돌아가기</button><span class="lbl" id="f-wait">방장이 대기실로 돌아가기를 기다리는 중…</span></div>
+    </div>
+  </section>
+
+  <section id="s-cend" class="scr dim">
+    <div class="panel" style="padding:24px 44px;gap:12px">
+      <h2>🎉 모험 성공! 🎉</h2>
+      <div class="team" id="ce-team"></div>
+      <div class="bigscore" id="ce-time" style="font-size:84px">0:00.0</div>
+      <div class="lbl" id="ce-info"></div>
+      <div class="rec" id="ce-rank" style="animation:none;transform:none"></div>
+      <div class="row"><button class="btn pink" id="ce-lobby" data-act="tolobby">대기실로 돌아가기</button><span class="lbl" id="ce-wait">방장이 대기실로 돌아가기를 기다리는 중…</span></div>
+    </div>
+  </section>
+
+  <div id="mscore"></div>
+  <div id="cbar"><button class="btn sm white" id="c-restart" data-act="crestart">↻ 이 스테이지 다시</button><button class="btn sm white" data-act="leave">✕ 나가기</button></div>
+  <div id="pad"><div class="pb" data-k="l">◀</div><div class="pb" data-k="r">▶</div><div class="pb" data-k="j">⬆</div></div>
+  <button class="btn sm white" id="quit" data-act="quit">✕ 그만하기</button>
+  <div id="snd"><button class="btn" id="b-sfx" title="효과음">🔊</button><button class="btn" id="b-bgm" title="음악">🎵</button></div>
+  <div id="news"></div>
+  <div id="toast"></div>
+</div>
+<div id="rot">휴대폰을 가로로 돌리면 더 크게 보여요</div>
+<script src="js/qrcode.js"></script>
+<script src="js/core.js"></script>
+<script src="js/games.js"></script>
+<script src="js/coop.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
