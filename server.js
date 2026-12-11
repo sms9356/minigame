@@ -1,0 +1,449 @@
+'use strict';
+// 뿅뿅 미니게임 파티 — 정적 파일 + 실시간 랭킹 + 멀티(초대 코드 방, 최대 12명: 협동 모험 / 대결 파티)
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const { WebSocketServer } = require('ws');
+const Coop = require('./public/js/coop.js');
+
+const PORT = +process.env.PORT || 3000;
+const PUB = path.join(__dirname, 'public');
+const DATA = process.env.PYONG_DATA || path.join(__dirname, 'data');
+const RANK_FILE = path.join(DATA, 'rank.json');
+const MAX = 12;
+const MAX_CONN = 400, MAX_ROOMS = 150, MAX_MSG_PER_SEC = 60;   // 공개 서버용 안전 한도
+const PTS = [12, 10, 8, 7, 6, 5, 4, 3, 2, 1, 1, 1];           // 대결 파티: 라운드 순위별 승점
+const SOLO_PTS = [100, 80, 65, 55, 50, 45, 40, 35, 30, 25];    // 종합 랭킹: 게임별 순위 점수
+const INTRO_MS = 6500, RESULT_MS = 8000, CLEAR_MS = 3800;
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';        // 헷갈리는 0/O, 1/I 제외
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.ttf': 'font/ttf', '.woff2': 'font/woff2',
+  '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json',
+};
+
+function lanIPs() {
+  const out = [];
+  for (const list of Object.values(os.networkInterfaces()))
+    for (const n of list || []) if (n.family === 'IPv4' && !n.internal) out.push(n.address);
+  return out;
+}
+
+const server = http.createServer((req, res) => {
+  let url;
+  try { url = new URL(req.url, 'http://x'); } catch (e) { res.writeHead(400); return res.end(); }
+  if (url.pathname === '/healthz') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok'); }
+  if (url.pathname === '/api/info') {
+    const local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host || '');
+    res.writeHead(200, { 'content-type': 'application/json' });
+    return res.end(JSON.stringify({ ips: local ? lanIPs() : [], port: server.address().port, max: MAX }));
+  }
+  let p;
+  try { p = decodeURIComponent(url.pathname); } catch (e) { res.writeHead(400); return res.end(); }
+  if (p === '/') p = '/index.html';
+  const file = path.normalize(path.join(PUB, p));
+  if (!file.startsWith(PUB + path.sep)) { res.writeHead(403); return res.end(); }
+  fs.readFile(file, (err, buf) => {
+    if (err) { res.writeHead(404); return res.end('not found'); }
+    res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': path.extname(file) === '.ttf' ? 'public, max-age=2592000' : 'no-cache' });
+    res.end(buf);
+  });
+});
+
+const wss = new WebSocketServer({ server, maxPayload: 4096 });
+wss.on('error', () => {}); // 포트 충돌 같은 서버 오류는 아래 server.on('error')에서 처리
+function send(ws, o) { if (ws.readyState === 1) ws.send(JSON.stringify(o)); }
+function castAll(o) { const s = JSON.stringify(o); for (const ws of wss.clients) if (ws.readyState === 1) ws.send(s); }
+function cleanName(s) {
+  s = String(s || '').replace(/[\u0000-\u001f<>&"']/g, '').trim().slice(0, 8);
+  return s || '손님';
+}
+
+// ───────── 실시간 랭킹 ─────────
+let rank = { solo: {}, coop: [] };
+try {
+  const o = JSON.parse(fs.readFileSync(RANK_FILE, 'utf8'));
+  if (o && typeof o.solo === 'object' && Array.isArray(o.coop)) rank = o;
+} catch (e) { }
+// 무료 호스팅은 서버가 다시 켜질 때 디스크가 비워진다. 환경 변수로 Upstash Redis(REST) 주소·토큰을 주면
+// 랭킹을 거기에도 저장해서 재시작 뒤에도 기록이 남는다. 없으면 파일에만 저장한다.
+const KV_URL = (process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/+$/, ''), KV_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
+const KV_KEY = process.env.PYONG_KV_KEY || 'pyong:rank';
+let kvReady = false, kvDirty = false, kvBusy = false, kvT = null;
+async function kv(cmd) {
+  const r = await fetch(KV_URL, { method: 'POST', headers: { authorization: 'Bearer ' + KV_TOKEN, 'content-type': 'application/json' }, body: JSON.stringify(cmd), signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return (await r.json()).result;
+}
+function mergeRank(o) { // 양쪽 기록을 합친다: 사람마다 더 높은 점수, 협동 기록은 겹치지 않게
+  if (!o || typeof o.solo !== 'object' || !o.solo || !Array.isArray(o.coop)) return;
+  for (const [game, tbl] of Object.entries(o.solo)) {
+    if (!/^[a-z]{2,12}$/.test(game) || !tbl || typeof tbl !== 'object') continue;
+    const mine = rank.solo[game] || (rank.solo[game] = {});
+    for (const [uid, e] of Object.entries(tbl)) if (e && typeof e.score === 'number' && (!mine[uid] || mine[uid].score < e.score)) mine[uid] = e;
+  }
+  const seen = new Set(rank.coop.map(r => r.at + ':' + r.ms));
+  for (const r of o.coop) if (r && Array.isArray(r.names) && !seen.has(r.at + ':' + r.ms)) rank.coop.push(r);
+  rank.coop.sort((a, b) => a.ms - b.ms || a.at - b.at);
+  if (rank.coop.length > 200) rank.coop.length = 200;
+}
+async function kvLoad() {
+  try {
+    const v = await kv(['GET', KV_KEY]);
+    if (v) mergeRank(JSON.parse(v));
+    kvReady = true;
+    console.log('  랭킹 저장소 연결됨' + (v ? ' (기존 기록을 불러왔어요)' : ' (아직 비어 있어요)'));
+    pushBoards(['total', 'coop', ...Object.keys(rank.solo)]);
+    if (kvDirty) kvSave();
+  } catch (e) { console.error('  랭킹 저장소를 읽지 못했어요. 30초 뒤 다시 시도합니다: ' + e.message); setTimeout(kvLoad, 30000).unref(); }
+}
+async function kvSave() { // 불러오기에 성공하기 전에는 덮어쓰지 않는다 (기존 기록 보호)
+  if (!KV_URL) return;
+  kvDirty = true;
+  if (!kvReady || kvBusy) return;
+  kvBusy = true; kvDirty = false;
+  try { await kv(['SET', KV_KEY, JSON.stringify(rank)]); }
+  catch (e) { kvDirty = true; console.error('  랭킹 저장 실패(다시 시도합니다): ' + e.message); }
+  kvBusy = false;
+  if (kvDirty) { clearTimeout(kvT); kvT = setTimeout(kvSave, 15000); }
+}
+let saveT = null;
+function saveRank() {
+  clearTimeout(saveT);
+  saveT = setTimeout(() => {
+    fs.mkdir(DATA, { recursive: true }, () => fs.writeFile(RANK_FILE + '.tmp', JSON.stringify(rank), err => { if (!err) fs.rename(RANK_FILE + '.tmp', RANK_FILE, () => {}); }));
+  }, 400);
+  if (KV_URL) { kvDirty = true; clearTimeout(kvT); kvT = setTimeout(kvSave, 2500); }
+}
+if (KV_URL) kvLoad();
+process.on('SIGTERM', async () => { // 호스팅이 서버를 내릴 때: 아직 못 보낸 기록을 마저 저장
+  try { if (KV_URL && kvReady && kvDirty) await kv(['SET', KV_KEY, JSON.stringify(rank)]); } catch (e) { }
+  process.exit(0);
+});
+function soloAll(game) {
+  return Object.entries(rank.solo[game] || {}).map(([uid, e]) => ({ uid, name: e.name, ci: e.ci, score: e.score, at: e.at }))
+    .sort((a, b) => b.score - a.score || a.at - b.at);
+}
+function totalAll() {
+  const tot = {};
+  for (const game of Object.keys(rank.solo)) soloAll(game).forEach((r, i) => {
+    const t = tot[r.uid] || (tot[r.uid] = { uid: r.uid, name: r.name, ci: r.ci, score: 0, n: 0, at: 0 });
+    t.score += i < 10 ? SOLO_PTS[i] : i < 20 ? 20 : 10; t.n++; t.at = Math.max(t.at, r.at);
+  });
+  return Object.values(tot).sort((a, b) => b.score - a.score || a.at - b.at);
+}
+function boardFor(board, uid) {
+  if (board === 'coop') return rank.coop.slice(0, 50).map(r => ({ names: r.names, n: r.n, ms: r.ms, deaths: r.deaths, me: !!uid && (r.uids || []).includes(uid) }));
+  const all = board === 'total' ? totalAll() : soloAll(board);
+  const rows = all.slice(0, 50).map(r => ({ name: r.name, ci: r.ci, score: r.score, n: r.n, me: r.uid === uid }));
+  const mine = all.findIndex(r => r.uid === uid);
+  return { rows, mine: mine + 1, of: all.length };
+}
+function sendBoard(ws) {
+  if (!ws.sub) return;
+  const b = boardFor(ws.sub, ws.user && ws.user.uid);
+  send(ws, ws.sub === 'coop' ? { t: 'board', board: 'coop', rows: b } : { t: 'board', board: ws.sub, rows: b.rows, mine: b.mine, of: b.of });
+}
+function pushBoards(list) { for (const ws of wss.clients) if (ws.sub && list.includes(ws.sub)) sendBoard(ws); }
+let onlineT = null;
+function pushOnline() { clearTimeout(onlineT); onlineT = setTimeout(() => castAll({ t: 'online', n: wss.clients.size }), 150); }
+
+// ───────── 방 ─────────
+const rooms = new Map();
+let nextId = 1;
+function mkCode() {
+  let c;
+  do { c = ''; for (let i = 0; i < 6; i++) c += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]; } while (rooms.has(c));
+  return c;
+}
+function cast(room, o) {
+  const s = JSON.stringify(o);
+  for (const p of room.players) if (p.ws.readyState === 1) p.ws.send(s);
+}
+function roomInfo(room) {
+  return {
+    t: 'room', code: room.code, state: room.state, host: room.host, mode: room.mode, rounds: room.rounds,
+    n: room.n, of: room.order.length,
+    players: room.players.map(p => ({ id: p.id, name: p.name, ci: p.ci, slot: p.slot, total: p.total, playing: p.playing })),
+  };
+}
+function freeSlot(room) {
+  for (let i = 0; i < MAX; i++) if (!room.players.some(p => p.slot === i)) return i;
+  return -1;
+}
+function freeChar(room, want, selfId) {
+  const used = new Set(room.players.filter(p => p.id !== selfId).map(p => p.ci));
+  want = ((want | 0) % MAX + MAX) % MAX;
+  for (let k = 0; k < MAX; k++) { const c = (want + k) % MAX; if (!used.has(c)) return c; }
+  return want;
+}
+function addPlayer(room, ws) {
+  const u = ws.user || { uid: '', name: '손님', ci: 0 };
+  const p = {
+    id: nextId++, ws, uid: u.uid, name: u.name, ci: 0, slot: freeSlot(room), total: 0,
+    playing: false, done: false, score: 0, a: 0, b: 0, dead: false,
+  };
+  p.ci = freeChar(room, u.ci, p.id);
+  room.players.push(p);
+  ws.room = room; ws.player = p;
+  if (!room.host) room.host = p.id;
+  send(ws, { t: 'joined', id: p.id, code: room.code });
+  cast(room, roomInfo(room));
+}
+function stopTimers(room) { clearTimeout(room.timer); clearInterval(room.tick); room.timer = room.tick = null; }
+
+// ── 대결 파티 ──
+function startRound(room) {
+  if (!rooms.has(room.code) || !room.players.length) return;
+  const [game, cap] = room.order[room.n];
+  room.n++;
+  room.state = 'play';
+  room.seed = (Math.random() * 2147483647) | 0;
+  for (const p of room.players) { p.playing = true; p.done = false; p.score = 0; p.a = 0; p.b = 0; p.dead = false; }
+  cast(room, roomInfo(room));
+  cast(room, { t: 'round', n: room.n, of: room.order.length, game, seed: room.seed, delay: INTRO_MS, cap });
+  stopTimers(room);
+  room.timer = setTimeout(() => endRound(room), INTRO_MS + cap * 1000 + 2500);
+  room.tick = setInterval(() => {
+    cast(room, { t: 'sts', p: room.players.filter(p => p.playing).map(p => [p.id, p.score, p.a, p.b, p.dead ? 1 : 0]) });
+  }, 100);
+}
+function checkAllDone(room) {
+  if (room.state !== 'play') return;
+  const ps = room.players.filter(p => p.playing);
+  if (ps.length && ps.every(p => p.done)) endRound(room);
+}
+function endRound(room) {
+  if (room.state !== 'play') return;
+  stopTimers(room);
+  const ps = room.players.filter(p => p.playing).sort((x, y) => y.score - x.score);
+  let rk = 0, prev = null;
+  const rows = ps.map((p, i) => {
+    if (p.score !== prev) { rk = i; prev = p.score; }
+    const pts = PTS[rk] || 1;
+    p.total += pts;
+    return { id: p.id, score: p.score, rank: rk + 1, pts, total: p.total };
+  });
+  const last = room.n >= room.order.length;
+  room.state = last ? 'final' : 'result';
+  cast(room, { t: 'result', n: room.n, of: room.order.length, rows, last, next: RESULT_MS });
+  cast(room, roomInfo(room));
+  if (!last) room.timer = setTimeout(() => startRound(room), RESULT_MS);
+}
+
+// ── 협동 모험 (서버가 물리를 돌리고 30Hz로 상태를 보낸다) ──
+function coopStage(room, stage) {
+  if (!rooms.has(room.code) || !room.players.length) return;
+  stopTimers(room);
+  room.state = 'coop'; room.stage = stage;
+  for (const p of room.players) p.playing = true;
+  room.sim = Coop.createSim(stage, room.players.map(p => p.id));
+  room.acc = 0; room.last = Date.now();
+  cast(room, roomInfo(room));
+  cast(room, { t: 'cstage', stage, of: Coop.COUNT, n: room.players.length, name: room.sim.L.name, hint: room.sim.L.hint, total: Math.round(room.cticks * 1000 / 60) });
+}
+function coopTick() {
+  const now = Date.now();
+  for (const room of rooms.values()) {
+    if (room.state !== 'coop' || !room.sim) continue;
+    room.acc += Math.min(250, now - room.last); room.last = now;
+    let n = 0;
+    while (room.acc >= 1000 / 60 && n < 8) {
+      room.acc -= 1000 / 60; n++;
+      Coop.step(room.sim);
+      if (room.sim.tick % 2 === 0 || room.sim.cleared) { const s = Coop.snapshot(room.sim); s.t = 'cs'; cast(room, s); }
+      if (room.sim.cleared) { coopClear(room); break; }
+    }
+  }
+}
+setInterval(coopTick, 8);
+function coopClear(room) {
+  const sim = room.sim, ms = Math.round(sim.tick * 1000 / 60);
+  room.cticks += sim.tick; room.cdeaths += sim.deaths; room.sim = null;
+  const last = room.stage + 1 >= Coop.COUNT, total = Math.round(room.cticks * 1000 / 60);
+  room.state = last ? 'coopend' : 'coopclear';
+  cast(room, { t: 'cclear', stage: room.stage, of: Coop.COUNT, ms, total, last });
+  if (!last) { room.timer = setTimeout(() => coopStage(room, room.stage + 1), CLEAR_MS); cast(room, roomInfo(room)); return; }
+  const entry = { names: room.players.map(p => p.name), uids: room.players.map(p => p.uid).filter(Boolean), n: room.players.length, ms: total, deaths: room.cdeaths, at: Date.now() };
+  rank.coop.push(entry);
+  rank.coop.sort((a, b) => a.ms - b.ms || a.at - b.at);
+  if (rank.coop.length > 200) rank.coop.length = 200;
+  const place = rank.coop.indexOf(entry) + 1;
+  saveRank();
+  cast(room, roomInfo(room));
+  cast(room, { t: 'cend', ms: total, deaths: room.cdeaths, place, of: rank.coop.length, n: entry.n });
+  pushBoards(['coop']);
+  if (place >= 1 && place <= 10) castAll({ t: 'news', kind: 'coop', name: entry.names.slice(0, 3).join('·') + (entry.n > 3 ? ' 외 ' + (entry.n - 3) + '명' : ''), ms: total, place });
+}
+
+function toLobby(room) {
+  stopTimers(room);
+  room.state = 'lobby'; room.n = 0; room.order = []; room.sim = null;
+  for (const p of room.players) { p.total = 0; p.playing = false; p.done = false; }
+  cast(room, roomInfo(room));
+}
+function leave(ws) {
+  const room = ws.room, p = ws.player;
+  if (!room || !p) return;
+  ws.room = ws.player = null;
+  room.players = room.players.filter(q => q !== p);
+  if (!room.players.length) { stopTimers(room); rooms.delete(room.code); return; }
+  if (room.host === p.id) room.host = room.players[0].id;
+  if (room.sim) Coop.removePlayer(room.sim, p.id);
+  cast(room, roomInfo(room));
+  checkAllDone(room);
+}
+
+const HANDLERS = {
+  hello(ws, m) {
+    const uid = /^[a-z0-9]{8,32}$/.test(String(m.uid)) ? String(m.uid) : '';
+    ws.user = { uid, name: cleanName(m.name), ci: ((m.ci | 0) % 12 + 12) % 12 };
+    if (uid) { // 닉네임·캐릭터를 바꾸면 랭킹에도 반영
+      let changed = false;
+      for (const tbl of Object.values(rank.solo)) { const e = tbl[uid]; if (e && (e.name !== ws.user.name || e.ci !== ws.user.ci)) { e.name = ws.user.name; e.ci = ws.user.ci; changed = true; } }
+      if (changed) { saveRank(); pushBoards(['total', ...Object.keys(rank.solo)]); }
+    }
+    if (ws.player && ws.room && ws.room.state === 'lobby') { ws.player.name = ws.user.name; cast(ws.room, roomInfo(ws.room)); }
+    send(ws, { t: 'online', n: wss.clients.size });
+  },
+  sub(ws, m) {
+    const b = String(m.board || '');
+    ws.sub = /^[a-z]{2,12}$/.test(b) ? b : null;
+    sendBoard(ws);
+  },
+  unsub(ws) { ws.sub = null; },
+  score(ws, m) {
+    const u = ws.user; if (!u || !u.uid) return;
+    const game = String(m.game), sc = m.score | 0;
+    if (!/^[a-z]{2,12}$/.test(game) || game === 'total' || game === 'coop' || sc <= 0 || sc > 1e7) return;
+    let tbl = rank.solo[game];
+    if (!tbl) { if (Object.keys(rank.solo).length >= 30) return; tbl = rank.solo[game] = {}; }
+    const prev = tbl[u.uid];
+    if (prev && prev.score >= sc) return send(ws, { t: 'myrank', game, place: soloAll(game).findIndex(r => r.uid === u.uid) + 1, best: prev.score });
+    tbl[u.uid] = { name: u.name, ci: u.ci, score: sc, at: Date.now() };
+    const all = soloAll(game);
+    if (all.length > 500) for (const r of all.slice(500)) delete tbl[r.uid];
+    const place = all.findIndex(r => r.uid === u.uid) + 1;
+    saveRank();
+    send(ws, { t: 'myrank', game, place, best: sc, fresh: true });
+    pushBoards([game, 'total']);
+    if (place <= 10) castAll({ t: 'news', kind: 'solo', name: u.name, game, score: sc, place });
+  },
+  create(ws) {
+    if (ws.room) leave(ws);
+    if (rooms.size >= MAX_ROOMS) return send(ws, { t: 'err', msg: '지금은 방이 너무 많아요. 잠시 뒤에 다시 만들어 주세요.' });
+    const code = mkCode();
+    const room = { code, state: 'lobby', host: 0, mode: 'coop', rounds: 5, players: [], order: [], n: 0, seed: 0, timer: null, tick: null, sim: null, stage: 0, cticks: 0, cdeaths: 0, acc: 0, last: 0 };
+    rooms.set(code, room);
+    addPlayer(room, ws);
+  },
+  join(ws, m) {
+    if (ws.room) leave(ws);
+    const room = rooms.get(String(m.code || '').trim().toUpperCase());
+    if (!room) return send(ws, { t: 'err', msg: '그런 방이 없어요. 초대 코드를 확인해 주세요.' });
+    if (room.players.length >= MAX) return send(ws, { t: 'err', msg: '방이 가득 찼어요. (최대 12명)' });
+    addPlayer(room, ws);
+    if (room.state === 'coop' && room.sim) { // 협동 중에 들어오면 바로 합류
+      ws.player.playing = true; Coop.addPlayer(room.sim, ws.player.id);
+      cast(room, roomInfo(room));
+      send(ws, { t: 'cstage', stage: room.stage, of: Coop.COUNT, n: room.sim.n, name: room.sim.L.name, hint: room.sim.L.hint, total: Math.round(room.cticks * 1000 / 60) });
+    }
+  },
+  char(ws, m) {
+    const room = ws.room; if (!room || room.state !== 'lobby') return;
+    ws.player.ci = freeChar(room, m.ci, ws.player.id);
+    cast(room, roomInfo(room));
+  },
+  cfg(ws, m) {
+    const room = ws.room; if (!room || room.host !== ws.player.id || room.state !== 'lobby') return;
+    const r = m.rounds | 0;
+    if (r >= 1 && r <= 20) room.rounds = r;
+    if (m.mode === 'coop' || m.mode === 'party') room.mode = m.mode;
+    cast(room, roomInfo(room));
+  },
+  start(ws, m) {
+    const room = ws.room; if (!room || room.host !== ws.player.id || room.state !== 'lobby') return;
+    if (room.mode === 'coop') {
+      if (room.players.length < 2) return send(ws, { t: 'err', msg: '협동 모험은 2명부터 할 수 있어요. 초대 코드를 친구에게 보내 주세요!' });
+      room.cticks = 0; room.cdeaths = 0;
+      return coopStage(room, 0);
+    }
+    if (!Array.isArray(m.order) || !m.order.length || m.order.length > 20) return;
+    const order = [];
+    for (const it of m.order) {
+      if (!Array.isArray(it) || typeof it[0] !== 'string') return;
+      order.push([it[0].slice(0, 20), Math.max(10, Math.min(120, it[1] | 0))]);
+    }
+    room.order = order; room.n = 0;
+    for (const p of room.players) p.total = 0;
+    startRound(room);
+  },
+  st(ws, m) {
+    const room = ws.room, p = ws.player; if (!room || room.state !== 'play' || !p.playing || p.done) return;
+    p.score = Math.max(0, m.s | 0); p.a = +m.a || 0; p.b = +m.b || 0; p.dead = !!m.d;
+  },
+  done(ws, m) {
+    const room = ws.room, p = ws.player; if (!room || room.state !== 'play' || !p.playing || p.done) return;
+    p.score = Math.max(0, m.s | 0); p.dead = !!m.d; p.done = true;
+    checkAllDone(room);
+  },
+  in(ws, m) {
+    const room = ws.room; if (!room || !room.sim) return;
+    Coop.setInput(room.sim, ws.player.id, m);
+  },
+  crestart(ws) { // 방장: 막혔을 때 이 스테이지 처음부터 (시간은 계속 흐른다)
+    const room = ws.room; if (!room || room.host !== ws.player.id || room.state !== 'coop' || !room.sim) return;
+    room.cticks += room.sim.tick; room.cdeaths += room.sim.deaths;
+    coopStage(room, room.stage);
+  },
+  lobby(ws) {
+    const room = ws.room; if (!room || room.host !== ws.player.id) return;
+    toLobby(room);
+  },
+  leave(ws) { leave(ws); },
+};
+const NEED_ROOM = new Set(['char', 'cfg', 'start', 'st', 'done', 'in', 'crestart', 'lobby', 'leave']);
+
+wss.on('connection', ws => {
+  if (wss.clients.size > MAX_CONN) { ws.close(1013, 'busy'); return; }
+  ws.alive = true; ws.msgN = 0; ws.msgAt = Date.now();
+  ws.on('pong', () => { ws.alive = true; });
+  ws.on('message', data => {
+    const now = Date.now();
+    if (now - ws.msgAt >= 1000) { ws.msgAt = now; ws.msgN = 0; }
+    if (++ws.msgN > MAX_MSG_PER_SEC) { if (ws.msgN > MAX_MSG_PER_SEC * 5) ws.terminate(); return; }
+    let m;
+    try { m = JSON.parse(data.toString()); } catch (e) { return; }
+    const h = m && HANDLERS[m.t];
+    if (!h) return;
+    if (NEED_ROOM.has(m.t) && !ws.room) return;
+    try { h(ws, m); } catch (e) { console.error(e); }
+  });
+  ws.on('close', () => { leave(ws); pushOnline(); });
+  ws.on('error', () => {});
+  pushOnline();
+});
+setInterval(() => {
+  for (const ws of wss.clients) {
+    if (!ws.alive) { ws.terminate(); continue; }
+    ws.alive = false;
+    try { ws.ping(); } catch (e) {}
+  }
+}, 20000);
+
+let port = PORT, tries = 0;
+server.on('error', e => {
+  if (e.code === 'EADDRINUSE' && tries++ < 10) { console.log(`  ${port}번 포트는 이미 쓰는 중이라 ${port + 1}번으로 다시 시도해요.`); port++; server.listen(port); }
+  else { console.error(e.message); process.exit(1); }
+});
+server.listen(port, () => {
+  if (process.argv.includes('--open') && process.platform === 'win32') require('child_process').exec(`start "" http://localhost:${port}`);
+  console.log('');
+  console.log('  뿅뿅 미니게임 파티 서버가 켜졌어요!');
+  console.log('');
+  console.log(`  이 컴퓨터에서:      http://localhost:${port}`);
+  for (const ip of lanIPs()) console.log(`  같은 와이파이 친구: http://${ip}:${port}`);
+  console.log('');
+  console.log('  끄려면 이 창을 닫거나 Ctrl+C 를 누르세요.');
+});
