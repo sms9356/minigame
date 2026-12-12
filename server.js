@@ -332,7 +332,7 @@ const HANDLERS = {
       if (all.length > 500) for (const r of all.slice(500)) delete tbl[r.uid];
       touched.push(game);
     }
-    if (touched.length) { saveRank(); pushBoards([...touched, 'total']); }
+    if (touched.length) { saveRank(); pushBoards([...touched, 'total']); send(ws, { t: 'synced', n: touched.length }); }
   },
   score(ws, m) {
     const u = ws.user; if (!u || !u.uid) return;
