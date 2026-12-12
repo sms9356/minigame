@@ -74,6 +74,26 @@ h2 { font-size: 44px; font-weight: normal; }
 .cc.lock canvas { filter: brightness(0) opacity(.45); }
 .cc .need { font-size: 17px; color: #6b5a80; }
 
+/* 업적 */
+#achgrid { position: absolute; left: 30px; right: 30px; top: 102px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 12px; }
+.ach { height: 64px; border: 4px solid var(--ink); border-radius: 16px; background: #efe9f5; display: flex; align-items: center; gap: 6px; padding: 0 12px 0 6px; box-shadow: 0 4px 0 var(--ink); }
+.ach .ai { font-size: 32px; width: 46px; text-align: center; filter: grayscale(1) opacity(.4); flex: none; }
+.ach.ok { background: #FFF3B8; } .ach.ok .ai { filter: none; }
+.ach .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ach b { font-weight: normal; font-size: 20px; display: flex; justify-content: space-between; align-items: baseline; line-height: 1.15; white-space: nowrap; }
+.ach b em { font-style: normal; font-size: 15px; color: #8a7a9c; }
+.ach.ok b em { color: #D17A00; }
+.ach small { font-size: 15px; color: #6b5a80; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
+.ach i { display: block; height: 6px; border-radius: 4px; background: #d9d0e4; margin-top: 3px; overflow: hidden; }
+.ach i u { display: block; height: 100%; background: var(--pink); }
+.ach.ok i { display: none; }
+#b-ach .cnt { display: inline; font-size: 20px; margin: 0 0 0 4px; opacity: .75; }
+#achpop { position: absolute; left: 50%; top: 104px; transform: translate(-50%, -24px); opacity: 0; background: #FFF3B8; border: 4px solid var(--ink); border-radius: 22px; box-shadow: 0 5px 0 var(--ink); padding: 8px 26px 8px 16px; display: flex; align-items: center; gap: 12px; z-index: 60; pointer-events: none; transition: transform .3s, opacity .3s; white-space: nowrap; }
+#achpop.on { transform: translate(-50%, 0); opacity: 1; }
+#achpop .ai { font-size: 40px; }
+#achpop .at { font-size: 26px; display: flex; flex-direction: column; line-height: 1.1; }
+#achpop .at small { font-size: 16px; color: #D17A00; }
+
 /* 안내 · 결과 */
 .gicon { width: 130px; height: 130px; border-radius: 34px; border: 5px solid var(--ink); display: flex; align-items: center; justify-content: center; font-size: 76px; margin-top: -90px; box-shadow: 0 6px 0 var(--ink); }
 .how { font-size: 27px; text-align: center; max-width: 640px; line-height: 1.4; }
@@ -267,7 +287,7 @@ input.inp:focus { border-color: var(--pink); }
       <button class="btn big" data-act="solo">혼자 하기<small>미니게임 20종</small></button>
       <button class="btn big pink" data-act="multi">친구랑 하기<small>협동 · 대결 (최대 12명)</small></button>
     </div>
-    <div class="row"><button class="btn purple" data-act="rank">🏆 실시간 랭킹</button><button class="btn sky" data-act="chars">캐릭터 고르기</button><button class="btn white" data-act="notes" id="b-notes">📋 패치노트</button></div>
+    <div class="row"><button class="btn purple" data-act="rank">🏆 실시간 랭킹</button><button class="btn sky" data-act="chars">캐릭터 고르기</button><button class="btn mint" data-act="ach" id="b-ach">🏅 업적</button><button class="btn white" data-act="notes" id="b-notes">📋 패치노트</button></div>
     <div id="ver"></div>
     <button class="btn sm" id="b-daily" data-act="daily"></button>
   </section>
@@ -283,6 +303,11 @@ input.inp:focus { border-color: var(--pink); }
       <div id="noteslist"></div>
       <button class="btn" data-act="home">닫기</button>
     </div>
+  </section>
+
+  <section id="s-ach" class="scr">
+    <div class="topbar"><button class="btn sm white" data-act="home">← 처음으로</button><h2>업적</h2><div class="pill" id="achsum">🏅 0 / 0</div></div>
+    <div id="achgrid"></div>
   </section>
 
   <section id="s-chars" class="scr">
@@ -417,6 +442,7 @@ input.inp:focus { border-color: var(--pink); }
     <div class="row"><input id="chat-in" maxlength="80" placeholder="메시지 입력 (Enter로 보내기)" autocomplete="off" enterkeyhint="send"><button class="btn sm" data-act="chatsend">보내기</button><button class="btn sm white" data-act="chatclose">✕</button></div>
   </div>
   <div id="news"></div>
+  <div id="achpop"></div>
   <div id="toast"></div>
 </div>
 <div id="rot">휴대폰을 가로로 돌리면 더 크게 보여요</div>
