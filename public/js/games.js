@@ -45,8 +45,8 @@ GAMES.push({
           g.fillStyle = '#D9A066'; rr(g, bx - 46, GY - 62, 92, 62, 10); g.fill(); g.lineWidth = 4; g.strokeStyle = OL; g.stroke();
           g.lineWidth = 3; g.beginPath(); g.moveTo(bx - 46, GY - 31); g.lineTo(bx + 46, GY - 31); g.stroke();
         }
-        drawChar(g, 206, GY - 62, (E.ci + 5) % 12, { s: 1.15, face: 'h' });
-        drawChar(g, 1074, GY - 62, (E.ci + 9) % 12, { s: 1.15, face: 'h', flip: true });
+        drawChar(g, 206, GY - 62, (E.ci + 5) % NC, { s: 1.15, face: 'h' });
+        drawChar(g, 1074, GY - 62, (E.ci + 9) % NC, { s: 1.15, face: 'h', flip: true });
         others.forEach((o, k) => ghostChar(g, o, 640 + SLOT[(k + 1) % 12], GY - (o.dead ? 0 : Math.max(0, o.a))));
         g.fillStyle = 'rgba(59,42,74,.18)'; ell(g, 640, GY + 4, 30 - y * 0.12, 7); g.fill();
         drawChar(g, 640, GY - y, E.ci, { face: this.dead ? 'd' : (y > 0 ? 'h' : 'n'), rot: this.dead ? Math.min(1.45, deadT * 0.12) : 0 });
@@ -156,7 +156,7 @@ GAMES.push({
           const mx = m.x - dist, my = m.y + Math.sin(t * 0.05 + m.p) * m.r;
           if (Math.hypot(mx - PX, my - y) < 38 || Math.hypot(mx - PX, my - (y - 58)) < 36) hit = true;
         }
-        if (hit) { this.dead = true; vy = -4; S.hit(); FX.burst(PX, y - 58, CHARS[E.ci % 12].col, 16); return; }
+        if (hit) { this.dead = true; vy = -4; S.hit(); FX.burst(PX, y - 58, charOf(E.ci).col, 16); return; }
         for (const s of stars) {
           if (!s.got && Math.abs(s.x - dist - PX) < 42 && Math.abs(s.y - (y - 16)) < 56) { s.got = true; bonus += 5; S.coin(); FX.text(PX + 30, s.y, '+5', '#FFD93B', 30); }
         }
@@ -196,7 +196,7 @@ GAMES.push({
           g.save(); g.globalAlpha *= a;
           if (!dead) {
             g.strokeStyle = OL; g.lineWidth = 2.5; g.beginPath(); g.moveTo(cx, cy - 26); g.lineTo(cx, cy - 40); g.stroke();
-            g.fillStyle = CHARS[ci % 12].col; ell(g, cx, cy - 58, 19, 22); g.fill(); g.lineWidth = 4; g.stroke();
+            g.fillStyle = charOf(ci).col; ell(g, cx, cy - 58, 19, 22); g.fill(); g.lineWidth = 4; g.stroke();
             g.fillStyle = 'rgba(255,255,255,.6)'; ell(g, cx - 6, cy - 66, 5, 7, -0.4); g.fill();
           }
           g.restore();
@@ -497,7 +497,7 @@ GAMES.push({
   id: 'mugung', name: '무궁화 꽃이', icon: '🌺', color: '#FF7FA8', unit: '점', stars: [100, 220, 380], cap: 60,
   how: '술래가 뒤돌아 있을 때만 달려요. 돌아봤을 때 움직이면 탈락! 술래를 터치하면 +50점.', ctl: '누르고 있기 = 달리기 / 떼기 = 멈춤',
   make(E) {
-    const R = E.rng, GY = 570, LAP = 2600, PXS = 320, MSG = '무궁화꽃이피었습니다', TG = (E.ci + 6) % 12;
+    const R = E.rng, GY = 570, LAP = 2600, PXS = 320, MSG = '무궁화꽃이피었습니다', TG = (E.ci + 6) % NC;
     let x = 0, lap = 0, v = 0, ph = 0, pt = 0, plen = 0, pk = 1, wl = 0, t = 0, deadT = 0, safe = 0;
     function chant() { ph = 0; pt = 0; plen = Math.floor((75 + R() * 120) * Math.max(0.5, 1 - t / 7200)); pk = 0.6 + R() * 1.3; wl = 45 + Math.floor(R() * 60); }
     chant();
@@ -571,7 +571,7 @@ GAMES.push({
         g.fillStyle = '#B9A7FF'; g.fillRect(0, 300, W, 150); g.fillStyle = OL; g.fillRect(0, 298, W, 4);
         for (let i = 0; i < 40; i++) {
           const sx = (((i * 70 - d * 20) % (W + 140)) + W + 140) % (W + 140) - 70;
-          g.fillStyle = CHARS[i % 12].body; ell(g, sx, 340 + (i % 3) * 34 + Math.sin(t * 0.2 + i) * 4, 16, 16); g.fill();
+          g.fillStyle = CHARS[i % NC].body; ell(g, sx, 340 + (i % 3) * 34 + Math.sin(t * 0.2 + i) * 4, 16, 16); g.fill();
         }
         g.fillStyle = '#7ACC5A'; g.fillRect(0, 450, W, 60);
         g.fillStyle = '#E8674A'; g.fillRect(0, 500, W, 220); g.fillStyle = OL; g.fillRect(0, 498, W, 4);
@@ -586,8 +586,8 @@ GAMES.push({
         // 진행 막대
         g.fillStyle = OL; rr(g, 340, 26, 600, 20, 10); g.fill();
         g.fillStyle = '#fff'; rr(g, 344, 30, 592, 12, 6); g.fill();
-        others.forEach(o => { g.fillStyle = CHARS[o.ci % 12].col; ell(g, 350 + 580 * clamp(o.a / 1000, 0, 1), 36, 7, 7); g.fill(); });
-        g.fillStyle = CHARS[E.ci % 12].col; ell(g, 350 + 580 * clamp(d / 100, 0, 1), 36, 11, 11); g.fill(); g.lineWidth = 3; g.strokeStyle = OL; g.stroke();
+        others.forEach(o => { g.fillStyle = charOf(o.ci).col; ell(g, 350 + 580 * clamp(o.a / 1000, 0, 1), 36, 7, 7); g.fill(); });
+        g.fillStyle = charOf(E.ci).col; ell(g, 350 + 580 * clamp(d / 100, 0, 1), 36, 11, 11); g.fill(); g.lineWidth = 3; g.strokeStyle = OL; g.stroke();
         txt(g, (t / 60).toFixed(2) + '초', 640, 82, 40, '#fff', 'center', OL);
         txt(g, Math.min(100, Math.floor(d)) + 'm', 640, 124, 28, '#FFD93B', 'center', OL);
       },
@@ -601,7 +601,7 @@ GAMES.push({
   id: 'react', name: '번쩍 반응', icon: '⚡', color: '#9B7BFF', unit: '점', stars: [1100, 1600, 1900], cap: 50,
   how: '상자에서 친구가 튀어나오면 바로 누르기! 가시 고슴도치(가짜)에 속으면 -150점. 6번 합산.', ctl: '누르기 = 잡기',
   make(E) {
-    const R = E.rng, N = 6, FRIEND = (E.ci + 3) % 12;
+    const R = E.rng, N = 6, FRIEND = (E.ci + 3) % NC;
     let rd = 0, ph = 0, pt = 0, waitLen = 0, decoyAt = -1, t = 0, res = [], msg = '', msgCol = '#fff';
     function setup() { waitLen = 80 + Math.floor(R() * 150); decoyAt = (rd >= 1 && R() < 0.6) ? 35 + Math.floor(R() * Math.max(1, waitLen - 80)) : -1; ph = 0; pt = 0; }
     setup();

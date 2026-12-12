@@ -13,6 +13,7 @@ const PUB = path.join(__dirname, 'public');
 const DATA = process.env.PYONG_DATA || path.join(__dirname, 'data');
 const RANK_FILE = path.join(DATA, 'rank.json');
 const MAX = 12;
+const NCHAR = 22;                                               // 캐릭터 수 (public/js/core.js CHARS)
 const MAX_CONN = 400, MAX_ROOMS = 100, MAX_MSG_PER_SEC = 60;   // 서버 안전 한도: 방은 공개·친구 전용 합쳐 100개까지
 const PTS = [12, 10, 8, 7, 6, 5, 4, 3, 2, 1, 1, 1];           // 대결 파티: 라운드 순위별 승점
 const SOLO_PTS = [100, 80, 65, 55, 50, 45, 40, 35, 30, 25];    // 종합 랭킹: 게임별 순위 점수
@@ -226,7 +227,7 @@ function mergePlayers(o) { // 개인 기록을 합친다: 게임마다 더 높�
   for (const [uid, q] of Object.entries(o)) {
     if (!UID_RE.test(uid) || !q || typeof q !== 'object') continue;
     const p = person(uid); if (!p) break;
-    if ((+q.at || 0) >= p.at || !p.name) { if (q.name) p.name = cleanName(q.name); p.ci = ((q.ci | 0) % 12 + 12) % 12; }
+    if ((+q.at || 0) >= p.at || !p.name) { if (q.name) p.name = cleanName(q.name); p.ci = ((q.ci | 0) % NCHAR + NCHAR) % NCHAR; }
     p.at = Math.max(p.at, +q.at || 0); p.first = Math.min(p.first, +q.first || p.first);
     for (const [g, v] of Object.entries(q.best || {})) { const sc = v | 0; if (okGame(g) && sc > 0 && sc <= 1e7 && sc > (p.best[g] | 0)) { p.best[g] = sc; p.bat[g] = +(q.bat && q.bat[g]) || +q.at || Date.now(); } }
     if (q.coop && Array.isArray(q.coop.names) && q.coop.ms > 0 && (!p.coop || q.coop.ms < p.coop.ms)) p.coop = coopRow(q.coop);
@@ -418,8 +419,8 @@ function freeSlot(room) {
 }
 function freeChar(room, want, selfId) {
   const used = new Set(room.players.filter(p => p.id !== selfId).map(p => p.ci));
-  want = ((want | 0) % MAX + MAX) % MAX;
-  for (let k = 0; k < MAX; k++) { const c = (want + k) % MAX; if (!used.has(c)) return c; }
+  want = ((want | 0) % NCHAR + NCHAR) % NCHAR;
+  for (let k = 0; k < NCHAR; k++) { const c = (want + k) % NCHAR; if (!used.has(c)) return c; }
   return want;
 }
 function addPlayer(room, ws) {
@@ -570,7 +571,7 @@ function leave(ws) {
 const HANDLERS = {
   hello(ws, m) {
     const uid = /^[a-z0-9]{8,32}$/.test(String(m.uid)) ? String(m.uid) : '';
-    ws.user = { uid, name: cleanName(m.name), ci: ((m.ci | 0) % 12 + 12) % 12 };
+    ws.user = { uid, name: cleanName(m.name), ci: ((m.ci | 0) % NCHAR + NCHAR) % NCHAR };
     if (uid) { // 닉네임·캐릭터를 바꾸면 랭킹에도 반영
       let changed = false;
       for (const tbl of Object.values(rank.solo)) { const e = tbl[uid]; if (e && (e.name !== ws.user.name || e.ci !== ws.user.ci)) { e.name = ws.user.name; e.ci = ws.user.ci; changed = true; } }

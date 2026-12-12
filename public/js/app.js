@@ -3,7 +3,7 @@
 (function () {
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const board = $('#board'), cv = $('#cv'), g = cv.getContext('2d');
-  const NEED = [0, 0, 0, 2, 4, 6, 8, 10, 13, 16, 20, 24]; // 캐릭터를 여는 데 필요한 별
+  const NEED = [0, 0, 0, 2, 4, 6, 8, 10, 13, 16, 20, 24, 27, 30, 33, 36, 39, 42, 45, 48, 52, 56]; // 캐릭터를 여는 데 필요한 별 (최대 60)
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmtTime = ms => Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0') + '.' + (Math.floor(ms / 100) % 10);
   // 서버 주소: server.js 가 띄운 사이트면 자기 자신, 파일만 올린 사이트(GitHub Pages·단일 HTML)면 config.js 에 적힌 서버
@@ -19,7 +19,7 @@
   const NOSERVER = '멀티·랭킹 서버에 연결할 수 없어요. PC에서 "게임 시작.bat"으로 서버를 켠 뒤, 그 주소로 들어와 주세요.';
 
   // ── 버전·패치노트 ──
-  const VERSION = '2.4';
+  const VERSION = '2.5';
   // 오늘의 도전: 날짜(한국 시간)로 정해지는 게임 하나. 서버가 알려 주는 값이 우선, 서버가 없으면 같은 방식으로 계산
   const kday = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   function dailyGameOf(day) {
@@ -32,6 +32,10 @@
   const dailyGame = () => (dailyFromServer && dailyFromServer.day === kday() && GAME_BY_ID[dailyFromServer.game]) || dailyGameOf(kday());
   const seenNow = () => (parseFloat(Save.d.seen) || 0) >= parseFloat(VERSION);   // 이미 본 버전이 더 높아도(예전 2.2) 본 것으로
   const NOTES = [
+    { v: '2.5', date: '2026.12.13', title: '새 친구 10명', secs: [
+      ['새 캐릭터', ['🐿️ 다람 · 🦉 부엉 · 🐭 찍찍 · 🐼 판다 · 🐑 복슬', '🦌 꽃순 · 🐉 용용 · 🐳 고롱 · 🦄 반짝 · 🤖 로보', '별 27개부터 하나씩 열려요. 마지막 친구는 별 56개!', '이제 캐릭터가 모두 22종이에요. 멀티 방에서도 새 캐릭터로 함께 놀 수 있어요.']],
+      ['바뀐 점', ['캐릭터 고르기 화면을 22종이 한눈에 보이게 바꿨어요.', '첫 화면에서 22명의 친구들이 줄지어 행진해요.']],
+    ] },
     { v: '2.4', date: '2026.12.13', title: '오늘의 도전', secs: [
       ['새 기능', ['🔥 오늘의 도전: 매일 미니게임 하나가 오늘의 게임으로 정해져요. 첫 화면 아래 버튼으로 바로 도전!', '오늘의 도전 랭킹은 그날 기록만으로 겨루고, 밤 12시(한국 시간)에 새로 시작해요.', '오늘의 1등이 바뀌면 모두에게 소식이 떠요.', '👢 방장은 대기실에서 다른 사람 자리의 ✕ 를 눌러 내보낼 수 있어요. 내보낸 사람은 그 방에 다시 못 들어와요.']],
       ['바뀐 점', ['연결이 잠깐 끊겨도 15초 안에 다시 이어지면 방과 게임에 그대로 돌아와요. (휴대폰 신호가 약할 때)', '방장의 연결이 끊기면 바로 다음 사람이 방장이 돼요.', '닉네임과 채팅의 나쁜 말은 ＊ 로 가려져요.']],
@@ -70,7 +74,7 @@
         if (o && typeof o === 'object') Object.assign(this.d, o);
       } catch (e) { }
       if (!this.d.best || typeof this.d.best !== 'object') this.d.best = {};
-      this.d.ci = (this.d.ci | 0) % 12;
+      this.d.ci = (((this.d.ci | 0) % NC) + NC) % NC;
       if (!/^[a-z0-9]{8,32}$/.test(this.d.uid || '')) {
         let u = ''; for (let i = 0; i < 16; i++) u += 'abcdefghijklmnopqrstuvwxyz0123456789'[Math.floor(Math.random() * 36)];
         this.d.uid = u; this.store();
@@ -113,9 +117,9 @@
   let toastT = 0, newsT = 0;
   function toast(s) { const t = $('#toast'); t.textContent = s; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
   function news(s) { const t = $('#news'); t.textContent = s; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); clearTimeout(newsT); newsT = setTimeout(() => t.classList.remove('on'), 4500); }
-  function charCanvas(ci, size, face) {
-    const c = document.createElement('canvas'); c.width = c.height = size;
-    const s = size / 100; drawChar(c.getContext('2d'), size / 2, size * 0.92, ci, { s: s * 1.05, face: face || 'n' });
+  function charCanvas(ci, size, face, wide) { // wide: 꼬리·날개가 잘리지 않게 가로를 넓힘
+    const c = document.createElement('canvas'); c.height = size; c.width = Math.round(size * (wide || 1));
+    const s = size / 100; drawChar(c.getContext('2d'), c.width / 2, size * 0.92, ci, { s: s * 1.05, face: face || 'n' });
     return c;
   }
   function syncTitle() {
@@ -224,9 +228,12 @@
     hills(g, menuT * 0.3, 500, '#BFECAC', 46, 260); hills(g, menuT * 0.6, 548, '#98DB7C', 30, 170);
     ground(g, 610, '#E7BC8A', '#7ACC5A');
     if (screen === 'title' || screen === 'nick') {
-      for (let i = 0; i < 12; i++) {
+      const span = NC * 99; // 22명이 줄지어 지나가는 행진
+      for (let i = 0; i < NC; i++) {
+        const x = ((i * 99 + menuT * 0.6) % span) - 60;
+        if (x < -60 || x > W + 60) continue;
         const hop = Math.abs(Math.sin(menuT * 0.07 + i * 0.9)) * 38;
-        drawChar(g, 95 + i * 99, 612 - hop, i, { face: hop > 22 ? 'h' : 'n', run: menuT * 0.2 + i, s: i === Save.d.ci ? 1.25 : 1 });
+        drawChar(g, x, 612 - hop, i, { face: hop > 22 ? 'h' : 'n', run: menuT * 0.2 + i, s: i === Save.d.ci ? 1.25 : 1 });
       }
     }
     FX.draw(g);
@@ -373,8 +380,9 @@
     CHARS.forEach((c, i) => {
       const lock = ts < NEED[i], d = document.createElement('div');
       d.className = 'cc' + (lock ? ' lock' : '') + (i === Save.d.ci ? ' sel' : '');
-      d.appendChild(charCanvas(i, 130, i === Save.d.ci ? 'h' : 'n'));
+      d.appendChild(charCanvas(i, 100, i === Save.d.ci ? 'h' : 'n', 1.24));
       const n = document.createElement('div'); n.textContent = lock ? '???' : c.name; d.appendChild(n);
+      if (i >= 12) { const b = document.createElement('span'); b.className = 'nw'; b.textContent = 'NEW'; d.appendChild(b); }
       if (lock) { const q = document.createElement('div'); q.className = 'need'; q.textContent = '⭐ ' + NEED[i] + '개 필요'; d.appendChild(q); }
       else d.onclick = () => { Save.d.ci = i; Save.store(); hello(); S.pop(); openChars(); };
       grid.appendChild(d);
@@ -424,7 +432,7 @@
       const unit = rankTab === 'total' ? '점' : dgb ? dgb.unit : GAME_BY_ID[rankTab].unit;
       b.rows.forEach((r, i) => {
         const key = r.name + '|' + r.score;
-        html += '<div class="' + cls(i, r.me, key) + '"><span class="rk">' + (i + 1) + '등</span><span class="n"><i style="background:' + CHARS[r.ci % 12].body + '"></i>' + esc(r.name) + '</span>' +
+        html += '<div class="' + cls(i, r.me, key) + '"><span class="rk">' + (i + 1) + '등</span><span class="n"><i style="background:' + charOf(r.ci).body + '"></i>' + esc(r.name) + '</span>' +
           (rankTab === 'total' ? '<span class="ex">' + r.n + '개 게임 기록</span>' : '') + '<span class="sc">' + r.score + unit + '</span></div>';
         seen.add(key);
       });
@@ -567,7 +575,7 @@
           d.appendChild(k);
         }
         if (p.id === r.host) { const c = document.createElement('div'); c.className = 'crown'; c.textContent = '👑'; d.appendChild(c); }
-        d.appendChild(charCanvas(p.ci, 104, p.id === Net.id ? 'h' : 'n'));
+        d.appendChild(charCanvas(p.ci, 100, p.id === Net.id ? 'h' : 'n', 1.16));
         const n = document.createElement('div'); n.textContent = p.name; d.appendChild(n);
         if (p.voice) { const v = document.createElement('div'); v.className = 'mic'; v.textContent = '🎤'; d.appendChild(v); }
         if (p.id === Net.id) { const t = document.createElement('div'); t.className = 'tap'; t.textContent = '눌러서 바꾸기'; d.appendChild(t); d.onclick = () => { S.pop(); send({ t: 'char', ci: p.ci + 1 }); }; }
@@ -651,7 +659,7 @@
       rows.push({ name: p.name, ci: p.ci, mine, sc: mine && Play.g ? Play.g.score : (s ? s.s : 0), out: mine ? Play.over && Play.why === 'dead' : !!(s && s.d) });
     }
     rows.sort((a, b) => b.sc - a.sc);
-    $('#mscore').innerHTML = rows.map((q, i) => '<div class="r' + (q.mine ? ' me' : '') + (q.out ? ' out' : '') + '"><i style="background:' + CHARS[q.ci % 12].body + '"></i><b>' + (i + 1) + '. ' + esc(q.name) + '</b><span>' + q.sc + '</span></div>').join('');
+    $('#mscore').innerHTML = rows.map((q, i) => '<div class="r' + (q.mine ? ' me' : '') + (q.out ? ' out' : '') + '"><i style="background:' + charOf(q.ci).body + '"></i><b>' + (i + 1) + '. ' + esc(q.name) + '</b><span>' + q.sc + '</span></div>').join('');
   }
   setInterval(() => {
     const now = performance.now();
@@ -672,7 +680,7 @@
     $('#mres-title').textContent = 'ROUND ' + m.n + ' / ' + m.of + ' · ' + meta.name + ' 결과';
     const by = id => r.players.find(p => p.id === id);
     $('#mres-tab').innerHTML = '<div class="hd"><span>순위</span><span>이름</span><span>기록</span><span>승점</span><span>합계</span></div>' +
-      m.rows.map(q => { const p = by(q.id); if (!p) return ''; return '<div class="r' + (q.id === Net.id ? ' me' : '') + '"><span class="rk">' + q.rank + '등</span><span class="n"><i style="background:' + CHARS[p.ci % 12].body + '"></i>' + esc(p.name) + '</span><span class="sc">' + q.score + meta.unit + '</span><span class="pt">+' + q.pts + '</span><span class="tt">' + q.total + '점</span></div>'; }).join('');
+      m.rows.map(q => { const p = by(q.id); if (!p) return ''; return '<div class="r' + (q.id === Net.id ? ' me' : '') + '"><span class="rk">' + q.rank + '등</span><span class="n"><i style="background:' + charOf(p.ci).body + '"></i>' + esc(p.name) + '</span><span class="sc">' + q.score + meta.unit + '</span><span class="pt">+' + q.pts + '</span><span class="tt">' + q.total + '점</span></div>'; }).join('');
     $('#mres-next').textContent = m.last ? '잠시 후 최종 순위 발표!' : '잠시 후 다음 라운드가 시작돼요';
     const mine = m.rows.find(q => q.id === Net.id);
     if (mine && mine.rank === 1) S.fanfare(); else S.win();
@@ -857,7 +865,7 @@
         if (x < -80 || x > W + 80) continue;
         drawChar(g, x, v.y + PH + 1, ci, { s: 0.7, flip: !(f & 1), run: (f & 32) && (f & 2) ? CV.t * 0.5 : null, face: (f & 2) ? 'n' : 'h' });
         if (mine) { txt(g, '▼', x, v.y - 34 + Math.sin(CV.t * 0.15) * 3, 22, '#FFD93B', 'center', OL, 5); }
-        else nameTag(g, x, v.y - 24, nameOf[q[0]] || '', CHARS[ci % 12].col);
+        else nameTag(g, x, v.y - 24, nameOf[q[0]] || '', charOf(ci).col);
       }
       L.ents.forEach((e, i) => { if (e.k === 'key' && !s.e[i][3] && CV.ve[i]) drawKey(g, CV.ve[i].x - cam, CV.ve[i].y + (s.e[i][2] ? 0 : Math.sin(CV.t * 0.1) * 4)); });
     }
@@ -898,7 +906,7 @@
   let chatHist = [], chatOpen = false;
   function chatNode(m, cls) {
     const d = document.createElement('div'); d.className = cls + (m.sys ? ' sys' : '');
-    if (!m.sys) { const i = document.createElement('i'); i.style.background = CHARS[((m.ci | 0) % 12 + 12) % 12].body; d.appendChild(i); const b = document.createElement('b'); b.textContent = m.name; d.appendChild(b); }
+    if (!m.sys) { const i = document.createElement('i'); i.style.background = charOf(m.ci).body; d.appendChild(i); const b = document.createElement('b'); b.textContent = m.name; d.appendChild(b); }
     d.appendChild(document.createTextNode(m.msg));
     return d;
   }
