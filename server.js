@@ -1,6 +1,7 @@
 'use strict';
 // 뿅뿅 미니게임 파티 — 정적 파일 + 실시간 랭킹 + 멀티(초대 코드 방, 최대 12명: 협동 모험 / 대결 파티)
 const http = require('http');
+const zlib = require('zlib');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -12,7 +13,7 @@ const PUB = path.join(__dirname, 'public');
 const DATA = process.env.PYONG_DATA || path.join(__dirname, 'data');
 const RANK_FILE = path.join(DATA, 'rank.json');
 const MAX = 12;
-const MAX_CONN = 400, MAX_ROOMS = 150, MAX_MSG_PER_SEC = 60;   // 공개 서버용 안전 한도
+const MAX_CONN = 400, MAX_ROOMS = 100, MAX_MSG_PER_SEC = 60;   // 서버 안전 한도: 방은 공개·친구 전용 합쳐 100개까지
 const PTS = [12, 10, 8, 7, 6, 5, 4, 3, 2, 1, 1, 1];           // 대결 파티: 라운드 순위별 승점
 const SOLO_PTS = [100, 80, 65, 55, 50, 45, 40, 35, 30, 25];    // 종합 랭킹: 게임별 순위 점수
 const INTRO_MS = 6500, RESULT_MS = 8000, CLEAR_MS = 3800;
@@ -46,12 +47,33 @@ const server = http.createServer((req, res) => {
   if (p === '/') p = '/index.html';
   const file = path.normalize(path.join(PUB, p));
   if (!file.startsWith(PUB + path.sep)) { res.writeHead(403); return res.end(); }
-  fs.readFile(file, (err, buf) => {
-    if (err) { res.writeHead(404); return res.end('not found'); }
-    res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': path.extname(file) === '.ttf' ? 'public, max-age=2592000' : 'no-cache' });
-    res.end(buf);
+  fs.stat(file, (err, stat) => {
+    if (err || !stat.isFile()) { res.writeHead(404); return res.end('not found'); }
+    const ext = path.extname(file), tag = '"' + stat.size.toString(36) + '-' + Math.floor(stat.mtimeMs).toString(36) + '"';
+    const head = { 'content-type': MIME[ext] || 'application/octet-stream', 'cache-control': ext === '.ttf' || ext === '.woff2' ? 'public, max-age=2592000' : 'no-cache', etag: tag, vary: 'Accept-Encoding' };
+    if (req.headers['if-none-match'] === tag) { res.writeHead(304, head); return res.end(); }
+    getFile(file, tag, ext, (err2, f) => {
+      if (err2) { res.writeHead(404); return res.end('not found'); }
+      const gz = f.gz && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+      if (gz) head['content-encoding'] = 'gzip';
+      head['content-length'] = (gz ? f.gz : f.raw).length;
+      res.writeHead(200, head);
+      res.end(req.method === 'HEAD' ? undefined : gz ? f.gz : f.raw);
+    });
   });
 });
+const fileCache = new Map();   // 파일 → { tag, raw, gz } (글자 파일은 한 번만 압축해 둔다)
+function getFile(file, tag, ext, cb) {
+  const c = fileCache.get(file);
+  if (c && c.tag === tag) return cb(null, c);
+  fs.readFile(file, (err, raw) => {
+    if (err) return cb(err);
+    const text = /^\.(html|js|css|json|svg|txt|webmanifest)$/.test(ext);
+    const f = { tag, raw, gz: text && raw.length > 512 ? zlib.gzipSync(raw, { level: 9 }) : null };
+    if (raw.length < 8e6) fileCache.set(file, f);
+    cb(null, f);
+  });
+}
 
 const wss = new WebSocketServer({ server, maxPayload: 20000 }); // 음성 연결 정보(SDP)가 몇 KB 된다
 wss.on('error', () => {}); // 포트 충돌 같은 서버 오류는 아래 server.on('error')에서 처리
@@ -326,9 +348,14 @@ function sendBoard(ws) {
   const b = boardFor(ws.sub, ws.user && ws.user.uid);
   send(ws, ws.sub === 'coop' ? { t: 'board', board: 'coop', rows: b } : { t: 'board', board: ws.sub, rows: b.rows, mine: b.mine, of: b.of });
 }
-function pushBoards(list) { for (const ws of wss.clients) if (ws.sub && list.includes(ws.sub)) sendBoard(ws); }
+const boardDirty = new Set(); let boardT = null;
+function pushBoards(list) {
+  for (const b of list) boardDirty.add(b);
+  if (boardT) return;
+  boardT = setTimeout(() => { boardT = null; const l = [...boardDirty]; boardDirty.clear(); for (const ws of wss.clients) if (ws.sub && l.includes(ws.sub)) sendBoard(ws); }, 500);
+}
 let onlineT = null;
-function pushOnline() { clearTimeout(onlineT); onlineT = setTimeout(() => castAll({ t: 'online', n: wss.clients.size }), 150); }
+function pushOnline() { if (!onlineT) onlineT = setTimeout(() => { onlineT = null; castAll({ t: 'online', n: wss.clients.size }); }, 2000); }
 
 // ───────── 방 ─────────
 const rooms = new Map();
@@ -344,10 +371,20 @@ function cast(room, o) {
 }
 function roomInfo(room) {
   return {
-    t: 'room', code: room.code, state: room.state, host: room.host, mode: room.mode, rounds: room.rounds,
+    t: 'room', code: room.code, state: room.state, host: room.host, mode: room.mode, rounds: room.rounds, pub: !!room.pub, title: room.title,
     n: room.n, of: room.order.length,
     players: room.players.map(p => ({ id: p.id, name: p.name, ci: p.ci, slot: p.slot, total: p.total, playing: p.playing, voice: !!p.voice })),
   };
+}
+// 방 상태가 바뀌면 방 사람들에게 알리고, 공개 방 목록을 보고 있는 사람들에게도 (1초에 한 번 묶어서) 알린다
+function castRoom(room) { cast(room, roomInfo(room)); markList(); }
+let listT = null;
+function markList() { if (!listT) listT = setTimeout(() => { listT = null; const o = roomList(); for (const ws of wss.clients) if (ws.listing && !ws.room) send(ws, o); }, 1000); }
+function roomList() {
+  const list = [];
+  for (const r of rooms.values()) if (r.pub && r.players.length) list.push({ code: r.code, title: r.title, mode: r.mode, n: r.players.length, max: MAX, play: r.state !== 'lobby' });
+  list.sort((a, b) => a.play - b.play || (a.n >= MAX) - (b.n >= MAX) || b.n - a.n);
+  return { t: 'rooms', list, all: rooms.size, max: MAX_ROOMS };
 }
 function freeSlot(room) {
   for (let i = 0; i < MAX; i++) if (!room.players.some(p => p.slot === i)) return i;
@@ -370,7 +407,7 @@ function addPlayer(room, ws) {
   ws.room = room; ws.player = p;
   if (!room.host) room.host = p.id;
   send(ws, { t: 'joined', id: p.id, code: room.code });
-  cast(room, roomInfo(room));
+  castRoom(room);
 }
 function stopTimers(room) { clearTimeout(room.timer); clearInterval(room.tick); room.timer = room.tick = null; }
 
@@ -382,12 +419,16 @@ function startRound(room) {
   room.state = 'play';
   room.seed = (Math.random() * 2147483647) | 0;
   for (const p of room.players) { p.playing = true; p.done = false; p.score = 0; p.a = 0; p.b = 0; p.dead = false; }
-  cast(room, roomInfo(room));
+  castRoom(room);
   cast(room, { t: 'round', n: room.n, of: room.order.length, game, seed: room.seed, delay: INTRO_MS, cap });
   stopTimers(room);
   room.timer = setTimeout(() => endRound(room), INTRO_MS + cap * 1000 + 2500);
+  room.lastSts = '';
   room.tick = setInterval(() => {
-    cast(room, { t: 'sts', p: room.players.filter(p => p.playing).map(p => [p.id, p.score, p.a, p.b, p.dead ? 1 : 0]) });
+    const s = JSON.stringify({ t: 'sts', p: room.players.filter(p => p.playing).map(p => [p.id, p.score, p.a, p.b, p.dead ? 1 : 0]) });
+    if (s === room.lastSts) return;
+    room.lastSts = s;
+    for (const p of room.players) if (p.ws.readyState === 1) p.ws.send(s);
   }, 100);
 }
 function checkAllDone(room) {
@@ -409,7 +450,7 @@ function endRound(room) {
   const last = room.n >= room.order.length;
   room.state = last ? 'final' : 'result';
   cast(room, { t: 'result', n: room.n, of: room.order.length, rows, last, next: RESULT_MS });
-  cast(room, roomInfo(room));
+  castRoom(room);
   if (!last) room.timer = setTimeout(() => startRound(room), RESULT_MS);
 }
 
@@ -420,8 +461,8 @@ function coopStage(room, stage) {
   room.state = 'coop'; room.stage = stage;
   for (const p of room.players) p.playing = true;
   room.sim = Coop.createSim(stage, room.players.map(p => p.id));
-  room.acc = 0; room.last = Date.now();
-  cast(room, roomInfo(room));
+  room.acc = 0; room.last = Date.now(); room.snapKey = ''; room.snapAt = 0;
+  castRoom(room);
   cast(room, { t: 'cstage', stage, of: Coop.COUNT, n: room.players.length, name: room.sim.L.name, hint: room.sim.L.hint, total: Math.round(room.cticks * 1000 / 60) });
 }
 function coopTick() {
@@ -433,19 +474,26 @@ function coopTick() {
     while (room.acc >= 1000 / 60 && n < 8) {
       room.acc -= 1000 / 60; n++;
       Coop.step(room.sim);
-      if (room.sim.tick % 2 === 0 || room.sim.cleared) { const s = Coop.snapshot(room.sim); s.t = 'cs'; cast(room, s); }
+      if (room.sim.tick % 3 === 0 || room.sim.cleared || room.sim.ev.length) sendSnap(room);
       if (room.sim.cleared) { coopClear(room); break; }
     }
   }
 }
 setInterval(coopTick, 8);
+function sendSnap(room) {
+  const sim = room.sim, now = Date.now(), s = Coop.snapshot(sim);
+  const key = JSON.stringify([s.p, s.e, s.d]);
+  if (key === room.snapKey && !s.ev.length && !sim.cleared && now - room.snapAt < 500) return;   // 그대로면 건너뛴다
+  room.snapKey = key; room.snapAt = now;
+  s.t = 'cs'; cast(room, s);
+}
 function coopClear(room) {
   const sim = room.sim, ms = Math.round(sim.tick * 1000 / 60);
   room.cticks += sim.tick; room.cdeaths += sim.deaths; room.sim = null;
   const last = room.stage + 1 >= Coop.COUNT, total = Math.round(room.cticks * 1000 / 60);
   room.state = last ? 'coopend' : 'coopclear';
   cast(room, { t: 'cclear', stage: room.stage, of: Coop.COUNT, ms, total, last });
-  if (!last) { room.timer = setTimeout(() => coopStage(room, room.stage + 1), CLEAR_MS); cast(room, roomInfo(room)); return; }
+  if (!last) { room.timer = setTimeout(() => coopStage(room, room.stage + 1), CLEAR_MS); castRoom(room); return; }
   const entry = { names: room.players.map(p => p.name), uids: room.players.map(p => p.uid).filter(Boolean), n: room.players.length, ms: total, deaths: room.cdeaths, at: Date.now() };
   rank.coop.push(entry);
   rank.coop.sort((a, b) => a.ms - b.ms || a.at - b.at);
@@ -453,7 +501,7 @@ function coopClear(room) {
   const place = rank.coop.indexOf(entry) + 1;
   noteCoop(entry);
   saveRank();
-  cast(room, roomInfo(room));
+  castRoom(room);
   cast(room, { t: 'cend', ms: total, deaths: room.cdeaths, place, of: rank.coop.length, n: entry.n });
   pushBoards(['coop']);
   if (place >= 1 && place <= 10) castAll({ t: 'news', kind: 'coop', name: entry.names.slice(0, 3).join('·') + (entry.n > 3 ? ' 외 ' + (entry.n - 3) + '명' : ''), ms: total, place });
@@ -463,17 +511,17 @@ function toLobby(room) {
   stopTimers(room);
   room.state = 'lobby'; room.n = 0; room.order = []; room.sim = null;
   for (const p of room.players) { p.total = 0; p.playing = false; p.done = false; }
-  cast(room, roomInfo(room));
+  castRoom(room);
 }
 function leave(ws) {
   const room = ws.room, p = ws.player;
   if (!room || !p) return;
   ws.room = ws.player = null;
   room.players = room.players.filter(q => q !== p);
-  if (!room.players.length) { stopTimers(room); rooms.delete(room.code); return; }
+  if (!room.players.length) { stopTimers(room); rooms.delete(room.code); markList(); return; }
   if (room.host === p.id) room.host = room.players[0].id;
   if (room.sim) Coop.removePlayer(room.sim, p.id);
-  cast(room, roomInfo(room));
+  castRoom(room);
   checkAllDone(room);
 }
 
@@ -537,37 +585,49 @@ const HANDLERS = {
     pushBoards([game, 'total']);
     if (place <= 10) castAll({ t: 'news', kind: 'solo', name: u.name, game, score: sc, place });
   },
-  create(ws) {
+  create(ws, m) {
     if (ws.room) leave(ws);
-    if (rooms.size >= MAX_ROOMS) return send(ws, { t: 'err', msg: '지금은 방이 너무 많아요. 잠시 뒤에 다시 만들어 주세요.' });
-    const code = mkCode();
-    const room = { code, state: 'lobby', host: 0, mode: 'coop', rounds: 5, players: [], order: [], n: 0, seed: 0, timer: null, tick: null, sim: null, stage: 0, cticks: 0, cdeaths: 0, acc: 0, last: 0 };
+    if (rooms.size >= MAX_ROOMS) return send(ws, { t: 'err', msg: '방이 꽉 찼어요 (최대 ' + MAX_ROOMS + '개). 공개 방에 참가하거나 잠시 뒤에 다시 만들어 주세요.' });
+    const code = mkCode(), u = ws.user || { name: '손님' };
+    const room = { code, pub: !!(m && m.pub), title: u.name + ' 님의 방', state: 'lobby', host: 0, mode: 'coop', rounds: 5, players: [], order: [], n: 0, seed: 0, timer: null, tick: null, sim: null, stage: 0, cticks: 0, cdeaths: 0, acc: 0, last: 0 };
     rooms.set(code, room);
+    ws.listing = false;
     addPlayer(room, ws);
+  },
+  // 공개 방 목록 보기 / 그만 보기
+  rooms(ws, m) { ws.listing = !!m.on; if (ws.listing) send(ws, roomList()); },
+  // 빠른 참가: 사람이 가장 많은(가득 차지 않은) 공개 대기실로, 없으면 공개 방을 새로 만든다
+  quick(ws) {
+    let best = null;
+    for (const r of rooms.values()) if (r.pub && r.state === 'lobby' && r.players.length && r.players.length < MAX && (!best || r.players.length > best.players.length)) best = r;
+    if (best) return HANDLERS.join(ws, { code: best.code });
+    HANDLERS.create(ws, { pub: true });
   },
   join(ws, m) {
     if (ws.room) leave(ws);
     const room = rooms.get(String(m.code || '').trim().toUpperCase());
     if (!room) return send(ws, { t: 'err', msg: '그런 방이 없어요. 초대 코드를 확인해 주세요.' });
     if (room.players.length >= MAX) return send(ws, { t: 'err', msg: '방이 가득 찼어요. (최대 12명)' });
+    ws.listing = false;
     addPlayer(room, ws);
     if (room.state === 'coop' && room.sim) { // 협동 중에 들어오면 바로 합류
       ws.player.playing = true; Coop.addPlayer(room.sim, ws.player.id);
-      cast(room, roomInfo(room));
+      castRoom(room);
       send(ws, { t: 'cstage', stage: room.stage, of: Coop.COUNT, n: room.sim.n, name: room.sim.L.name, hint: room.sim.L.hint, total: Math.round(room.cticks * 1000 / 60) });
     }
   },
   char(ws, m) {
     const room = ws.room; if (!room || room.state !== 'lobby') return;
     ws.player.ci = freeChar(room, m.ci, ws.player.id);
-    cast(room, roomInfo(room));
+    castRoom(room);
   },
   cfg(ws, m) {
     const room = ws.room; if (!room || room.host !== ws.player.id || room.state !== 'lobby') return;
     const r = m.rounds | 0;
     if (r >= 1 && r <= 20) room.rounds = r;
     if (m.mode === 'coop' || m.mode === 'party') room.mode = m.mode;
-    cast(room, roomInfo(room));
+    if (typeof m.pub === 'boolean') room.pub = m.pub;
+    castRoom(room);
   },
   start(ws, m) {
     const room = ws.room; if (!room || room.host !== ws.player.id || room.state !== 'lobby') return;
@@ -622,7 +682,7 @@ const HANDLERS = {
   voice(ws, m) {
     const room = ws.room, p = ws.player, on = !!m.on;
     if (p.voice === on) return;
-    p.voice = on; cast(room, roomInfo(room));
+    p.voice = on; castRoom(room);
   },
   rtc(ws, m) {
     const room = ws.room, p = ws.player, d = m.d;
