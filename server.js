@@ -34,6 +34,8 @@ const server = http.createServer((req, res) => {
   let url;
   try { url = new URL(req.url, 'http://x'); } catch (e) { res.writeHead(400); return res.end(); }
   if (url.pathname === '/healthz') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok'); }
+  // 이 서버가 띄운 사이트는 항상 자기 자신에게 연결한다 (config.js 에 다른 서버가 적혀 있어도)
+  if (url.pathname === '/js/config.js') { res.writeHead(200, { 'content-type': MIME['.js'], 'cache-control': 'no-cache' }); return res.end("window.PYONG_SERVER = '';\n"); }
   if (url.pathname === '/api/info') {
     const local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host || '');
     res.writeHead(200, { 'content-type': 'application/json' });

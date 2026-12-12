@@ -89,7 +89,7 @@ input.inp:focus { border-color: var(--pink); }
 #code { font-size: 66px; letter-spacing: 6px; line-height: 1; color: var(--pink); -webkit-text-stroke: 3px var(--ink); user-select: text; -webkit-user-select: text; }
 #qr { width: 150px; height: 150px; background: #fff; border: 4px solid var(--ink); border-radius: 14px; padding: 6px; }
 #qr svg, #qr img { width: 100%; height: 100%; display: block; }
-#share { font-size: 17px; text-align: center; word-break: break-all; user-select: text; -webkit-user-select: text; line-height: 1.25; color: #6b5a80; }
+#share { font-size: 17px; text-align: center; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; line-height: 1.25; color: #6b5a80; }
 #slots { display: grid; grid-template-columns: repeat(6, 124px); gap: 12px; }
 .slot { height: 190px; border: 4px dashed #cbbfd9; border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 22px; color: #b3a6c4; position: relative; }
 .slot.in { border: 4px solid var(--ink); background: #fff; color: var(--ink); }
@@ -319,6 +319,7 @@ input.inp:focus { border-color: var(--pink); }
 <script src="js/core.js"></script>
 <script src="js/games.js"></script>
 <script src="js/coop.js"></script>
+<script src="js/config.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

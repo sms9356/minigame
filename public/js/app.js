@@ -6,7 +6,14 @@
   const NEED = [0, 0, 0, 2, 4, 6, 8, 10, 13, 16, 20, 24]; // 캐릭터를 여는 데 필요한 별
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmtTime = ms => Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0') + '.' + (Math.floor(ms / 100) % 10);
-  const NOSERVER = '멀티·랭킹 서버에 연결할 수 없어요. PC에서 "게임 시작.bat"으로 서버를 켠 뒤, 그 주소로 들어와 주세요.';
+  // 서버 주소: server.js 가 띄운 사이트면 자기 자신, 파일만 올린 사이트(GitHub Pages·단일 HTML)면 config.js 에 적힌 서버
+  const REMOTE = String(window.PYONG_SERVER || '').trim().replace(/\/+$/, '');
+  const HTTP = /^https?:$/.test(location.protocol);
+  const WS_URL = REMOTE ? REMOTE.replace(/^http/i, 'ws') : HTTP ? (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host : '';
+  const MAX_FAILS = REMOTE ? 16 : 3;      // 무료 호스팅 서버는 쉬다가 깨어나는 데 1분쯤 걸린다
+  const WAKING = '서버를 깨우는 중이에요… 1분쯤 걸릴 수 있어요';
+  const NOSERVER = REMOTE ? '서버에 연결하지 못했어요. 잠시 뒤 다시 눌러 주세요.'
+    : '멀티·랭킹 서버에 연결할 수 없어요. PC에서 "게임 시작.bat"으로 서버를 켠 뒤, 그 주소로 들어와 주세요.';
 
   // ── 저장 ──
   const Save = {
@@ -166,13 +173,15 @@
 
   // ───────── 서버 연결 (접속해 있는 동안 계속 유지: 랭킹·소식·방) ─────────
   const Net = { ws: null, ok: false, fails: 0, id: 0, room: null, sts: {}, gm: {}, boards: {}, online: 0, sub: null };
-  let mstate = '', introTimer = 0, finalTimer = 0, info = null, lastRows = null, pending = null;
+  let mstate = '', introTimer = 0, finalTimer = 0, info = null, lastRows = null, pending = null, retryT = 0;
   function send(o) { if (Net.ws && Net.ws.readyState === 1) Net.ws.send(JSON.stringify(o)); }
   function hello() { send({ t: 'hello', uid: Save.d.uid, name: Save.d.name || '손님', ci: Save.d.ci }); }
   function connect() {
-    if (Net.ws || !/^https?:$/.test(location.protocol)) return false;
+    if (Net.ws || !WS_URL) return false;
+    clearTimeout(retryT);
     let ws;
-    try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host); } catch (e) { Net.fails++; return false; }
+    try { ws = new WebSocket(WS_URL); } catch (e) { Net.fails++; return false; }
+    if (REMOTE && Net.fails === 1) fetch(REMOTE + '/healthz', { mode: 'no-cors' }).catch(() => { });
     Net.ws = ws;
     ws.onopen = () => {
       Net.ok = true; Net.fails = 0; hello();
@@ -186,11 +195,13 @@
       if (Net.ws !== ws) return;
       const was = Net.ok; Net.ws = null; Net.ok = false;
       if (!was) Net.fails++;
-      if (pending) { pending = null; mpErr(NOSERVER); }
+      const again = Net.fails < MAX_FAILS;
+      if (pending) { if (REMOTE && again) mpErr(WAKING); else { pending = null; mpErr(NOSERVER); } }
       if (mstate) { toast('서버와 연결이 끊겼어요'); leaveMulti(true); }
       if (screen === 'title') syncTitle();
       if (screen === 'rank') renderRank();
-      if (Net.fails < 3) setTimeout(connect, was ? 2000 : 5000);
+      clearTimeout(retryT);
+      if (again) retryT = setTimeout(connect, was ? 2000 : REMOTE ? 4000 : 5000);
     };
     return true;
   }
@@ -311,7 +322,10 @@
     $('#ranktitle').textContent = label + ' 랭킹';
     $('#rank-online').style.display = Net.ok ? 'flex' : 'none';
     $('#rankmine').textContent = '';
-    if (!Net.ok) { list.innerHTML = '<div class="empty">랭킹 서버에 연결되지 않았어요.<br>PC에서 "게임 시작.bat"으로 서버를 켜면<br>모두의 기록이 실시간으로 모여요.</div>'; return; }
+    if (!Net.ok) {
+      list.innerHTML = '<div class="empty">' + (REMOTE ? (Net.ws || Net.fails < MAX_FAILS ? '랭킹 서버에 연결하는 중이에요…<br>서버가 쉬고 있었다면 1분쯤 걸려요.' : '랭킹 서버에 연결하지 못했어요.<br>잠시 뒤 다시 들어와 주세요.')
+        : '랭킹 서버에 연결되지 않았어요.<br>PC에서 "게임 시작.bat"으로 서버를 켜면<br>모두의 기록이 실시간으로 모여요.') + '</div>'; return;
+    }
     if (!b) { list.innerHTML = '<div class="empty">불러오는 중…</div>'; return; }
     const first = !rankSeen[rankTab], seen = rankSeen[rankTab] || (rankSeen[rankTab] = new Set());
     const cls = (i, me, key) => 'r' + (i < 3 ? ' top' + (i + 1) : '') + (me ? ' me' : '') + (!first && !seen.has(key) ? ' flash' : '');
@@ -338,7 +352,7 @@
   }
 
   // ───────── 멀티: 방 ─────────
-  function mpErr(s) { $('#m-err').textContent = s || ''; if (s && screen !== 'mp' && s !== '연결하는 중…') toast(s); }
+  function mpErr(s) { $('#m-err').textContent = s || ''; if (s && screen !== 'mp' && s !== '연결하는 중…' && s !== WAKING) toast(s); }
   function openMp() {
     Play.stop(); mpErr(''); subscribe(null);
     $('#m-who').textContent = (Save.d.name || '손님') + ' 님으로 참가해요';
@@ -388,12 +402,14 @@
   function loadInfo() {
     if (info) return;
     info = { ips: [], port: location.port };
+    if (REMOTE) return;
     fetch('api/info').then(r => r.json()).then(o => { info = o; if (mstate === 'lobby') renderLobby(); }).catch(() => { });
   }
   function shareUrl() {
     const local = /^(localhost|127\.|\[::1\])/.test(location.hostname);
     if (local && info && info.ips && info.ips.length) return 'http://' + info.ips[0] + ':' + info.port;
-    return location.origin;
+    if (!HTTP) return REMOTE;                                     // 단일 HTML 파일: 서버 사이트로 초대
+    return location.origin + location.pathname.replace(/\/(index\.html)?$/i, '');   // /minigame/ 같은 하위 경로 유지
   }
   const inviteLink = () => Net.room ? shareUrl() + '/?room=' + Net.room.code : '';
   let qrFor = '';
@@ -404,7 +420,7 @@
     $('#code').textContent = r.code;
     $('#l-count').textContent = r.players.length + ' / 12명';
     const full = inviteLink();
-    $('#share').textContent = full.replace(/^https?:\/\//, '');
+    $('#share').textContent = full.replace(/^https?:\/\//, '').replace('?room=', '\u200b?room=');   // 줄이 넘치면 코드 앞에서 끊는다
     if (qrFor !== full && typeof qrcode === 'function') {
       try { const q = qrcode(0, 'M'); q.addData(full); q.make(); $('#qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); qrFor = full; } catch (e) { }
     }
