@@ -53,7 +53,7 @@ const server = http.createServer((req, res) => {
   });
 });
 
-const wss = new WebSocketServer({ server, maxPayload: 4096 });
+const wss = new WebSocketServer({ server, maxPayload: 20000 }); // 음성 연결 정보(SDP)가 몇 KB 된다
 wss.on('error', () => {}); // 포트 충돌 같은 서버 오류는 아래 server.on('error')에서 처리
 function send(ws, o) { if (ws.readyState === 1) ws.send(JSON.stringify(o)); }
 function castAll(o) { const s = JSON.stringify(o); for (const ws of wss.clients) if (ws.readyState === 1) ws.send(s); }
@@ -167,7 +167,7 @@ function roomInfo(room) {
   return {
     t: 'room', code: room.code, state: room.state, host: room.host, mode: room.mode, rounds: room.rounds,
     n: room.n, of: room.order.length,
-    players: room.players.map(p => ({ id: p.id, name: p.name, ci: p.ci, slot: p.slot, total: p.total, playing: p.playing })),
+    players: room.players.map(p => ({ id: p.id, name: p.name, ci: p.ci, slot: p.slot, total: p.total, playing: p.playing, voice: !!p.voice })),
   };
 }
 function freeSlot(room) {
@@ -184,7 +184,7 @@ function addPlayer(room, ws) {
   const u = ws.user || { uid: '', name: '손님', ci: 0 };
   const p = {
     id: nextId++, ws, uid: u.uid, name: u.name, ci: 0, slot: freeSlot(room), total: 0,
-    playing: false, done: false, score: 0, a: 0, b: 0, dead: false,
+    playing: false, done: false, score: 0, a: 0, b: 0, dead: false, voice: false, chatAt: 0,
   };
   p.ci = freeChar(room, u.ci, p.id);
   room.players.push(p);
@@ -404,8 +404,32 @@ const HANDLERS = {
     toLobby(room);
   },
   leave(ws) { leave(ws); },
+  // 방 채팅: 한 줄 80자, 0.6초에 한 번
+  chat(ws, m) {
+    const room = ws.room, p = ws.player, now = Date.now();
+    if (now - p.chatAt < 600) return;
+    const msg = String(m.msg == null ? '' : m.msg).replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, ' ').trim().slice(0, 80);
+    if (!msg) return;
+    p.chatAt = now;
+    cast(room, { t: 'chat', id: p.id, name: p.name, ci: p.ci, msg });
+  },
+  // 음성 채팅: 서버는 누가 참여 중인지와 연결 정보만 전달한다 (소리는 브라우저끼리 직접 주고받는다)
+  voice(ws, m) {
+    const room = ws.room, p = ws.player, on = !!m.on;
+    if (p.voice === on) return;
+    p.voice = on; cast(room, roomInfo(room));
+  },
+  rtc(ws, m) {
+    const room = ws.room, p = ws.player, d = m.d;
+    if (!p.voice || !d || typeof d !== 'object') return;
+    const q = room.players.find(x => x.id === (m.to | 0));
+    if (!q || q === p || !q.voice) return;
+    const type = String(d.type || ''), sdp = String(d.sdp || '');
+    if (!/^(offer|answer)$/.test(type) || !sdp || sdp.length > 14000) return;
+    send(q.ws, { t: 'rtc', from: p.id, d: { type, sdp } });
+  },
 };
-const NEED_ROOM = new Set(['char', 'cfg', 'start', 'st', 'done', 'in', 'crestart', 'lobby', 'leave']);
+const NEED_ROOM = new Set(['char', 'cfg', 'start', 'st', 'done', 'in', 'crestart', 'lobby', 'leave', 'chat', 'voice', 'rtc']);
 
 wss.on('connection', ws => {
   if (wss.clients.size > MAX_CONN) { ws.close(1013, 'busy'); return; }

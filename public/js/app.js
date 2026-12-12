@@ -15,6 +15,29 @@
   const NOSERVER = REMOTE ? '서버에 연결하지 못했어요. 잠시 뒤 다시 눌러 주세요.'
     : '멀티·랭킹 서버에 연결할 수 없어요. PC에서 "게임 시작.bat"으로 서버를 켠 뒤, 그 주소로 들어와 주세요.';
 
+  // ── 버전·패치노트 ──
+  const VERSION = '2.1';
+  const NOTES = [
+    { v: '2.1', date: '2026.12.11', title: '수다 떨면서 놀자', secs: [
+      ['새 기능', ['💬 방 채팅: 대기실과 게임 중에 글로 이야기해요. (Enter 키 또는 💬 버튼)', '자주 쓰는 말은 한 번에 보내는 빠른 말 버튼이 있어요.', '🎤 음성 채팅: 🎤 버튼을 누르면 같은 방 친구들과 목소리로 이야기해요. 한 번 더 누르면 음소거, ✕ 로 끄기.', '누가 들어오고 나갔는지, 누가 음성에 참여했는지 채팅창에 알려 줘요.']],
+      ['알아 두기', ['음성 채팅은 인터넷 링크(https)로 들어왔을 때만 쓸 수 있고, 마이크 허용이 필요해요.', '회사·학교 통신망이나 일부 휴대폰 통신망에서는 목소리가 연결되지 않을 수 있어요.']],
+    ] },
+    { v: '2.0', date: '2026.12.11', title: '미니게임 2탄', secs: [
+      ['새 미니게임 10종', ['🌿 덩굴 그네 — 덩굴에서 덩굴로 날아가요', '🕳️ 쿵쿵 내려가기 — 구멍을 찾아 지하로', '💥 펑펑 대포 — 풍선을 맞혀요', '⚾ 깡! 홈런 — 딱 맞춰 휘둘러요', '☁️ 통통 구름 — 구름을 밟고 하늘 끝까지', '🪨 징검다리 — 톡 한 칸, 꾸욱 두 칸', '🪐 별 건너기 — 별에서 별로 폴짝', '🥁 쿵짝 박자 — 박자에 맞춰 북 치기', '🎯 빙글 다트 — 도는 과녁에 다트 꽂기', '🔷 모양 맞추기 — 문과 같은 모양 들기'], true],
+      ['바뀐 점', ['미니게임이 20종으로 늘어, 별을 60개까지 모을 수 있어요.', '실시간 랭킹에 새 게임 10종의 순위가 생겼어요. 종합 랭킹은 20종 순위 점수를 모두 더해요.', '대결 파티는 20종 가운데서 무작위로 골라요.', '게임 고르기 화면을 20종이 한눈에 보이게 바꿨어요.', '패치노트 화면이 생겼어요.']],
+    ] },
+    { v: '1.2', date: '2026.12.11', title: '어디서나 같이', secs: [
+      ['온라인', ['인터넷 서버를 열었어요. 링크만 있으면 멀리 있는 친구와도 멀티와 랭킹을 즐길 수 있어요.', '서버가 쉬고 있을 때는 "서버를 깨우는 중" 안내가 나온 뒤 저절로 이어져요.']],
+      ['고친 점', ['초대 링크 주소가 잘못 만들어지던 문제를 고쳤어요.']],
+    ] },
+    { v: '1.1', date: '2026.12.11', title: '같이 놀자', secs: [
+      ['새 기능', ['처음 들어오면 닉네임을 만들어요.', '6자리 초대 코드 · 초대 링크 · QR 코드로 방에 들어와요 (최대 12명).', '협동 모험: 모두 힘을 합쳐 열쇠를 들고 문까지, 5개 스테이지.', '실시간 랭킹: 게임별 · 종합 · 협동 모험.']],
+    ] },
+    { v: '1.0', date: '2026.12.11', title: '첫 공개', secs: [
+      ['', ['버튼 하나로 즐기는 미니게임 10종', '캐릭터 12종 (별을 모아 열어요)', '최대 12명 대결 파티']],
+    ] },
+  ];
+
   // ── 저장 ──
   const Save = {
     d: { best: {}, ci: 0, name: '', uid: '', snd: true, bgm: true },
@@ -50,6 +73,7 @@
     $('#cbar').classList.toggle('on', id === 'coop');
     $('#pad').classList.toggle('on', id === 'coop' && touchDev);
     if (id === 'title') syncTitle();
+    syncComm();
   }
   function fit() {
     const s = Math.min(innerWidth / W, innerHeight / H);
@@ -71,6 +95,10 @@
     const e = document.createElement('small'); e.textContent = '✎ 바꾸기'; b.appendChild(e);
     $('#online').classList.toggle('on', Net.ok);
     $('#online-n').textContent = '지금 ' + Math.max(1, Net.online) + '명 접속 중';
+    $('#ver').textContent = 'v' + VERSION;
+    const nb = $('#b-notes'), dot = nb.querySelector('.dot');
+    if (Save.d.seen !== VERSION && !dot) { const d = document.createElement('span'); d.className = 'dot'; d.textContent = 'NEW'; nb.appendChild(d); }
+    else if (Save.d.seen === VERSION && dot) dot.remove();
   }
 
   // ── 게임 진행기 (원버튼 미니게임) ──
@@ -85,7 +113,7 @@
       this.frames = 0; this.capF = (o.cap || 0) * 60; this.over = false; this.overT = 0; this.why = '';
       this.started = false; this.startAt = performance.now() + (o.delay || 1500); this.lastC = 0;
       Input.reset(); Input.enabled = false;
-      BGM.play('game');
+      if (meta.noBgm) BGM.stop(); else BGM.play('game');
     },
     stop() { this.g = null; Input.reset(); Input.enabled = false; },
     freeze() { if (this.g && !this.over) { this.over = true; this.why = 'time'; this.overT = 999; Input.enabled = false; } },
@@ -252,8 +280,9 @@
     Play.stop(); BGM.play('menu'); subscribe(null);
     $('#starsum').textContent = '⭐ ' + totalStars() + ' / ' + GAMES.length * 3;
     $('#grid').innerHTML = GAMES.map((m, i) =>
-      '<div class="card" data-game="' + i + '"><div class="ic" style="background:' + m.color + '">' + m.icon + '</div><div class="nm">' + m.name +
-      '</div><div class="bs">최고 ' + bestOf(m) + m.unit + '</div><div class="stars">' + starHtml(starsOf(m)) + '</div></div>').join('');
+      '<div class="card" data-game="' + i + '"><div class="ic" style="background:' + m.color + '">' + m.icon + '</div><div class="tx"><div class="nm">' + m.name +
+      '</div><div class="bs">최고 ' + bestOf(m) + m.unit + '</div><div class="stars">' + starHtml(starsOf(m)) + '</div></div>' +
+      (m.isNew && !bestOf(m) ? '<div class="nw">NEW</div>' : '') + '</div>').join('');
     show('select');
   }
   function openIntro(m) {
@@ -307,13 +336,16 @@
   const TABS = () => [['total', '🏆 종합'], ['coop', '🤝 협동 모험']].concat(GAMES.map(m => [m.id, m.icon + ' ' + m.name]));
   function openRank(tab) {
     Play.stop(); rankTab = tab || 'total'; rankSeen = {};
-    const box = $('#ranktabs'); box.innerHTML = '';
+    const box = $('#ranktabs'), keep = box.scrollTop; box.innerHTML = '';
     for (const [id, label] of TABS()) {
+      if (id === GAMES[0].id || id === 'vine') { const h = document.createElement('div'); h.className = 'sep'; h.textContent = id === 'vine' ? '미니게임 2탄' : '미니게임 1탄'; box.appendChild(h); }
       const b = document.createElement('button'); b.className = 'btn' + (id === rankTab ? ' on' : ''); b.textContent = label;
       b.onclick = () => { S.click(); openRank(id); };
       box.appendChild(b);
     }
     show('rank');
+    box.scrollTop = keep;
+    const onb = box.querySelector('.btn.on'); if (onb) { const bt = onb.offsetTop, bh = onb.offsetHeight; if (bt < box.scrollTop || bt + bh > box.scrollTop + box.clientHeight) box.scrollTop = bt - box.clientHeight / 2; }
     renderRank();
     if (Net.ok) subscribe(rankTab); else { Net.sub = rankTab; Net.fails = 0; connect(); }
   }
@@ -362,6 +394,7 @@
   function leaveMulti(silent) {
     clearTimeout(introTimer); clearTimeout(finalTimer);
     if (!silent) send({ t: 'leave' });
+    voiceLeave(true); chatHist = [];
     Net.room = null; Net.id = 0; mstate = '';
     CV.on = false; setInp(0, 0, 0);
     $('#mscore').classList.remove('on');
@@ -379,11 +412,20 @@
         if (m.kind === 'coop') news('🤝 ' + m.name + ' 팀이 협동 모험 ' + fmtTime(m.ms) + ' 기록으로 ' + m.place + '등!');
         else { const gm = GAME_BY_ID[m.game]; if (gm) news('🏆 ' + m.name + ' 님이 ' + gm.name + ' ' + m.score + gm.unit + '(으)로 ' + m.place + '등!'); }
         break;
-      case 'joined': Net.id = m.id; break;
+      case 'joined': Net.id = m.id; chatHist = []; $('#chatlog').innerHTML = ''; renderHist(); break;
+      case 'chat': addChat({ name: m.name, ci: m.ci, msg: m.msg }); break;
+      case 'rtc': onRtc(m); break;
       case 'err': mpErr(m.msg); break;
       case 'room': {
+        const old = Net.room;
         Net.room = m;
         const I = me(); if (!I) break;
+        if (old && old.code === m.code) { // 들어오고 나간 사람, 음성 참여를 채팅창에 알린다
+          const was = new Map(old.players.map(p => [p.id, p]));
+          for (const p of m.players) { const q = was.get(p.id); if (!q) addChat({ sys: true, msg: p.name + ' 님이 들어왔어요' }); else if (p.voice && !q.voice && p.id !== Net.id) addChat({ sys: true, msg: '🎤 ' + p.name + ' 님이 음성 채팅에 들어왔어요' }); was.delete(p.id); }
+          for (const q of was.values()) addChat({ sys: true, msg: q.name + ' 님이 나갔어요' });
+        }
+        syncVoice();
         if (m.state === 'lobby') {
           if (mstate !== 'lobby') { clearTimeout(introTimer); clearTimeout(finalTimer); mstate = 'lobby'; CV.on = false; Play.stop(); $('#mscore').classList.remove('on'); BGM.play('menu'); show('lobby'); }
           renderLobby();
@@ -432,6 +474,7 @@
         if (p.id === r.host) { const c = document.createElement('div'); c.className = 'crown'; c.textContent = '👑'; d.appendChild(c); }
         d.appendChild(charCanvas(p.ci, 104, p.id === Net.id ? 'h' : 'n'));
         const n = document.createElement('div'); n.textContent = p.name; d.appendChild(n);
+        if (p.voice) { const v = document.createElement('div'); v.className = 'mic'; v.textContent = '🎤'; d.appendChild(v); }
         if (p.id === Net.id) { const t = document.createElement('div'); t.className = 'tap'; t.textContent = '눌러서 바꾸기'; d.appendChild(t); d.onclick = () => { S.pop(); send({ t: 'char', ci: p.ci + 1 }); }; }
       } else { d.className = 'slot'; d.textContent = '빈자리'; }
       slots.appendChild(d);
@@ -748,8 +791,175 @@
   }
 
   // ── 버튼 ──
+  // ───────── 방 채팅 ─────────
+  const QUICK = ['ㅋㅋㅋ', '좋아!', '잠깐만!', '이쪽이야!', '점프!', '미안 ㅠㅠ', '한 번 더!'];
+  const COMM_SCR = new Set(['lobby', 'mround', 'mwait', 'mresult', 'final', 'cend', 'coop']);
+  let chatHist = [], chatOpen = false;
+  function chatNode(m, cls) {
+    const d = document.createElement('div'); d.className = cls + (m.sys ? ' sys' : '');
+    if (!m.sys) { const i = document.createElement('i'); i.style.background = CHARS[((m.ci | 0) % 12 + 12) % 12].body; d.appendChild(i); const b = document.createElement('b'); b.textContent = m.name; d.appendChild(b); }
+    d.appendChild(document.createTextNode(m.msg));
+    return d;
+  }
+  function renderHist() {
+    const h = $('#chathist'); h.innerHTML = '';
+    if (!chatHist.length) { const e = document.createElement('div'); e.className = 'e'; e.textContent = '아직 이야기가 없어요. 먼저 인사해 보세요!'; h.appendChild(e); }
+    for (const m of chatHist) h.appendChild(chatNode(m, ''));
+    h.scrollTop = h.scrollHeight;
+  }
+  function addChat(m) {
+    chatHist.push(m); if (chatHist.length > 40) chatHist.shift();
+    if (chatOpen) return renderHist();
+    if (!$('#comm').classList.contains('on')) return;
+    const log = $('#chatlog'), d = chatNode(m, 'm');
+    log.appendChild(d); while (log.children.length > 4) log.firstChild.remove();
+    setTimeout(() => d.remove(), 7000);
+    if (!m.sys) S.tick();
+  }
+  function openChat() {
+    if (!Net.room || chatOpen) return;
+    chatOpen = true; $('#chatlog').innerHTML = ''; renderHist();
+    $('#chatpop').classList.add('on');
+    held.l.clear(); held.r.clear(); held.j.clear(); if (screen === 'coop') setInp(0, 0, 0);
+    Input.release();
+    setTimeout(() => $('#chat-in').focus(), 0);
+  }
+  function closeChat() { chatOpen = false; $('#chatpop').classList.remove('on'); $('#chat-in').blur(); }
+  function sendChat(text) {
+    const s = String(text == null ? $('#chat-in').value : text).trim().slice(0, 80);
+    if (text == null) $('#chat-in').value = '';
+    if (s) send({ t: 'chat', msg: s });
+    if (screen === 'coop' || screen === 'play' || !s) closeChat(); else $('#chat-in').focus();
+  }
+  function syncComm() {
+    const inRoom = !!Net.room && (COMM_SCR.has(screen) || (screen === 'play' && Play.multi)), low = screen === 'lobby';
+    for (const id of ['#comm', '#chatlog', '#chatpop']) $(id).classList.toggle('low', low);
+    $('#comm').classList.toggle('on', inRoom);
+    if (!inRoom) { closeChat(); $('#chatlog').innerHTML = ''; }
+    syncMic();
+  }
+  $('#chatquick').innerHTML = QUICK.map(q => '<button type="button">' + q + '</button>').join('');
+  $('#chatquick').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.click(); sendChat(b.textContent); } });
+
+  // ───────── 음성 채팅 (브라우저끼리 직접 연결, 서버는 연결 정보만 전달) ─────────
+  const Voice = { on: false, muted: false, busy: false, stream: null, pcs: {}, tries: {} };
+  const RTC_CFG = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }] };
+  function syncMic() {
+    const b = $('#b-mic'), n = Object.values(Voice.pcs).filter(o => o.pc.connectionState === 'connected').length;
+    b.classList.toggle('live', Voice.on && !Voice.muted); b.classList.toggle('mute', Voice.on && Voice.muted); b.classList.toggle('wait', Voice.busy);
+    b.textContent = Voice.on && Voice.muted ? '🔇' : '🎤';
+    b.title = Voice.on ? (Voice.muted ? '음소거 풀기' : '음소거') : '음성 채팅 켜기';
+    $('#b-vx').classList.toggle('on', Voice.on);
+    $('#vn').textContent = Voice.on ? (Voice.muted ? '음소거 중' : n ? '음성 ' + (n + 1) + '명 연결' : '음성 켜짐') : '';
+  }
+  function closePc(id) {
+    const o = Voice.pcs[id]; if (!o) return;
+    delete Voice.pcs[id];
+    try { o.pc.ontrack = o.pc.onconnectionstatechange = null; o.pc.close(); } catch (e) { }
+    if (o.audio) { try { o.audio.pause(); o.audio.srcObject = null; } catch (e) { } }
+  }
+  function mkPc(id) {
+    const pc = new RTCPeerConnection(RTC_CFG), o = Voice.pcs[id] = { pc, audio: null };
+    Voice.stream.getTracks().forEach(t => pc.addTrack(t, Voice.stream));
+    pc.ontrack = e => {
+      if (!o.audio) { o.audio = new Audio(); o.audio.autoplay = true; }
+      o.audio.srcObject = e.streams[0] || new MediaStream([e.track]);
+      const pl = o.audio.play(); if (pl && pl.catch) pl.catch(() => { });
+    };
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === 'connected') Voice.tries[id] = 0;
+      if (pc.connectionState === 'failed' && Voice.pcs[id] === o) {
+        closePc(id);
+        Voice.tries[id] = (Voice.tries[id] || 0) + 1;
+        if (Voice.tries[id] <= 2) setTimeout(syncVoice, 2500);
+        else { const p = Net.room && Net.room.players.find(q => q.id === id); toast('🎤 ' + (p ? p.name + ' 님과 ' : '') + '음성이 연결되지 않았어요 (통신망 제한)'); }
+      }
+      syncMic();
+    };
+    return o;
+  }
+  function gathered(pc) { // 연결 후보를 모두 모은 뒤 한 번에 보낸다 (메시지 수를 줄이려고)
+    return new Promise(res => {
+      if (pc.iceGatheringState === 'complete') return res();
+      const chk = () => { if (pc.iceGatheringState === 'complete') fin(); };
+      const fin = () => { pc.removeEventListener('icegatheringstatechange', chk); clearTimeout(tm); res(); };
+      const tm = setTimeout(fin, 2500);
+      pc.addEventListener('icegatheringstatechange', chk);
+    });
+  }
+  async function callPeer(id) {
+    const o = mkPc(id), pc = o.pc;
+    try {
+      await pc.setLocalDescription(await pc.createOffer());
+      await gathered(pc);
+      if (Voice.pcs[id] === o) send({ t: 'rtc', to: id, d: { type: 'offer', sdp: pc.localDescription.sdp } });
+    } catch (e) { if (Voice.pcs[id] === o) closePc(id); }
+  }
+  async function onRtc(m) {
+    if (!Voice.on || !m.d) return;
+    const id = m.from;
+    if (m.d.type === 'offer') {
+      closePc(id);
+      const o = mkPc(id), pc = o.pc;
+      try {
+        await pc.setRemoteDescription({ type: 'offer', sdp: m.d.sdp });
+        await pc.setLocalDescription(await pc.createAnswer());
+        await gathered(pc);
+        if (Voice.pcs[id] === o) send({ t: 'rtc', to: id, d: { type: 'answer', sdp: pc.localDescription.sdp } });
+      } catch (e) { if (Voice.pcs[id] === o) closePc(id); }
+    } else {
+      const o = Voice.pcs[id];
+      if (o && o.pc.signalingState === 'have-local-offer') o.pc.setRemoteDescription({ type: 'answer', sdp: m.d.sdp }).catch(() => closePc(id));
+    }
+  }
+  function syncVoice() { // 방 상태가 바뀔 때마다: 번호가 작은 쪽이 먼저 건다
+    const r = Net.room; if (!Voice.on || !r) return syncMic();
+    const live = new Set(r.players.filter(p => p.voice && p.id !== Net.id).map(p => p.id));
+    for (const id of Object.keys(Voice.pcs)) if (!live.has(+id)) closePc(+id);
+    const I = me();
+    if (I && I.voice) for (const id of live) if (!Voice.pcs[id] && Net.id < id && (Voice.tries[id] || 0) <= 2) callPeer(id);
+    syncMic();
+  }
+  async function voiceJoin() {
+    if (Voice.on || Voice.busy || !Net.room) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.RTCPeerConnection)
+      return toast(window.isSecureContext === false ? '음성 채팅은 인터넷 링크(https)로 들어왔을 때만 쓸 수 있어요.' : '이 브라우저에서는 음성 채팅을 쓸 수 없어요.');
+    Voice.busy = true; syncMic();
+    let st = null;
+    try { st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false }); }
+    catch (e) { Voice.busy = false; syncMic(); return toast(e && (e.name === 'NotFoundError' || e.name === 'DevicesNotFoundError') ? '마이크를 찾지 못했어요.' : '마이크 사용을 허용해 주세요.'); }
+    Voice.busy = false;
+    if (!Net.room) { st.getTracks().forEach(t => t.stop()); return syncMic(); }
+    Voice.stream = st; Voice.on = true; Voice.muted = false; Voice.tries = {};
+    send({ t: 'voice', on: true }); syncMic();
+    toast('🎤 음성 채팅을 켰어요. 한 번 더 누르면 음소거, ✕ 로 끄기');
+  }
+  function voiceLeave(silent) {
+    if (!Voice.on && !Voice.stream) return;
+    for (const id of Object.keys(Voice.pcs)) closePc(+id);
+    if (Voice.stream) Voice.stream.getTracks().forEach(t => t.stop());
+    Voice.stream = null; Voice.on = false; Voice.muted = false; Voice.tries = {};
+    if (!silent) send({ t: 'voice', on: false });
+    syncMic();
+  }
+  function toggleMic() {
+    if (!Voice.on) return voiceJoin();
+    Voice.muted = !Voice.muted;
+    Voice.stream.getAudioTracks().forEach(t => { t.enabled = !Voice.muted; });
+    syncMic();
+  }
+
+  function openNotes() {
+    const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    $('#noteslist').innerHTML = NOTES.map(n => '<div class="note"><h3><b>v' + n.v + '</b>' + esc(n.title) + '<small>' + n.date + '</small></h3>' +
+      n.secs.map(([h, items, two]) => (h ? '<h4>' + esc(h) + '</h4>' : '') + '<ul' + (two ? ' class="gl"' : '') + '>' + items.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>').join('') + '</div>').join('');
+    $('#noteslist').scrollTop = 0;
+    Save.d.seen = VERSION; Save.store(); syncTitle();
+    show('notes');
+  }
   const ACT = {
-    solo: openSelect, chars: openChars, multi: openMp, rank() { openRank('total'); },
+    solo: openSelect, chars: openChars, multi: openMp, rank() { openRank('total'); }, notes: openNotes,
+    chat() { if (chatOpen) closeChat(); else openChat(); }, chatsend() { sendChat(); }, chatclose: closeChat, mic: toggleMic, micoff() { voiceLeave(false); },
     nick() { openNick(false); }, nickok: nickOk,
     home() { Play.stop(); subscribe(null); BGM.play('menu'); show('title'); },
     list: openSelect, quit: openSelect, go: startSolo,
@@ -788,9 +998,12 @@
   addEventListener('keydown', e => {
     AU.init();
     if (e.target && e.target.tagName === 'INPUT') {
+      if (e.isComposing || e.keyCode === 229) return;   // 한글 조합 중
+      if (e.target.id === 'chat-in') { if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); sendChat(); } else if (e.code === 'Escape') closeChat(); return; }
       if (e.code === 'Enter' || e.code === 'NumpadEnter') { if (e.target.id === 'm-code') ACT.join(); else if (e.target.id === 'n-name') nickOk(); }
       return;
     }
+    if ((e.code === 'Enter' || e.code === 'NumpadEnter') && $('#comm').classList.contains('on')) { e.preventDefault(); return openChat(); }
     if (screen === 'coop') { const k = CK[e.code]; if (k) { e.preventDefault(); held[k].add(e.code); syncHeld(); } return; }
     if (e.code === 'Escape' && screen === 'play' && !Play.multi) return openSelect();
     if (!KEYS.has(e.code)) return;
@@ -806,7 +1019,7 @@
   });
   document.addEventListener('pointerdown', e => {
     AU.init();
-    if (e.target.closest('button, input, .pb')) return;
+    if (e.target.closest('button, input, .pb, #chatpop, #comm')) return;
     if (screen === 'play') { e.preventDefault(); Input.press(); }
   });
   addEventListener('pointerup', () => Input.release());
@@ -833,5 +1046,5 @@
   if (document.fonts && document.fonts.load) document.fonts.load('30px Jua').then(boot, boot); else boot();
 
   // 점검용
-  window.__pp = { Play, Net, Save, GAMES, CV, show, state: () => ({ screen, mstate }) };
+  window.__pp = { Play, Net, Save, GAMES, CV, Voice, show, state: () => ({ screen, mstate }) };
 })();

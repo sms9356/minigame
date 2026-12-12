@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>뿅뿅 미니게임 파티</title>
-<meta name="claude:search" content="뿅뿅 미니게임 파티는 버튼 하나(스페이스·클릭·터치)로 즐기는 원버튼 미니게임 10종 모음입니다. 닉네임을 만들고 줄넘기, 달리기, 풍선, 떡 쌓기, 벽 타기 등에서 최고 점수와 별을 모아 귀여운 동물 캐릭터 12종을 엽니다. 서버를 켜면 초대 코드로 최대 12명이 모여 힘을 합쳐 열쇠를 들고 문까지 가는 협동 모험과 대결 파티를 할 수 있고, 실시간 랭킹이 갱신됩니다. 밝은 파스텔 색의 캐주얼 아케이드·협동 파티 게임입니다.">
+<meta name="claude:search" content="뿅뿅 미니게임 파티는 버튼 하나(스페이스·클릭·터치)로 즐기는 원버튼 미니게임 20종 모음입니다. 닉네임을 만들고 줄넘기, 달리기, 풍선, 떡 쌓기, 벽 타기, 덩굴 그네, 홈런, 징검다리, 박자 맞추기 등에서 최고 점수와 별을 모아 귀여운 동물 캐릭터 12종을 엽니다. 서버를 켜면 초대 코드로 최대 12명이 모여 힘을 합쳐 열쇠를 들고 문까지 가는 협동 모험과 대결 파티를 할 수 있고, 실시간 랭킹이 갱신됩니다. 밝은 파스텔 색의 캐주얼 아케이드·협동 파티 게임입니다.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='10' width='52' height='50' rx='22' fill='%238BE04E' stroke='%233b2a4a' stroke-width='5'/%3E%3Ccircle cx='24' cy='32' r='4' fill='%233b2a4a'/%3E%3Ccircle cx='40' cy='32' r='4' fill='%233b2a4a'/%3E%3C/svg%3E">
 <style>
 @font-face { font-family: Jua; src: url(fonts/Jua-Regular.ttf) format('truetype'); font-display: swap; }
@@ -52,13 +52,16 @@ h2 { font-size: 44px; font-weight: normal; }
 #quit.on { display: block; }
 
 /* 게임 고르기 */
-#grid { display: grid; grid-template-columns: repeat(5, 226px); gap: 18px; margin-top: 70px; }
-.card { height: 262px; border: 5px solid var(--ink); border-radius: 26px; background: var(--paper); box-shadow: 0 8px 0 var(--ink); cursor: pointer; overflow: hidden; display: flex; flex-direction: column; align-items: center; transition: transform .08s; }
-.card:hover { transform: translateY(-6px); }
+#grid { display: grid; grid-template-columns: repeat(4, 292px); gap: 11px 14px; margin-top: 40px; }
+.card { position: relative; height: 96px; border: 4px solid var(--ink); border-radius: 22px; background: var(--paper); box-shadow: 0 6px 0 var(--ink); cursor: pointer; overflow: hidden; display: flex; align-items: stretch; transition: transform .08s; }
+.card:hover { transform: translateY(-4px); }
 .card:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--ink); }
-.card .ic { width: 100%; height: 118px; display: flex; align-items: center; justify-content: center; font-size: 68px; border-bottom: 5px solid var(--ink); }
-.card .nm { font-size: 30px; margin-top: 10px; }
-.card .bs { font-size: 21px; color: #8a7a9c; margin-top: 2px; }
+.card .ic { width: 96px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 52px; border-right: 4px solid var(--ink); }
+.card .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding-left: 14px; }
+.card .nm { font-size: 24px; white-space: nowrap; line-height: 1.15; }
+.card .bs { font-size: 17px; color: #8a7a9c; line-height: 1.15; }
+.card .stars { font-size: 21px; letter-spacing: 3px; margin-top: 0; line-height: 1.15; }
+.card .nw { position: absolute; left: -3px; top: -3px; background: var(--pink); color: #fff; font-size: 14px; padding: 2px 9px 2px 10px; border: 3px solid var(--ink); border-radius: 18px 0 12px 0; }
 .stars { font-size: 30px; letter-spacing: 4px; margin-top: 2px; color: #d9d0e4; }
 .stars b { color: #FFB800; font-weight: normal; -webkit-text-stroke: 1.5px var(--ink); }
 
@@ -123,8 +126,9 @@ input.inp:focus { border-color: var(--pink); }
 #rest div { background: #fff; border: 3px solid var(--ink); border-radius: 12px; padding: 2px 12px; display: flex; justify-content: space-between; }
 
 /* 랭킹 */
-#ranktabs { position: absolute; left: 28px; top: 96px; width: 250px; bottom: 24px; display: flex; flex-direction: column; gap: 7px; }
-#ranktabs .btn { font-size: 21px; padding: 5px 12px; border-radius: 14px; box-shadow: 0 3px 0 var(--ink); background: #fff; text-align: left; white-space: nowrap; }
+#ranktabs { position: absolute; left: 22px; top: 92px; width: 262px; bottom: 20px; display: flex; flex-direction: column; gap: 7px; overflow-y: auto; touch-action: pan-y; padding: 4px 8px 8px 6px; }
+#ranktabs .sep { font-size: 18px; line-height: 1.5; color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; margin: 6px 0 0 4px; flex: none; }
+#ranktabs .btn { flex: none; font-size: 21px; padding: 5px 12px; border-radius: 14px; box-shadow: 0 3px 0 var(--ink); background: #fff; text-align: left; white-space: nowrap; }
 #ranktabs .btn.on { background: var(--yellow); }
 #rankpanel { position: absolute; left: 296px; right: 28px; top: 96px; bottom: 24px; padding: 14px 22px; gap: 6px; justify-content: flex-start; }
 #rankhead { width: 100%; display: flex; align-items: center; justify-content: space-between; font-size: 28px; }
@@ -159,6 +163,51 @@ input.inp:focus { border-color: var(--pink); }
 @keyframes newsin { from { transform: translate(-50%, 60px); } to { transform: translate(-50%, 0); } }
 #rot { position: fixed; left: 0; right: 0; bottom: 8%; text-align: center; color: #fff; font-size: 18px; opacity: .8; display: none; pointer-events: none; }
 @media (orientation: portrait) { #rot { display: block; } }
+/* 채팅 · 음성 */
+#comm { position: absolute; left: 16px; top: 98px; display: none; gap: 8px; z-index: 35; align-items: center; }
+#comm.on { display: flex; }
+#comm.low { left: 196px; top: 18px; }
+#comm .btn { width: 54px; height: 54px; padding: 0; font-size: 25px; border-radius: 50%; box-shadow: 0 4px 0 var(--ink); background: #fff; }
+#comm #b-mic.live { background: var(--mint); } #comm #b-mic.mute { background: #FFB3B3; } #comm #b-mic.wait { filter: grayscale(.6) opacity(.7); }
+#comm #b-vx { width: 38px; height: 38px; font-size: 17px; display: none; } #comm #b-vx.on { display: block; }
+#comm .vn { font-size: 19px; color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; white-space: nowrap; }
+#chatlog { position: absolute; left: 16px; top: 162px; width: 460px; display: flex; flex-direction: column; gap: 5px; z-index: 34; pointer-events: none; align-items: flex-start; }
+#chatlog.low { left: 404px; top: auto; bottom: 188px; }
+#chatlog .m { background: rgba(59, 42, 74, .88); color: #fff; font-size: 21px; padding: 4px 14px; border-radius: 14px; max-width: 100%; overflow-wrap: anywhere; text-align: left; animation: chatfade 7s forwards; }
+#chatlog .m b, #chathist b { font-weight: normal; margin-right: 8px; }
+#chatlog .m b { color: #FFE9A8; }
+#chatlog .m.sys, #chathist .sys { color: #C9B8E8; font-size: 18px; }
+#chathist .sys { color: #8a7a9c; }
+#chatlog i, #chathist i { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 2.5px solid var(--ink); margin-right: 6px; vertical-align: -1px; }
+#chatlog i { border-color: #fff; }
+@keyframes chatfade { 0%, 86% { opacity: 1; } 100% { opacity: 0; } }
+#chatpop { position: absolute; left: 16px; top: 160px; width: 500px; display: none; flex-direction: column; gap: 8px; z-index: 45; background: var(--paper); border: 4px solid var(--ink); border-radius: 22px; box-shadow: 0 6px 0 var(--ink); padding: 12px; }
+#chatpop.on { display: flex; }
+#chatpop.low { left: 196px; top: 82px; }
+#chathist { height: 168px; overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column; gap: 3px; font-size: 20px; text-align: left; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; padding-right: 4px; }
+#chathist > div { flex: none; }
+#chathist .e { color: #8a7a9c; text-align: center; margin-top: 56px; }
+#chatquick { display: flex; flex-wrap: wrap; gap: 6px; }
+#chatquick button { font-size: 18px; padding: 3px 12px; border: 3px solid var(--ink); border-radius: 14px; background: #fff; cursor: pointer; }
+#chatquick button:active { background: var(--yellow); }
+#chatpop .row { gap: 8px; }
+#chat-in { flex: 1; min-width: 0; font-size: 22px; padding: 7px 14px; border: 4px solid var(--ink); border-radius: 16px; outline: none; background: #fff; user-select: text; -webkit-user-select: text; }
+.slot .mic { position: absolute; right: 6px; top: 6px; font-size: 20px; }
+
+/* 패치노트 */
+#ver { position: absolute; left: 22px; bottom: 14px; font-size: 20px; color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
+.btn .dot { position: absolute; right: -10px; top: -12px; background: #FF4D6D; color: #fff; font-size: 16px; padding: 2px 9px; border: 3px solid var(--ink); border-radius: 14px; }
+#notespanel { width: 920px; max-height: 660px; padding: 22px 30px; gap: 12px; }
+#noteslist { width: 100%; flex: 1; min-height: 0; max-height: 480px; overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column; gap: 14px; padding-right: 8px; text-align: left; }
+.note { background: #fff; border: 3px solid var(--ink); border-radius: 18px; padding: 12px 18px; flex: none; }
+.note h3 { font-weight: normal; font-size: 27px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.note h3 b { font-weight: normal; background: var(--yellow); border: 3px solid var(--ink); border-radius: 12px; padding: 0 10px; }
+.note h3 small { font-size: 18px; color: #8a7a9c; }
+.note h4 { font-weight: normal; font-size: 20px; color: #7048e8; margin: 8px 0 2px; }
+.note ul { list-style: none; font-size: 20px; line-height: 1.45; }
+.note li { padding-left: 18px; position: relative; }
+.note li::before { content: '·'; position: absolute; left: 4px; }
+.note .gl { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
 </style>
 </head>
 <body>
@@ -180,17 +229,26 @@ input.inp:focus { border-color: var(--pink); }
     <button class="pill" id="me-pill" data-act="nick"></button>
     <div class="pill" id="online"><span class="live"></span><span id="online-n">지금 1명 접속 중</span></div>
     <h1 class="logo"><span>뿅</span><span>뿅</span> 미니게임 파티</h1>
-    <p class="sub">버튼 하나 미니게임 10종 · 12명 협동 모험 · 실시간 랭킹</p>
+    <p class="sub">버튼 하나 미니게임 20종 · 12명 협동 모험 · 실시간 랭킹</p>
     <div class="row">
-      <button class="btn big" data-act="solo">혼자 하기<small>미니게임 10종</small></button>
+      <button class="btn big" data-act="solo">혼자 하기<small>미니게임 20종</small></button>
       <button class="btn big pink" data-act="multi">친구랑 하기<small>협동 · 대결 (최대 12명)</small></button>
     </div>
-    <div class="row"><button class="btn purple" data-act="rank">🏆 실시간 랭킹</button><button class="btn sky" data-act="chars">캐릭터 고르기</button></div>
+    <div class="row"><button class="btn purple" data-act="rank">🏆 실시간 랭킹</button><button class="btn sky" data-act="chars">캐릭터 고르기</button><button class="btn white" data-act="notes" id="b-notes">📋 패치노트</button></div>
+    <div id="ver"></div>
   </section>
 
   <section id="s-select" class="scr">
     <div class="topbar"><button class="btn sm white" data-act="home">← 처음으로</button><h2>미니게임 고르기</h2><div class="pill" id="starsum">⭐ 0 / 30</div></div>
     <div id="grid"></div>
+  </section>
+
+  <section id="s-notes" class="scr dim">
+    <div class="panel" id="notespanel">
+      <h2>📋 패치노트</h2>
+      <div id="noteslist"></div>
+      <button class="btn" data-act="home">닫기</button>
+    </div>
   </section>
 
   <section id="s-chars" class="scr">
@@ -311,6 +369,13 @@ input.inp:focus { border-color: var(--pink); }
   <div id="pad"><div class="pb" data-k="l">◀</div><div class="pb" data-k="r">▶</div><div class="pb" data-k="j">⬆</div></div>
   <button class="btn sm white" id="quit" data-act="quit">✕ 그만하기</button>
   <div id="snd"><button class="btn" id="b-sfx" title="효과음">🔊</button><button class="btn" id="b-bgm" title="음악">🎵</button></div>
+  <div id="comm"><button class="btn" id="b-chat" data-act="chat" title="채팅 (Enter)">💬</button><button class="btn" id="b-mic" data-act="mic" title="음성 채팅">🎤</button><button class="btn" id="b-vx" data-act="micoff" title="음성 채팅 끄기">✕</button><span class="vn" id="vn"></span></div>
+  <div id="chatlog"></div>
+  <div id="chatpop">
+    <div id="chathist"></div>
+    <div id="chatquick"></div>
+    <div class="row"><input id="chat-in" maxlength="80" placeholder="메시지 입력 (Enter로 보내기)" autocomplete="off" enterkeyhint="send"><button class="btn sm" data-act="chatsend">보내기</button><button class="btn sm white" data-act="chatclose">✕</button></div>
+  </div>
   <div id="news"></div>
   <div id="toast"></div>
 </div>
@@ -318,6 +383,7 @@ input.inp:focus { border-color: var(--pink); }
 <script src="js/qrcode.js"></script>
 <script src="js/core.js"></script>
 <script src="js/games.js"></script>
+<script src="js/games2.js"></script>
 <script src="js/coop.js"></script>
 <script src="js/config.js"></script>
 <script src="js/app.js"></script>

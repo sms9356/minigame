@@ -1,5 +1,5 @@
 'use strict';
-// ───────── 미니게임 10종 ─────────
+// ───────── 미니게임 1탄: 10종 (2탄 10종은 games2.js) ─────────
 // make(E) → { score, dead, fin, update(inp), draw(g, others), ghost() }
 //   E = { rng, ci }   others = [{ slot, ci, name, a, b, dead, score }]  (멀티의 다른 사람들)
 // 모든 게임은 60fps 고정 스텝 + 시드 난수라서, 같은 시드면 모두에게 같은 판이 나온다.
