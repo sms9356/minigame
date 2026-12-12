@@ -72,7 +72,8 @@ try {
 // 랭킹을 거기에도 저장해서 재시작 뒤에도 기록이 남는다. 없으면 파일에만 저장한다.
 const KV_URL = (process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/+$/, ''), KV_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
 const KV_KEY = process.env.PYONG_KV_KEY || 'pyong:rank';
-let kvReady = false, kvDirty = false, kvBusy = false, kvT = null;
+let kvReady = false, kvDirty = false, kvBusy = false, kvT = null, bkAt = 0;
+const BK_EVERY = (+process.env.PYONG_BK_MIN || 30) * 60000, BK_KEEP = 45 * 86400;   // 날짜별 백업: 30분에 한 번 갱신, 45일 보관
 async function kv(cmd) {
   const r = await fetch(KV_URL, { method: 'POST', headers: { authorization: 'Bearer ' + KV_TOKEN, 'content-type': 'application/json' }, body: JSON.stringify(cmd), signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -105,7 +106,15 @@ async function kvSave() { // 불러오기에 성공하기 전에는 덮어쓰지
   kvDirty = true;
   if (!kvReady || kvBusy) return;
   kvBusy = true; kvDirty = false;
-  try { await kv(['SET', KV_KEY, JSON.stringify(rank)]); }
+  try {
+    const body = JSON.stringify(rank);
+    await kv(['SET', KV_KEY, body]);
+    // 날짜별 백업(pyong:rank:bk:2026-12-12): 실수로 기록이 지워져도 그날·전날 백업에서 되살릴 수 있다. 빈 랭킹은 백업하지 않는다.
+    if (Date.now() - bkAt >= BK_EVERY && (Object.keys(rank.solo).length || rank.coop.length)) {
+      bkAt = Date.now();
+      kv(['SET', KV_KEY + ':bk:' + new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10), body, 'EX', BK_KEEP]).catch(e => { bkAt = 0; console.error('  랭킹 백업 실패: ' + e.message); });
+    }
+  }
   catch (e) { kvDirty = true; console.error('  랭킹 저장 실패(다시 시도합니다): ' + e.message); }
   kvBusy = false;
   if (kvDirty) { clearTimeout(kvT); kvT = setTimeout(kvSave, 15000); }
