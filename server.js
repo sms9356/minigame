@@ -79,8 +79,12 @@ const wss = new WebSocketServer({ server, maxPayload: 20000 }); // 음성 연결
 wss.on('error', () => {}); // 포트 충돌 같은 서버 오류는 아래 server.on('error')에서 처리
 function send(ws, o) { if (ws.readyState === 1) ws.send(JSON.stringify(o)); }
 function castAll(o) { const s = JSON.stringify(o); for (const ws of wss.clients) if (ws.readyState === 1) ws.send(s); }
+// 공개 방에서 모르는 사람과도 만나므로 닉네임·채팅의 욕설은 ＊로 가린다
+const BAD = ['씨발', '시발', '씨바ㄹ', 'ㅅㅂ', 'ㅆㅂ', '병신', '븅신', 'ㅂㅅ', '개새끼', '개새기', '개색기', '새끼', '좆', '존나', '졸라', '지랄', 'ㅈㄹ', '미친놈', '미친년', '닥쳐', '꺼져', '엿먹', '니미', '느금', '애미', '애비', 'fuck', 'shit', 'bitch', 'asshole'];
+const BAD_RE = new RegExp(BAD.join('|'), 'gi');
+const clean = s => String(s).replace(BAD_RE, w => '＊'.repeat(w.length));
 function cleanName(s) {
-  s = String(s || '').replace(/[\u0000-\u001f<>&"']/g, '').trim().slice(0, 8);
+  s = clean(String(s || '').replace(/[\u0000-\u001f<>&"']/g, '').trim().slice(0, 8));
   return s || '손님';
 }
 
@@ -94,7 +98,22 @@ function cleanName(s) {
 let rank = { solo: {}, coop: [] };
 let players = {};   // uid → { name, ci, best: {게임: 점수}, bat: {게임: 세운 때}, coop: {names, uids, n, ms, deaths, at} | null, first, at }
 const PLAYERS_FILE = path.join(DATA, 'players.json'), UID_RE = /^[a-z0-9]{8,32}$/, GAME_RE = /^[a-z]{2,12}$/, MAX_PLAYERS = 50000;
-const okGame = g => GAME_RE.test(g) && g !== 'total' && g !== 'coop';
+const okGame = g => GAME_RE.test(g) && g !== 'total' && g !== 'coop' && g !== 'daily' && (!GAME_LIST.length || GAME_LIST.includes(g));
+// 미니게임 목록(오늘의 도전 고르기용): 게임 파일에 적힌 id 를 순서대로 읽는다 (화면 쪽 GAMES 와 같은 순서)
+const GAME_LIST = (() => { try { return ['games.js', 'games2.js'].flatMap(f => [...fs.readFileSync(path.join(PUB, 'js', f), 'utf8').matchAll(/\bid: '([a-z]{2,12})'/g)].map(m => m[1])); } catch (e) { return []; } })();
+const kday = (t = Date.now()) => new Date(t + 9 * 3600000).toISOString().slice(0, 10);   // 한국 날짜
+function dailyGame(day) { // 날짜로 정해지는 오늘의 게임 (화면 쪽 app.js 의 같은 함수와 똑같이 계산)
+  let h = 2166136261;
+  for (let i = 0; i < day.length; i++) h = Math.imul(h ^ day.charCodeAt(i), 16777619) >>> 0;
+  h ^= h >>> 13; h = Math.imul(h, 1540483477) >>> 0; h ^= h >>> 15;
+  return GAME_LIST.length ? GAME_LIST[(h >>> 0) % GAME_LIST.length] : '';
+}
+function daily() {
+  const day = kday();
+  if (!rank.daily || rank.daily.day !== day) rank.daily = { day, game: dailyGame(day), tbl: {} };
+  return rank.daily;
+}
+function dailyAll() { return Object.entries(daily().tbl).map(([uid, e]) => ({ uid, name: e.name, ci: e.ci, score: e.score, at: e.at })).sort((a, b) => b.score - a.score || a.at - b.at); }
 
 const K_RANK = process.env.PYONG_KV_KEY || 'pyong:rank', K_PLAYERS = process.env.PYONG_KV_PLAYERS || 'pyong:players';
 const BK_EVERY = (+process.env.PYONG_BK_MIN || 30) * 60000, BK_KEEP = 45 * 86400, BK_LOOKBACK = 14;   // 백업: 30분에 한 번 갱신, 45일 보관, 복구할 때 최근 14일을 찾는다
@@ -185,6 +204,9 @@ const hasData = () => Object.keys(rank.solo).length > 0 || rank.coop.length > 0 
 const coopRow = r => ({ names: r.names.map(String).slice(0, 12), uids: (r.uids || []).filter(u => UID_RE.test(u)).slice(0, 12), n: r.n | 0, ms: r.ms | 0, deaths: r.deaths | 0, at: +r.at || 0 });
 function mergeRank(o) { // 양쪽 기록을 합친다: 사람마다 더 높은 점수, 협동 기록은 겹치지 않게
   if (!o || typeof o.solo !== 'object' || !o.solo || !Array.isArray(o.coop)) return;
+  const D = daily();
+  if (o.daily && o.daily.day === D.day && o.daily.game === D.game && o.daily.tbl && typeof o.daily.tbl === 'object')
+    for (const [uid, e] of Object.entries(o.daily.tbl)) if (UID_RE.test(uid) && e && typeof e.score === 'number' && (!D.tbl[uid] || D.tbl[uid].score < e.score)) D.tbl[uid] = e;
   for (const [game, tbl] of Object.entries(o.solo)) {
     if (!GAME_RE.test(game) || !tbl || typeof tbl !== 'object') continue;
     const mine = rank.solo[game] || (rank.solo[game] = {});
@@ -337,6 +359,10 @@ function totalAll() {
   return Object.values(tot).sort((a, b) => b.score - a.score || a.at - b.at);
 }
 function boardFor(board, uid) {
+  if (board === 'daily') {
+    const all = dailyAll(), mine = all.findIndex(r => r.uid === uid);
+    return { rows: all.slice(0, 50).map(r => ({ name: r.name, ci: r.ci, score: r.score, me: r.uid === uid })), mine: mine + 1, of: all.length, game: daily().game, day: daily().day };
+  }
   if (board === 'coop') return rank.coop.slice(0, 50).map(r => ({ names: r.names, n: r.n, ms: r.ms, deaths: r.deaths, me: !!uid && (r.uids || []).includes(uid) }));
   const all = board === 'total' ? totalAll() : soloAll(board);
   const rows = all.slice(0, 50).map(r => ({ name: r.name, ci: r.ci, score: r.score, n: r.n, me: r.uid === uid }));
@@ -346,7 +372,7 @@ function boardFor(board, uid) {
 function sendBoard(ws) {
   if (!ws.sub) return;
   const b = boardFor(ws.sub, ws.user && ws.user.uid);
-  send(ws, ws.sub === 'coop' ? { t: 'board', board: 'coop', rows: b } : { t: 'board', board: ws.sub, rows: b.rows, mine: b.mine, of: b.of });
+  send(ws, ws.sub === 'coop' ? { t: 'board', board: 'coop', rows: b } : { t: 'board', board: ws.sub, rows: b.rows, mine: b.mine, of: b.of, game: b.game, day: b.day });
 }
 const boardDirty = new Set(); let boardT = null;
 function pushBoards(list) {
@@ -373,7 +399,7 @@ function roomInfo(room) {
   return {
     t: 'room', code: room.code, state: room.state, host: room.host, mode: room.mode, rounds: room.rounds, pub: !!room.pub, title: room.title,
     n: room.n, of: room.order.length,
-    players: room.players.map(p => ({ id: p.id, name: p.name, ci: p.ci, slot: p.slot, total: p.total, playing: p.playing, voice: !!p.voice })),
+    players: room.players.map(p => ({ id: p.id, name: p.name, ci: p.ci, slot: p.slot, total: p.total, playing: p.playing, voice: !!p.voice, away: !!p.away })),
   };
 }
 // 방 상태가 바뀌면 방 사람들에게 알리고, 공개 방 목록을 보고 있는 사람들에게도 (1초에 한 번 묶어서) 알린다
@@ -406,7 +432,8 @@ function addPlayer(room, ws) {
   room.players.push(p);
   ws.room = room; ws.player = p;
   if (!room.host) room.host = p.id;
-  send(ws, { t: 'joined', id: p.id, code: room.code });
+  p.key = Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 8);   // 다시 연결할 때 본인 확인용
+  send(ws, { t: 'joined', id: p.id, code: room.code, key: p.key });
   castRoom(room);
 }
 function stopTimers(room) { clearTimeout(room.timer); clearInterval(room.tick); room.timer = room.tick = null; }
@@ -449,7 +476,8 @@ function endRound(room) {
   });
   const last = room.n >= room.order.length;
   room.state = last ? 'final' : 'result';
-  cast(room, { t: 'result', n: room.n, of: room.order.length, rows, last, next: RESULT_MS });
+  room.lastResult = { t: 'result', n: room.n, of: room.order.length, rows, last, next: RESULT_MS };
+  cast(room, room.lastResult);
   castRoom(room);
   if (!last) room.timer = setTimeout(() => startRound(room), RESULT_MS);
 }
@@ -502,7 +530,8 @@ function coopClear(room) {
   noteCoop(entry);
   saveRank();
   castRoom(room);
-  cast(room, { t: 'cend', ms: total, deaths: room.cdeaths, place, of: rank.coop.length, n: entry.n });
+  room.lastCend = { t: 'cend', ms: total, deaths: room.cdeaths, place, of: rank.coop.length, n: entry.n };
+  cast(room, room.lastCend);
   pushBoards(['coop']);
   if (place >= 1 && place <= 10) castAll({ t: 'news', kind: 'coop', name: entry.names.slice(0, 3).join('·') + (entry.n > 3 ? ' 외 ' + (entry.n - 3) + '명' : ''), ms: total, place });
 }
@@ -513,13 +542,26 @@ function toLobby(room) {
   for (const p of room.players) { p.total = 0; p.playing = false; p.done = false; }
   castRoom(room);
 }
+// 연결이 끊기면 바로 내보내지 않고 15초 기다린다 (휴대폰 신호가 잠깐 끊기는 경우). 그 안에 다시 연결하면 그대로 복귀.
+const AWAY_MS = +process.env.PYONG_AWAY_MS || 15000;
+function goAway(ws) {
+  const room = ws.room, p = ws.player;
+  if (!room || !p || !rooms.has(room.code)) return leave(ws);
+  p.away = Date.now();
+  if (room.sim) Coop.setInput(room.sim, p.id, {});
+  if (room.host === p.id) { const n = room.players.find(q => q !== p && !q.away); if (n) room.host = n.id; }   // 방장이 끊기면 바로 다음 사람에게
+  clearTimeout(p.awayT);
+  p.awayT = setTimeout(() => { if (p.away && p.ws === ws) leave(ws); }, AWAY_MS);
+  castRoom(room);
+}
 function leave(ws) {
   const room = ws.room, p = ws.player;
   if (!room || !p) return;
   ws.room = ws.player = null;
+  clearTimeout(p.awayT); p.away = 0;
   room.players = room.players.filter(q => q !== p);
   if (!room.players.length) { stopTimers(room); rooms.delete(room.code); markList(); return; }
-  if (room.host === p.id) room.host = room.players[0].id;
+  if (room.host === p.id) room.host = (room.players.find(q => !q.away) || room.players[0]).id;
   if (room.sim) Coop.removePlayer(room.sim, p.id);
   castRoom(room);
   checkAllDone(room);
@@ -538,8 +580,9 @@ const HANDLERS = {
       // 서버에 보관된 내 개인 기록을 돌려준다 (기기 쪽 기록이 지워졌거나 낮아졌을 때 되살리려고)
       if (p && Object.keys(p.best).length) send(ws, { t: 'mine', best: p.best });
     }
-    if (ws.player && ws.room && ws.room.state === 'lobby') { ws.player.name = ws.user.name; cast(ws.room, roomInfo(ws.room)); }
+    if (ws.player && ws.room && ws.room.state === 'lobby') { ws.player.name = ws.user.name; castRoom(ws.room); }
     send(ws, { t: 'online', n: wss.clients.size });
+    send(ws, { t: 'daily', day: daily().day, game: daily().game });
   },
   sub(ws, m) {
     const b = String(m.board || '');
@@ -572,16 +615,29 @@ const HANDLERS = {
     const game = String(m.game), sc = m.score | 0;
     if (!okGame(game) || sc <= 0 || sc > 1e7) return;
     if ((players[u.uid] ? players[u.uid].best[game] | 0 : 0) < sc) { notePersonal(u, game, sc); saveRank(); }
+    let dplace = 0;
+    const D = daily();
+    if (game === D.game) { // 오늘의 게임이면 오늘의 도전 랭킹에도
+      const e = D.tbl[u.uid];
+      if (!e || e.score < sc) {
+        D.tbl[u.uid] = { name: u.name, ci: u.ci, score: sc, at: Date.now() };
+        const all = dailyAll();
+        if (all.length > 1000) for (const r of all.slice(1000)) delete D.tbl[r.uid];
+        dplace = all.findIndex(r => r.uid === u.uid) + 1;
+        saveRank(); pushBoards(['daily']);
+        if (dplace === 1) castAll({ t: 'news', kind: 'daily', name: u.name, game, score: sc, place: 1 });
+      } else dplace = dailyAll().findIndex(r => r.uid === u.uid) + 1;
+    }
     let tbl = rank.solo[game];
     if (!tbl) { if (Object.keys(rank.solo).length >= 30) return; tbl = rank.solo[game] = {}; }
     const prev = tbl[u.uid];
-    if (prev && prev.score >= sc) return send(ws, { t: 'myrank', game, place: soloAll(game).findIndex(r => r.uid === u.uid) + 1, best: prev.score });
+    if (prev && prev.score >= sc) return send(ws, { t: 'myrank', game, place: soloAll(game).findIndex(r => r.uid === u.uid) + 1, best: prev.score, daily: dplace });
     tbl[u.uid] = { name: u.name, ci: u.ci, score: sc, at: Date.now() };
     const all = soloAll(game);
     if (all.length > 500) for (const r of all.slice(500)) delete tbl[r.uid];
     const place = all.findIndex(r => r.uid === u.uid) + 1;
     saveRank();
-    send(ws, { t: 'myrank', game, place, best: sc, fresh: true });
+    send(ws, { t: 'myrank', game, place, best: sc, fresh: true, daily: dplace });
     pushBoards([game, 'total']);
     if (place <= 10) castAll({ t: 'news', kind: 'solo', name: u.name, game, score: sc, place });
   },
@@ -599,7 +655,8 @@ const HANDLERS = {
   // 빠른 참가: 사람이 가장 많은(가득 차지 않은) 공개 대기실로, 없으면 공개 방을 새로 만든다
   quick(ws) {
     let best = null;
-    for (const r of rooms.values()) if (r.pub && r.state === 'lobby' && r.players.length && r.players.length < MAX && (!best || r.players.length > best.players.length)) best = r;
+    const uid = (ws.user && ws.user.uid) || 'none';
+    for (const r of rooms.values()) if (r.pub && r.state === 'lobby' && r.players.length && r.players.length < MAX && !(r.ban && r.ban.has(uid)) && (!best || r.players.length > best.players.length)) best = r;
     if (best) return HANDLERS.join(ws, { code: best.code });
     HANDLERS.create(ws, { pub: true });
   },
@@ -607,6 +664,7 @@ const HANDLERS = {
     if (ws.room) leave(ws);
     const room = rooms.get(String(m.code || '').trim().toUpperCase());
     if (!room) return send(ws, { t: 'err', msg: '그런 방이 없어요. 초대 코드를 확인해 주세요.' });
+    if (room.ban && ws.user && room.ban.has(ws.user.uid || 'none')) return send(ws, { t: 'err', msg: '방장이 내보낸 방이라 다시 들어갈 수 없어요.' });
     if (room.players.length >= MAX) return send(ws, { t: 'err', msg: '방이 가득 찼어요. (최대 12명)' });
     ws.listing = false;
     addPlayer(room, ws);
@@ -669,6 +727,31 @@ const HANDLERS = {
     toLobby(room);
   },
   leave(ws) { leave(ws); },
+  // 다시 연결: 끊긴 지 15초 안이면 같은 자리로 복귀
+  rejoin(ws, m) {
+    const room = rooms.get(String(m.code || '')), p = room && room.players.find(x => x.id === (m.id | 0));
+    if (!p || !p.away || !m.key || p.key !== String(m.key)) return send(ws, { t: 'rejoinfail' });
+    if (ws.room) leave(ws);
+    clearTimeout(p.awayT); p.away = 0;
+    const old = p.ws; old.room = old.player = null;
+    p.ws = ws; ws.room = room; ws.player = p; ws.listing = false;
+    send(ws, { t: 'joined', id: p.id, code: room.code, key: p.key, re: 1 });
+    castRoom(room);
+    if (room.state === 'coop' && room.sim) send(ws, { t: 'cstage', stage: room.stage, of: Coop.COUNT, n: room.sim.n, name: room.sim.L.name, hint: room.sim.L.hint, total: Math.round(room.cticks * 1000 / 60) });
+    else if ((room.state === 'result' || room.state === 'final') && room.lastResult) send(ws, room.lastResult);
+    else if (room.state === 'coopend' && room.lastCend) send(ws, room.lastCend);
+  },
+  // 방장: 내보내기 (내보낸 사람은 이 방에 다시 못 들어온다)
+  kick(ws, m) {
+    const room = ws.room; if (room.host !== ws.player.id) return;
+    const q = room.players.find(x => x.id === (m.id | 0));
+    if (!q || q === ws.player) return;
+    (room.ban || (room.ban = new Set())).add(q.uid || 'none');
+    send(q.ws, { t: 'kicked' });
+    if (q.ws.player === q) leave(q.ws);
+    else { q.ws = { readyState: 3, room, player: q }; leave(q.ws); }
+    cast(room, { t: 'chat', sys: 1, msg: q.name + ' 님을 방장이 내보냈어요' });
+  },
   // 방 채팅: 한 줄 80자, 0.6초에 한 번
   chat(ws, m) {
     const room = ws.room, p = ws.player, now = Date.now();
@@ -676,7 +759,7 @@ const HANDLERS = {
     const msg = String(m.msg == null ? '' : m.msg).replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, ' ').trim().slice(0, 80);
     if (!msg) return;
     p.chatAt = now;
-    cast(room, { t: 'chat', id: p.id, name: p.name, ci: p.ci, msg });
+    cast(room, { t: 'chat', id: p.id, name: p.name, ci: p.ci, msg: clean(msg) });
   },
   // 음성 채팅: 서버는 누가 참여 중인지와 연결 정보만 전달한다 (소리는 브라우저끼리 직접 주고받는다)
   voice(ws, m) {
@@ -694,7 +777,10 @@ const HANDLERS = {
     send(q.ws, { t: 'rtc', from: p.id, d: { type, sdp } });
   },
 };
-const NEED_ROOM = new Set(['char', 'cfg', 'start', 'st', 'done', 'in', 'crestart', 'lobby', 'leave', 'chat', 'voice', 'rtc']);
+const NEED_ROOM = new Set(['char', 'cfg', 'start', 'st', 'done', 'in', 'crestart', 'lobby', 'leave', 'chat', 'voice', 'rtc', 'kick']);
+// 날짜가 바뀌면 접속 중인 모두에게 새 오늘의 도전을 알린다
+let dayNow = kday();
+setInterval(() => { const d = kday(); if (d !== dayNow) { dayNow = d; const D = daily(); saveRank(); castAll({ t: 'daily', day: D.day, game: D.game }); } }, 60000).unref();
 
 wss.on('connection', ws => {
   if (wss.clients.size > MAX_CONN) { ws.close(1013, 'busy'); return; }
@@ -711,7 +797,7 @@ wss.on('connection', ws => {
     if (NEED_ROOM.has(m.t) && !ws.room) return;
     try { h(ws, m); } catch (e) { console.error(e); }
   });
-  ws.on('close', () => { leave(ws); pushOnline(); });
+  ws.on('close', () => { goAway(ws); pushOnline(); });
   ws.on('error', () => {});
   pushOnline();
 });
