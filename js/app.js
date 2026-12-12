@@ -10,17 +10,18 @@
   const REMOTE = String(window.PYONG_SERVER || '').trim().replace(/\/+$/, '');
   const HTTP = /^https?:$/.test(location.protocol);
   const WS_URL = REMOTE ? REMOTE.replace(/^http/i, 'ws') : HTTP ? (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host : '';
-  const MAX_FAILS = REMOTE ? 16 : 3;      // 무료 호스팅 서버는 쉬다가 깨어나는 데 1분쯤 걸린다
-  const WAKING = '서버를 깨우는 중이에요… 1분쯤 걸릴 수 있어요';
-  const NOSERVER = REMOTE ? '서버에 연결하지 못했어요. 잠시 뒤 다시 눌러 주세요.'
-    : '멀티·랭킹 서버에 연결할 수 없어요. PC에서 "게임 시작.bat"으로 서버를 켠 뒤, 그 주소로 들어와 주세요.';
+  // 인터넷 사이트(Render·GitHub Pages)면 서버는 늘 켜져 있다: 화면에 연결 안내를 띄우지 않고 뒤에서 조용히 계속 다시 잇는다.
+  // 연결 안내는 이 PC·같은 와이파이에서 직접 서버를 켜는 경우에만 보인다.
+  const LAN = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1\]?$)/.test(location.hostname);
+  const ONLINE = !!REMOTE || (HTTP && !LAN);
+  const PING_URL = REMOTE || (ONLINE ? location.origin : '');
+  const MAX_FAILS = ONLINE ? Infinity : 3;
+  const NOSERVER = '멀티·랭킹 서버에 연결할 수 없어요. PC에서 "게임 시작.bat"으로 서버를 켠 뒤, 그 주소로 들어와 주세요.';
 
   // ── 버전·패치노트 ──
-  const VERSION = '2.2';
+  const VERSION = '2.1';
+  const seenNow = () => (parseFloat(Save.d.seen) || 0) >= parseFloat(VERSION);   // 이미 본 버전이 더 높아도(예전 2.2) 본 것으로
   const NOTES = [
-    { v: '2.2', date: '2026.12.13', title: '기록 지킴이', secs: [
-      ['기록 보관', ['이제 모든 기록을 서버 저장소에 영구 보관해요. 서버가 쉬었다 켜져도 사라지지 않아요.', '개인 기록(내 게임별 최고 점수)과 실시간 랭킹을 따로 보관해서, 한쪽이 지워져도 다른 쪽에서 자동으로 되살려요.', '매일 날짜별 백업 사본을 남겨요(45일 보관).', '내 기기의 기록이 지워져도, 같은 브라우저로 다시 들어오면 서버에 보관된 내 기록을 불러와요.', '협동 모험 팀 기록도 팀원 개인 기록에 함께 보관돼요.', '혹시 모를 사고에 대비해 구글 저장소에도 똑같은 사본을 함께 보관해요. 한쪽이 통째로 비거나 멈춰도 다른 쪽에서 자동으로 되살려요.']],
-    ] },
     { v: '2.1', date: '2026.12.11', title: '수다 떨면서 놀자', secs: [
       ['새 기능', ['💬 방 채팅: 대기실과 게임 중에 글로 이야기해요. (Enter 키 또는 💬 버튼)', '자주 쓰는 말은 한 번에 보내는 빠른 말 버튼이 있어요.', '🎤 음성 채팅: 🎤 버튼을 누르면 같은 방 친구들과 목소리로 이야기해요. 한 번 더 누르면 음소거, ✕ 로 끄기.', '누가 들어오고 나갔는지, 누가 음성에 참여했는지 채팅창에 알려 줘요.']],
       ['랭킹', ['서버 기록이 지워져도, 게임에 다시 들어오면 내 기기에 남아 있는 최고 기록으로 랭킹이 자동으로 되살아나요.', '랭킹을 영구 저장소에 보관해서, 서버가 쉬었다 켜져도 기록이 사라지지 않아요.', '탭을 두 개 열어 놓고 놀아도 최고 기록이 서로 덮어써지지 않아요.']],
@@ -31,7 +32,7 @@
       ['바뀐 점', ['미니게임이 20종으로 늘어, 별을 60개까지 모을 수 있어요.', '실시간 랭킹에 새 게임 10종의 순위가 생겼어요. 종합 랭킹은 20종 순위 점수를 모두 더해요.', '대결 파티는 20종 가운데서 무작위로 골라요.', '게임 고르기 화면을 20종이 한눈에 보이게 바꿨어요.', '패치노트 화면이 생겼어요.']],
     ] },
     { v: '1.2', date: '2026.12.11', title: '어디서나 같이', secs: [
-      ['온라인', ['인터넷 서버를 열었어요. 링크만 있으면 멀리 있는 친구와도 멀티와 랭킹을 즐길 수 있어요.', '서버가 쉬고 있을 때는 "서버를 깨우는 중" 안내가 나온 뒤 저절로 이어져요.']],
+      ['온라인', ['인터넷 서버를 열었어요. 링크만 있으면 멀리 있는 친구와도 멀티와 랭킹을 즐길 수 있어요.']],
       ['고친 점', ['초대 링크 주소가 잘못 만들어지던 문제를 고쳤어요.']],
     ] },
     { v: '1.1', date: '2026.12.11', title: '같이 놀자', secs: [
@@ -107,8 +108,8 @@
     $('#online-n').textContent = '지금 ' + Math.max(1, Net.online) + '명 접속 중';
     $('#ver').textContent = 'v' + VERSION;
     const nb = $('#b-notes'), dot = nb.querySelector('.dot');
-    if (Save.d.seen !== VERSION && !dot) { const d = document.createElement('span'); d.className = 'dot'; d.textContent = 'NEW'; nb.appendChild(d); }
-    else if (Save.d.seen === VERSION && dot) dot.remove();
+    if (!seenNow() && !dot) { const d = document.createElement('span'); d.className = 'dot'; d.textContent = 'NEW'; nb.appendChild(d); }
+    else if (seenNow() && dot) dot.remove();
   }
 
   // ── 게임 진행기 (원버튼 미니게임) ──
@@ -224,8 +225,12 @@
     if (Net.ws || !WS_URL) return false;
     clearTimeout(retryT);
     let ws;
-    try { ws = new WebSocket(WS_URL); } catch (e) { Net.fails++; return false; }
-    if (REMOTE && Net.fails === 1) fetch(REMOTE + '/healthz', { mode: 'no-cors' }).catch(() => { });
+    try { ws = new WebSocket(WS_URL); } catch (e) {
+      Net.fails++;
+      if (Net.fails < MAX_FAILS) retryT = setTimeout(connect, ONLINE ? Math.min(10000, 1500 * Net.fails) : 5000);   // 인터넷 사이트는 조용히 계속 다시 잇는다
+      return Net.fails < MAX_FAILS;
+    }
+    if (PING_URL && Net.fails === 1) fetch(PING_URL + '/healthz', { mode: 'no-cors' }).catch(() => { });
     Net.ws = ws;
     ws.onopen = () => {
       Net.ok = true; Net.fails = 0; hello();
@@ -240,18 +245,18 @@
       const was = Net.ok; Net.ws = null; Net.ok = false;
       if (!was) Net.fails++;
       const again = Net.fails < MAX_FAILS;
-      if (pending) { if (REMOTE && again) mpErr(WAKING); else { pending = null; mpErr(NOSERVER); } }
+      if (pending && !again) { pending = null; mpErr(NOSERVER); }   // 인터넷 사이트는 끝없이 조용히 다시 잇는다
       if (mstate) { toast('서버와 연결이 끊겼어요'); leaveMulti(true); }
       if (screen === 'title') syncTitle();
       if (screen === 'rank') renderRank();
       clearTimeout(retryT);
-      if (again) retryT = setTimeout(connect, was ? 2000 : REMOTE ? 4000 : 5000);
+      if (again) retryT = setTimeout(connect, was ? 1000 : ONLINE ? Math.min(10000, 1500 * Net.fails) : 5000);
     };
     return true;
   }
   function needNet(fn) {
     if (Net.ok) return fn();
-    pending = fn; Net.fails = 0; mpErr('연결하는 중…');
+    pending = fn; Net.fails = 0; mpErr('');
     if (!Net.ws && !connect()) { pending = null; mpErr(NOSERVER); }
   }
   function subscribe(board) { Net.sub = board; if (board) send({ t: 'sub', board }); else send({ t: 'unsub' }); }
@@ -325,7 +330,7 @@
     $('#r-stars').innerHTML = starHtml(starsOf(cur, score));
     const opened = CHARS.map((c, i) => i).filter(i => NEED[i] > before && NEED[i] <= after);
     $('#r-unlock').textContent = opened.length ? '새 캐릭터 ' + opened.map(i => CHARS[i].name).join(', ') + ' 등장!' : '';
-    $('#r-rank').textContent = Net.ok ? '랭킹 확인 중…' : '';
+    $('#r-rank').textContent = '';
     if (Net.ok && score > 0) send({ t: 'score', game: cur.id, score }); else if (Net.ok) $('#r-rank').textContent = '';
     if (score > prev && score > 0) S.fanfare();
     resultAt = performance.now();
@@ -371,10 +376,9 @@
     $('#rank-online').style.display = Net.ok ? 'flex' : 'none';
     $('#rankmine').textContent = '';
     if (!Net.ok) {
-      list.innerHTML = '<div class="empty">' + (REMOTE ? (Net.ws || Net.fails < MAX_FAILS ? '랭킹 서버에 연결하는 중이에요…<br>서버가 쉬고 있었다면 1분쯤 걸려요.' : '랭킹 서버에 연결하지 못했어요.<br>잠시 뒤 다시 들어와 주세요.')
-        : '랭킹 서버에 연결되지 않았어요.<br>PC에서 "게임 시작.bat"으로 서버를 켜면<br>모두의 기록이 실시간으로 모여요.') + '</div>'; return;
+      list.innerHTML = ONLINE ? '' : '<div class="empty">랭킹 서버에 연결되지 않았어요.<br>PC에서 "게임 시작.bat"으로 서버를 켜면<br>모두의 기록이 실시간으로 모여요.</div>'; return;
     }
-    if (!b) { list.innerHTML = '<div class="empty">불러오는 중…</div>'; return; }
+    if (!b) { list.innerHTML = ''; return; }
     const first = !rankSeen[rankTab], seen = rankSeen[rankTab] || (rankSeen[rankTab] = new Set());
     const cls = (i, me, key) => 'r' + (i < 3 ? ' top' + (i + 1) : '') + (me ? ' me' : '') + (!first && !seen.has(key) ? ' flash' : '');
     let html = '';
@@ -400,7 +404,7 @@
   }
 
   // ───────── 멀티: 방 ─────────
-  function mpErr(s) { $('#m-err').textContent = s || ''; if (s && screen !== 'mp' && s !== '연결하는 중…' && s !== WAKING) toast(s); }
+  function mpErr(s) { $('#m-err').textContent = s || ''; if (s && screen !== 'mp') toast(s); }
   function openMp() {
     Play.stop(); mpErr(''); subscribe(null);
     $('#m-who').textContent = (Save.d.name || '손님') + ' 님으로 참가해요';
