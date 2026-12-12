@@ -67,33 +67,100 @@ function cleanName(s) {
 //   pyong:rank              실시간 랭킹판 (게임별 순위 + 협동 팀 기록)
 //   pyong:players           개인 기록 (사람마다 게임별 최고 점수·협동 최고 기록) — 해시, 사람 한 명이 한 칸
 //   pyong:rank:bk:날짜, pyong:players:bk:날짜   날짜별 백업 사본 (45일 보관)
-// 저장소는 둘까지 쓴다: 주 저장소(UPSTASH_REDIS_REST_*)와 예비 저장소(PYONG_MIRROR_REST_*). 양쪽에 똑같이 쓰고, 켜질 때 양쪽을 합친다.
+// 저장소는 셋까지 쓴다: 주 저장소(UPSTASH_REDIS_REST_*), 예비 저장소(PYONG_MIRROR_REST_*), 구글 저장소(PYONG_FIREBASE_URL · PYONG_FIREBASE_SECRET).
+// 모두에 똑같이 쓰고, 켜질 때 모두를 합친다. 하나가 죽거나 비어도 나머지에서 되살린다.
 let rank = { solo: {}, coop: [] };
 let players = {};   // uid → { name, ci, best: {게임: 점수}, bat: {게임: 세운 때}, coop: {names, uids, n, ms, deaths, at} | null, first, at }
 const PLAYERS_FILE = path.join(DATA, 'players.json'), UID_RE = /^[a-z0-9]{8,32}$/, GAME_RE = /^[a-z]{2,12}$/, MAX_PLAYERS = 50000;
 const okGame = g => GAME_RE.test(g) && g !== 'total' && g !== 'coop';
-try {
-  const o = JSON.parse(fs.readFileSync(RANK_FILE, 'utf8'));
-  if (o && typeof o.solo === 'object' && Array.isArray(o.coop)) rank = o;
-} catch (e) { }
-try { const o = JSON.parse(fs.readFileSync(PLAYERS_FILE, 'utf8')); if (o && typeof o === 'object') mergePlayers(o); } catch (e) { }
 
 const K_RANK = process.env.PYONG_KV_KEY || 'pyong:rank', K_PLAYERS = process.env.PYONG_KV_PLAYERS || 'pyong:players';
 const BK_EVERY = (+process.env.PYONG_BK_MIN || 30) * 60000, BK_KEEP = 45 * 86400, BK_LOOKBACK = 14;   // 백업: 30분에 한 번 갱신, 45일 보관, 복구할 때 최근 14일을 찾는다
 const VERIFY_MS = (+process.env.PYONG_VERIFY_SEC || 600) * 1000;                                       // 10분마다 저장소에 기록이 그대로 있는지 확인
-const STORES = [
-  { name: '랭킹 저장소', url: process.env.UPSTASH_REDIS_REST_URL, token: process.env.UPSTASH_REDIS_REST_TOKEN },
-  { name: '예비 저장소', url: process.env.PYONG_MIRROR_REST_URL, token: process.env.PYONG_MIRROR_REST_TOKEN },
-].filter(x => x.url && x.token).map(x => ({ name: x.name, url: String(x.url).replace(/\/+$/, ''), token: x.token, ready: false, busy: false, dirtyRank: false, allP: false, dirtyP: new Set(), bkAt: 0, t: null }));
-async function kv(st, cmd) {
-  const r = await fetch(st.url, { method: 'POST', headers: { authorization: 'Bearer ' + st.token, 'content-type': 'application/json' }, body: JSON.stringify(cmd), signal: AbortSignal.timeout(8000) });
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  return (await r.json()).result;
+// 저장소 종류 1: Upstash Redis (REST)
+function redisStore(name, url, token) {
+  url = String(url).replace(/\/+$/, '');
+  const call = async cmd => {
+    const r = await fetch(url, { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify(cmd), signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return (await r.json()).result;
+  };
+  return {
+    name,
+    async read() {
+      const [rv, pv] = await Promise.all([call(['GET', K_RANK]), call(['HGETALL', K_PLAYERS])]);
+      const pl = {}; let n = 0;
+      if (Array.isArray(pv)) for (let i = 0; i + 1 < pv.length; i += 2) { try { pl[pv[i]] = JSON.parse(pv[i + 1]); n++; } catch (e) { } }
+      return { rank: rv ? JSON.parse(rv) : null, players: n ? pl : null };
+    },
+    async readBackup(day) {
+      const [r, p] = await Promise.all([call(['GET', K_RANK + ':bk:' + day]), call(['GET', K_PLAYERS + ':bk:' + day])]);
+      return { rank: r ? JSON.parse(r) : null, players: p ? JSON.parse(p) : null };
+    },
+    async writeRank() { await call(['SET', K_RANK, JSON.stringify(rank)]); },
+    async writePlayers(uids) {
+      for (let i = 0; i < uids.length; i += 200) {
+        const args = ['HSET', K_PLAYERS];
+        for (const u of uids.slice(i, i + 200)) if (players[u]) args.push(u, JSON.stringify(players[u]));
+        if (args.length > 2) await call(args);
+      }
+    },
+    async writeBackup(day) {
+      await call(['SET', K_RANK + ':bk:' + day, JSON.stringify(rank), 'EX', BK_KEEP]);
+      await call(['SET', K_PLAYERS + ':bk:' + day, JSON.stringify(players), 'EX', BK_KEEP]);
+    },
+    async check() { const [ex, n] = await Promise.all([call(['EXISTS', K_RANK]), call(['HLEN', K_PLAYERS])]); return { rank: !!ex, players: n | 0 }; },
+  };
 }
+// 저장소 종류 2: 구글 Firebase 실시간 데이터베이스 (REST). 값은 JSON 글자로 넣는다 — Firebase 는 빈 객체·배열을 지워서 모양이 바뀌기 때문.
+//   /pyong/rank = { v, at }   /pyong/players/<uid> = 글자   /pyong/bk/<날짜> = { rank, players, at }
+function firebaseStore(name, url, secret) {
+  const base = String(url).replace(/\/+$/, '') + '/pyong', q = '?auth=' + encodeURIComponent(secret);
+  const call = async (method, p, body, extra) => {
+    const r = await fetch(base + p + '.json' + q + (extra || ''), { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(10000) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  };
+  return {
+    name,
+    async read() {
+      const [rv, pv] = await Promise.all([call('GET', '/rank'), call('GET', '/players')]);
+      const pl = {}; let n = 0;
+      if (pv && typeof pv === 'object') for (const [u, v] of Object.entries(pv)) { try { pl[u] = JSON.parse(v); n++; } catch (e) { } }
+      return { rank: rv && typeof rv.v === 'string' ? JSON.parse(rv.v) : null, players: n ? pl : null };
+    },
+    async readBackup(day) {
+      const v = await call('GET', '/bk/' + day);
+      return { rank: v && v.rank ? JSON.parse(v.rank) : null, players: v && v.players ? JSON.parse(v.players) : null };
+    },
+    async writeRank() { await call('PUT', '/rank', { v: JSON.stringify(rank), at: Date.now() }); },
+    async writePlayers(uids) {
+      for (let i = 0; i < uids.length; i += 200) {
+        const o = {}; let n = 0;
+        for (const u of uids.slice(i, i + 200)) if (players[u]) { o[u] = JSON.stringify(players[u]); n++; }
+        if (n) await call('PATCH', '/players', o);
+      }
+    },
+    async writeBackup(day) {
+      await call('PUT', '/bk/' + day, { rank: JSON.stringify(rank), players: JSON.stringify(players), at: Date.now() });
+      const all = await call('GET', '/bk', undefined, '&shallow=true'), old = dayKey(BK_KEEP / 86400);   // 오래된 백업은 지운다
+      for (const d of Object.keys(all || {})) if (/^\d{4}-\d\d-\d\d$/.test(d) && d < old) await call('DELETE', '/bk/' + d);
+    },
+    async check() {
+      const [at, p] = await Promise.all([call('GET', '/rank/at'), call('GET', '/players', undefined, '&shallow=true')]);
+      return { rank: at != null, players: p && typeof p === 'object' ? Object.keys(p).length : 0 };
+    },
+  };
+}
+const E = process.env;
+const STORES = [
+  E.UPSTASH_REDIS_REST_URL && E.UPSTASH_REDIS_REST_TOKEN && redisStore('랭킹 저장소', E.UPSTASH_REDIS_REST_URL, E.UPSTASH_REDIS_REST_TOKEN),
+  E.PYONG_MIRROR_REST_URL && E.PYONG_MIRROR_REST_TOKEN && redisStore('예비 저장소', E.PYONG_MIRROR_REST_URL, E.PYONG_MIRROR_REST_TOKEN),
+  E.PYONG_FIREBASE_URL && E.PYONG_FIREBASE_SECRET && firebaseStore('구글 저장소', E.PYONG_FIREBASE_URL, E.PYONG_FIREBASE_SECRET),
+].filter(Boolean).map(x => Object.assign(x, { ready: false, busy: false, dirtyRank: false, allP: false, dirtyP: new Set(), bkAt: 0, t: null }));
 const dayKey = back => new Date(Date.now() + 9 * 3600000 - back * 86400000).toISOString().slice(0, 10);   // 한국 날짜
 const hasData = () => Object.keys(rank.solo).length > 0 || rank.coop.length > 0 || Object.keys(players).length > 0;
 const coopRow = r => ({ names: r.names.map(String).slice(0, 12), uids: (r.uids || []).filter(u => UID_RE.test(u)).slice(0, 12), n: r.n | 0, ms: r.ms | 0, deaths: r.deaths | 0, at: +r.at || 0 });
-
 function mergeRank(o) { // 양쪽 기록을 합친다: 사람마다 더 높은 점수, 협동 기록은 겹치지 않게
   if (!o || typeof o.solo !== 'object' || !o.solo || !Array.isArray(o.coop)) return;
   for (const [game, tbl] of Object.entries(o.solo)) {
@@ -159,14 +226,14 @@ function noteCoop(entry) {
 
 async function storeLoad(st) {
   try {
-    const [rv, pv] = await Promise.all([kv(st, ['GET', K_RANK]), kv(st, ['HGETALL', K_PLAYERS])]);
-    let gotRank = !!rv, gotP = Array.isArray(pv) && pv.length > 0, bk = '';
-    if (gotRank) mergeRank(JSON.parse(rv));
-    if (gotP) { const o = {}; for (let i = 0; i + 1 < pv.length; i += 2) { try { o[pv[i]] = JSON.parse(pv[i + 1]); } catch (e) { } } mergePlayers(o); }
+    const cur = await st.read();
+    let gotRank = !!cur.rank, gotP = !!cur.players, bk = '';
+    if (gotRank) mergeRank(cur.rank);
+    if (gotP) mergePlayers(cur.players);
     for (let d = 0; d < BK_LOOKBACK && !(gotRank && gotP); d++) { // 지워져 있으면 날짜별 백업에서 되살린다
-      const day = dayKey(d);
-      if (!gotRank) { const v = await kv(st, ['GET', K_RANK + ':bk:' + day]); if (v) { mergeRank(JSON.parse(v)); gotRank = true; bk = bk || day; } }
-      if (!gotP) { const v = await kv(st, ['GET', K_PLAYERS + ':bk:' + day]); if (v) { mergePlayers(JSON.parse(v)); gotP = true; bk = bk || day; } }
+      const day = dayKey(d), v = await st.readBackup(day);
+      if (!gotRank && v.rank) { mergeRank(v.rank); gotRank = true; bk = bk || day; }
+      if (!gotP && v.players) { mergePlayers(v.players); gotP = true; bk = bk || day; }
     }
     st.ready = true;
     const fx = reconcile(), np = Object.keys(players).length;
@@ -184,23 +251,15 @@ async function storeSave(st) { // 불러오기에 성공하기 전에는 덮어�
   const doRank = st.dirtyRank, all = st.allP, uids = all ? Object.keys(players) : [...st.dirtyP];
   st.dirtyRank = false; st.allP = false; st.dirtyP = new Set();
   try {
-    if (doRank) await kv(st, ['SET', K_RANK, JSON.stringify(rank)]);
-    for (let i = 0; i < uids.length; i += 200) {
-      const args = ['HSET', K_PLAYERS];
-      for (const u of uids.slice(i, i + 200)) if (players[u]) args.push(u, JSON.stringify(players[u]));
-      if (args.length > 2) await kv(st, args);
-    }
+    if (doRank) await st.writeRank();
+    if (uids.length) await st.writePlayers(uids);
   } catch (e) {
     if (doRank) st.dirtyRank = true; if (all) st.allP = true; else for (const u of uids) st.dirtyP.add(u);
     console.error('  ' + st.name + ' 저장 실패(다시 시도합니다): ' + e.message);
   }
   if (Date.now() - st.bkAt >= BK_EVERY && hasData() && !st.dirtyRank && !st.allP) { // 날짜별 백업 사본
     st.bkAt = Date.now();
-    try {
-      const day = dayKey(0);
-      await kv(st, ['SET', K_RANK + ':bk:' + day, JSON.stringify(rank), 'EX', BK_KEEP]);
-      await kv(st, ['SET', K_PLAYERS + ':bk:' + day, JSON.stringify(players), 'EX', BK_KEEP]);
-    } catch (e) { st.bkAt = 0; console.error('  ' + st.name + ' 백업 실패: ' + e.message); }
+    try { await st.writeBackup(dayKey(0)); } catch (e) { st.bkAt = 0; console.error('  ' + st.name + ' 백업 실패: ' + e.message); }
   }
   st.busy = false;
   if (st.dirtyRank || st.allP || st.dirtyP.size) storeSoon(st, 15000);
@@ -208,8 +267,8 @@ async function storeSave(st) { // 불러오기에 성공하기 전에는 덮어�
 async function storeVerify(st) { // 저장소에서 기록이 지워졌는지 확인하고, 지워졌으면 서버가 가진 기록으로 되살린다
   if (!st.ready || st.busy || st.dirtyRank || st.allP || st.dirtyP.size) return;
   try {
-    const [ex, n] = await Promise.all([kv(st, ['EXISTS', K_RANK]), kv(st, ['HLEN', K_PLAYERS])]);
-    const needRank = (Object.keys(rank.solo).length > 0 || rank.coop.length > 0) && !ex, needP = (n | 0) < Object.keys(players).length;
+    const c = await st.check();
+    const needRank = (Object.keys(rank.solo).length > 0 || rank.coop.length > 0) && !c.rank, needP = c.players < Object.keys(players).length;
     if (!needRank && !needP) return;
     console.log('  ' + st.name + '에서 기록이 지워진 것을 발견해 복구합니다 (' + [needRank ? '실시간 랭킹' : '', needP ? '개인 기록' : ''].filter(Boolean).join(' · ') + ')');
     if (needRank) st.dirtyRank = true; if (needP) st.allP = true;
@@ -231,6 +290,12 @@ function saveRank() { // 랭킹이나 개인 기록이 바뀔 때마다: 파일 
   saveFiles();
   for (const st of STORES) { st.dirtyRank = true; storeSoon(st, 2500); }
 }
+// 이 컴퓨터에 저장해 둔 파일부터 읽는다 (무료 호스팅에서는 켜질 때마다 비어 있다)
+try {
+  const o = JSON.parse(fs.readFileSync(RANK_FILE, 'utf8'));
+  if (o && typeof o.solo === 'object' && Array.isArray(o.coop)) rank = o;
+} catch (e) { }
+try { const o = JSON.parse(fs.readFileSync(PLAYERS_FILE, 'utf8')); if (o && typeof o === 'object') mergePlayers(o); } catch (e) { }
 reconcile();
 STORES.forEach(st => storeLoad(st));
 process.on('SIGTERM', async () => { // 호스팅이 서버를 내릴 때: 아직 못 보낸 기록을 마저 저장
