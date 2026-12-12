@@ -20,7 +20,7 @@
   const NOTES = [
     { v: '2.1', date: '2026.12.11', title: '수다 떨면서 놀자', secs: [
       ['새 기능', ['💬 방 채팅: 대기실과 게임 중에 글로 이야기해요. (Enter 키 또는 💬 버튼)', '자주 쓰는 말은 한 번에 보내는 빠른 말 버튼이 있어요.', '🎤 음성 채팅: 🎤 버튼을 누르면 같은 방 친구들과 목소리로 이야기해요. 한 번 더 누르면 음소거, ✕ 로 끄기.', '누가 들어오고 나갔는지, 누가 음성에 참여했는지 채팅창에 알려 줘요.']],
-      ['랭킹', ['서버 기록이 지워져도, 게임에 다시 들어오면 내 기기에 남아 있는 최고 기록으로 랭킹이 자동으로 되살아나요.']],
+      ['랭킹', ['서버 기록이 지워져도, 게임에 다시 들어오면 내 기기에 남아 있는 최고 기록으로 랭킹이 자동으로 되살아나요.', '랭킹을 영구 저장소에 보관해서, 서버가 쉬었다 켜져도 기록이 사라지지 않아요.', '탭을 두 개 열어 놓고 놀아도 최고 기록이 서로 덮어써지지 않아요.']],
       ['알아 두기', ['음성 채팅은 인터넷 링크(https)로 들어왔을 때만 쓸 수 있고, 마이크 허용이 필요해요.', '회사·학교 통신망이나 일부 휴대폰 통신망에서는 목소리가 연결되지 않을 수 있어요.']],
     ] },
     { v: '2.0', date: '2026.12.11', title: '미니게임 2탄', secs: [
@@ -54,7 +54,13 @@
         this.d.uid = u; this.store();
       }
     },
-    store() { try { localStorage.setItem('pyong_party_v1', JSON.stringify(this.d)); } catch (e) { } },
+    store() {
+      try { // 다른 탭에서 세운 최고 기록을 덮어쓰지 않게, 저장된 것과 게임별로 더 높은 쪽을 남긴다
+        const o = JSON.parse(localStorage.getItem('pyong_party_v1') || 'null');
+        if (o && o.best && typeof o.best === 'object' && o.uid === this.d.uid) for (const k in o.best) if ((o.best[k] | 0) > (this.d.best[k] | 0)) this.d.best[k] = o.best[k] | 0;
+      } catch (e) { }
+      try { localStorage.setItem('pyong_party_v1', JSON.stringify(this.d)); } catch (e) { }
+    },
   };
   Save.load();
   AU.on = Save.d.snd !== false; AU.bgmOn = Save.d.bgm !== false;
@@ -422,6 +428,7 @@
       case 'joined': Net.id = m.id; chatHist = []; $('#chatlog').innerHTML = ''; renderHist(); break;
       case 'chat': addChat({ name: m.name, ci: m.ci, msg: m.msg }); break;
       case 'rtc': onRtc(m); break;
+      case 'synced': toast('🏆 내 기록 ' + (m.n | 0) + '개가 랭킹에 복구됐어요!'); break;
       case 'err': mpErr(m.msg); break;
       case 'room': {
         const old = Net.room;
