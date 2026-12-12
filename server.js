@@ -231,7 +231,32 @@ function mergePlayers(o) { // 개인 기록을 합친다: 게임마다 더 높�
     p.at = Math.max(p.at, +q.at || 0); p.first = Math.min(p.first, +q.first || p.first);
     for (const [g, v] of Object.entries(q.best || {})) { const sc = v | 0; if (okGame(g) && sc > 0 && sc <= 1e7 && sc > (p.best[g] | 0)) { p.best[g] = sc; p.bat[g] = +(q.bat && q.bat[g]) || +q.at || Date.now(); } }
     if (q.coop && Array.isArray(q.coop.names) && q.coop.ms > 0 && (!p.coop || q.coop.ms < p.coop.ms)) p.coop = coopRow(q.coop);
+    mergeAch(p, q.ach, q.st);
   }
+}
+// 업적: { 업적id: 달성 시각 } + 누적 기록 { 이름: 숫자, dlast: 'YYYY-MM-DD' } — 기기를 바꿔도 이어지게 서버에도 보관
+const ACH_RE = /^[a-z0-9]{1,16}$/, ST_RE = /^[a-z]{1,10}$/;
+function mergeAch(p, ach, st) { // 합치기: 업적은 합집합(더 이른 시각), 누적 기록은 더 큰 값. 바뀌면 true
+  let ch = false;
+  if (ach && typeof ach === 'object') {
+    p.ach = p.ach || {};
+    for (const [k, v] of Object.entries(ach).slice(0, 80)) {
+      const t = +v; if (!ACH_RE.test(k) || !(t > 0) || t > Date.now() + 86400000) continue;
+      if (!p.ach[k] && Object.keys(p.ach).length >= 80) continue;
+      if (!p.ach[k] || t < p.ach[k]) { p.ach[k] = t; ch = true; }
+    }
+  }
+  if (st && typeof st === 'object') {
+    p.st = p.st || {};
+    for (const [k, v] of Object.entries(st).slice(0, 40)) {
+      if (!ST_RE.test(k)) continue;
+      if (k === 'dlast') { if (typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && v > (p.st.dlast || '')) { p.st.dlast = v; ch = true; } continue; }
+      const n = Math.floor(+v); if (!(n >= 0 && n <= 1e9)) continue;
+      if (!(k in p.st) && Object.keys(p.st).length >= 40) continue;
+      if (n > (p.st[k] | 0)) { p.st[k] = n; ch = true; }
+    }
+  }
+  return ch;
 }
 function trimSolo(game) { const all = soloAll(game); if (all.length > 500) for (const r of all.slice(500)) delete rank.solo[game][r.uid]; }
 function reconcile() { // 개인 기록 ↔ 실시간 랭킹을 서로 맞춘다. 고친 개수를 돌려준다.
@@ -579,7 +604,7 @@ const HANDLERS = {
       if (p && (p.name !== ws.user.name || p.ci !== ws.user.ci)) { p.name = ws.user.name; p.ci = ws.user.ci; markP(uid); changed = true; }
       if (changed) { saveRank(); pushBoards(['total', ...Object.keys(rank.solo)]); }
       // 서버에 보관된 내 개인 기록을 돌려준다 (기기 쪽 기록이 지워졌거나 낮아졌을 때 되살리려고)
-      if (p && Object.keys(p.best).length) send(ws, { t: 'mine', best: p.best });
+      if (p && (Object.keys(p.best).length || p.ach || p.st)) send(ws, { t: 'mine', best: p.best, ach: p.ach || {}, st: p.st || {} });
     }
     if (ws.player && ws.room && ws.room.state === 'lobby') { ws.player.name = ws.user.name; castRoom(ws.room); }
     send(ws, { t: 'online', n: wss.clients.size });
@@ -591,6 +616,14 @@ const HANDLERS = {
     sendBoard(ws);
   },
   unsub(ws) { ws.sub = null; },
+  // 업적·누적 기록 보관 (기기를 바꾸거나 기록이 지워져도 이어지게)
+  ach(ws, m) {
+    const u = ws.user, now = Date.now();
+    if (!u || !u.uid || now - (ws.achAt || 0) < 1500) return;
+    ws.achAt = now;
+    const p = person(u.uid); if (!p) return;
+    if (mergeAch(p, m.ach, m.st)) { if (!p.name) p.name = u.name; markP(u.uid); saveFiles(); for (const st of STORES) storeSoon(st, 5000); }
+  },
   // 기록 되살리기: 서버 기록이 지워졌을 때 각자 기기에 남아 있는 최고 기록을 받아 랭킹을 다시 채운다 (조용히, 알림 없이)
   sync(ws, m) {
     const u = ws.user, best = m.best;

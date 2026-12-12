@@ -19,7 +19,7 @@
   const NOSERVER = '멀티·랭킹 서버에 연결할 수 없어요. PC에서 "게임 시작.bat"으로 서버를 켠 뒤, 그 주소로 들어와 주세요.';
 
   // ── 버전·패치노트 ──
-  const VERSION = '2.5';
+  const VERSION = '2.6';
   // 오늘의 도전: 날짜(한국 시간)로 정해지는 게임 하나. 서버가 알려 주는 값이 우선, 서버가 없으면 같은 방식으로 계산
   const kday = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   function dailyGameOf(day) {
@@ -32,6 +32,9 @@
   const dailyGame = () => (dailyFromServer && dailyFromServer.day === kday() && GAME_BY_ID[dailyFromServer.game]) || dailyGameOf(kday());
   const seenNow = () => (parseFloat(Save.d.seen) || 0) >= parseFloat(VERSION);   // 이미 본 버전이 더 높아도(예전 2.2) 본 것으로
   const NOTES = [
+    { v: '2.6', date: '2026.12.13', title: '업적', secs: [
+      ['새 기능', ['🏅 업적 31개: 첫 화면의 업적 버튼에서 모아 볼 수 있어요.', '혼자 하기 · 별 모으기 · 캐릭터 · 오늘의 도전 · 실시간 랭킹 · 대결 파티 · 협동 모험 · 채팅까지 여러 가지 도전이 있어요.', '업적을 이루면 화면 위에 바로 알려 줘요. 아직 못 이룬 업적은 얼마나 남았는지 보여 줘요.', '지금까지 모은 별과 기록으로 이미 이룬 업적은 바로 채워져요.', '업적도 내 기록과 함께 서버에 안전하게 보관돼요.']],
+    ] },
     { v: '2.5', date: '2026.12.13', title: '새 친구 10명', secs: [
       ['새 캐릭터', ['🐿️ 다람 · 🦉 부엉 · 🐭 찍찍 · 🐼 판다 · 🐑 복슬', '🦌 꽃순 · 🐉 용용 · 🐳 고롱 · 🦄 반짝 · 🤖 로보', '별 27개부터 하나씩 열려요. 마지막 친구는 별 56개!', '이제 캐릭터가 모두 22종이에요. 멀티 방에서도 새 캐릭터로 함께 놀 수 있어요.']],
       ['바뀐 점', ['캐릭터 고르기 화면을 22종이 한눈에 보이게 바꿨어요.', '첫 화면에서 22명의 친구들이 줄지어 행진해요.']],
@@ -95,6 +98,108 @@
   const totalStars = () => GAMES.reduce((a, m) => a + starsOf(m), 0);
   const starHtml = n => '<b>' + '★'.repeat(n) + '</b>' + '★'.repeat(3 - n);
 
+  // ───────── 업적 ─────────
+  // Save.d.ach = { 업적id: 달성 시각 }, Save.d.st = 누적 기록(숫자들, dlast = 마지막 오늘의 도전 날짜). 같은 uid로 서버에도 보관해, 이 기기 기록이 지워지거나 낮아지면 되살린다.
+  const bits = n => { let c = 0; for (n >>>= 0; n; n &= n - 1) c++; return c; };
+  const ST = k => (Save.d.st && Save.d.st[k]) | 0;
+  const played = () => GAMES.filter(m => bestOf(m) > 0).length;
+  const threeStar = () => GAMES.filter(m => starsOf(m) === 3).length;
+  // [id, 아이콘, 이름, 설명, 목표, 현재값()]
+  const ACHS = [
+    ['first', '🎈', '첫 걸음', '미니게임 한 판 하기', 1, () => ST('plays')],
+    ['play50', '🎮', '단골손님', '미니게임 50판 하기', 50, () => ST('plays')],
+    ['play300', '🕹️', '뿅뿅 박사', '미니게임 300판 하기', 300, () => ST('plays')],
+    ['rec10', '📈', '쑥쑥 성장', '최고 기록 10번 갱신', 10, () => ST('recs')],
+    ['rec50', '🚀', '한계 돌파', '최고 기록 50번 갱신', 50, () => ST('recs')],
+    ['explore', '🗺️', '탐험가', '20종 모두 해 보기', 20, played],
+    ['star10', '⭐', '반짝 별', '별 10개 모으기', 10, () => totalStars()],
+    ['star30', '🌟', '별 수집가', '별 30개 모으기', 30, () => totalStars()],
+    ['star60', '🌠', '밤하늘 주인', '별 60개 모두 모으기', 60, () => totalStars()],
+    ['three5', '🏅', '완벽주의', '별 3개 받은 게임 5종', 5, threeStar],
+    ['three10', '💎', '빛나는 실력', '별 3개 받은 게임 10종', 10, threeStar],
+    ['friend', '🐾', '새 친구', '새 캐릭터 하나 열기', NEED[12], () => totalStars()],
+    ['allchar', '🎉', '모두 모여라', '캐릭터 22종 모두 열기', NEED[NC - 1], () => totalStars()],
+    ['dress', '👗', '변신 놀이', '캐릭터 5종으로 놀기', 5, () => bits(ST('used'))],
+    ['daily1', '🔥', '오늘도 도전', '오늘의 도전 참가하기', 1, () => ST('dcount')],
+    ['daily7', '📅', '개근상', '오늘의 도전 7일 참가', 7, () => ST('dcount')],
+    ['streak3', '⚡', '3일 연속', '오늘의 도전 3일 연속', 3, () => ST('dbeststk')],
+    ['top10', '🏆', '랭커', '랭킹 10등 안에 들기', 1, () => ST('top10')],
+    ['top1', '🥇', '챔피언', '랭킹 1등 하기', 1, () => ST('top1')],
+    ['dking', '👑', '오늘의 왕', '오늘의 도전 1등 하기', 1, () => ST('dtop1')],
+    ['party1', '⚔️', '첫 대결', '대결 파티 끝까지 하기', 1, () => ST('parties')],
+    ['win1', '🎊', '파티의 주인공', '대결 파티 최종 1등', 1, () => ST('wins')],
+    ['win5', '💪', '무적의 챔피언', '대결 파티 최종 1등 5번', 5, () => ST('wins')],
+    ['round10', '🥳', '라운드 사냥꾼', '대결 라운드 1등 10번', 10, () => ST('rwins')],
+    ['coop1', '🤝', '함께라면', '협동 모험 끝까지 깨기', 1, () => ST('coops')],
+    ['coop5', '🏰', '모험 단짝', '협동 모험 5번 깨기', 5, () => ST('coops')],
+    ['safe', '😇', '무사고 모험', '아이쿠 0번으로 협동 클리어', 1, () => ST('safe')],
+    ['crowd', '🎪', '왁자지껄', '6명 이상과 끝까지 놀기', 1, () => ST('crowd')],
+    ['chat', '💬', '수다쟁이', '채팅 30번 보내기', 30, () => ST('chats')],
+    ['host', '🏠', '방장님', '방 3번 만들기', 3, () => ST('hosts')],
+    ['owl', '🌙', '올빼미', '밤 12시~새벽 4시에 놀기', 1, () => ST('night')],
+  ];
+  const Ach = {
+    queue: [], showing: false, syncT: 0,
+    done(id) { return !!(Save.d.ach && Save.d.ach[id]); },
+    count() { return ACHS.filter(a => this.done(a[0])).length; },
+    add(k, n) { Save.d.st = Save.d.st || {}; Save.d.st[k] = (Save.d.st[k] | 0) + (n == null ? 1 : n); },
+    max(k, n) { Save.d.st = Save.d.st || {}; if (n > (Save.d.st[k] | 0)) Save.d.st[k] = n; },
+    // 기록이 바뀔 때마다 부른다: 새로 이룬 업적을 알리고 저장·서버 보관
+    check(quiet) {
+      Save.d.ach = Save.d.ach || {};
+      const fresh = [];
+      for (const a of ACHS) if (!Save.d.ach[a[0]] && a[5]() >= a[4]) { Save.d.ach[a[0]] = Date.now(); fresh.push(a); }
+      if (fresh.length) { Save.d.achNew = (Save.d.achNew | 0) + fresh.length; if (!quiet) for (const a of fresh) this.queue.push(a); this.pop(); }
+      Save.store(); this.sync();
+      if (screen === 'title') syncTitle();
+      return fresh;
+    },
+    sync() { clearTimeout(this.syncT); this.syncT = setTimeout(() => send({ t: 'ach', ach: Save.d.ach || {}, st: Save.d.st || {} }), 1600); },
+    // 서버에 보관된 업적·누적 기록과 합치기
+    merge(ach, st) {
+      let ch = 0; Save.d.ach = Save.d.ach || {}; Save.d.st = Save.d.st || {};
+      for (const [k, v] of Object.entries(ach || {})) if (ACHS.some(a => a[0] === k) && +v > 0 && (!Save.d.ach[k] || +v < Save.d.ach[k])) { if (!Save.d.ach[k]) ch++; Save.d.ach[k] = +v; }
+      for (const [k, v] of Object.entries(st || {})) {
+        if (k === 'dlast') { if (typeof v === 'string' && v > (Save.d.st.dlast || '')) Save.d.st.dlast = v; }
+        else if ((+v | 0) > (Save.d.st[k] | 0)) Save.d.st[k] = +v | 0;
+      }
+      this.check(true);
+      return ch;
+    },
+    pop() {
+      if (this.showing || !this.queue.length) return;
+      const a = this.queue.shift(), el = $('#achpop');
+      this.showing = true;
+      el.innerHTML = '<span class="ai">' + a[1] + '</span><span class="at"><small>업적 달성!</small>' + esc(a[2]) + '</span>';
+      el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); S.perfect();
+      setTimeout(() => { el.classList.remove('on'); setTimeout(() => { this.showing = false; this.pop(); }, 350); }, 2600);
+    },
+    // 한 판 끝날 때 (혼자 하기·대결 라운드 공통)
+    played(ci) {
+      this.add('plays');
+      this.max('used', (ST('used') | (1 << (((ci | 0) % NC + NC) % NC))) >>> 0);
+      const h = new Date().getHours(); if (h < 4) this.max('night', 1);
+    },
+    // 오늘의 도전 참가 (날마다 한 번)
+    daily() {
+      const d = kday(), last = Save.d.st && Save.d.st.dlast; if (last === d) return;
+      const y = new Date(Date.now() + 9 * 3600000 - 86400000).toISOString().slice(0, 10);
+      this.add('dcount'); Save.d.st.dstk = last === y ? ST('dstk') + 1 : 1; Save.d.st.dlast = d;
+      this.max('dbeststk', ST('dstk'));
+    },
+  };
+  function openAch() {
+    const n = Ach.count();
+    $('#achsum').textContent = '🏅 ' + n + ' / ' + ACHS.length;
+    $('#achgrid').innerHTML = ACHS.map(a => {
+      const ok = Ach.done(a[0]), cur = Math.min(a[4], a[5]()), pct = Math.round(cur / a[4] * 100);
+      const when = ok ? new Date(Save.d.ach[a[0]]) : null;
+      return '<div class="ach' + (ok ? ' ok' : '') + '"><span class="ai">' + a[1] + '</span><span class="tx"><b>' + esc(a[2]) + '<em>' + (ok ? '✔ ' + (when.getMonth() + 1) + '/' + when.getDate() : cur + ' / ' + a[4]) + '</em></b><small>' + esc(a[3]) + '</small><i><u style="width:' + pct + '%"></u></i></span></div>';
+    }).join('');
+    Save.d.achNew = 0; Save.store();
+    show('ach');
+  }
+
   // ── 화면 ──
   let screen = 'title';
   const touchDev = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
@@ -133,6 +238,8 @@
     const nb = $('#b-notes'), dot = nb.querySelector('.dot');
     if (!seenNow() && !dot) { const d = document.createElement('span'); d.className = 'dot'; d.textContent = 'NEW'; nb.appendChild(d); }
     else if (seenNow() && dot) dot.remove();
+    const ab = $('#b-ach'), an = Save.d.achNew | 0;
+    ab.innerHTML = '🏅 업적 <small class="cnt">' + Ach.count() + '/' + ACHS.length + '</small>' + (an ? '<span class="dot">+' + an + '</span>' : '');
     const dg = dailyGame(), db = $('#b-daily');
     db.textContent = '🔥 오늘의 도전 · ' + dg.icon + ' ' + dg.name + (Save.d.dday === kday() && Save.d.dbest ? ' · 오늘 내 기록 ' + Save.d.dbest + dg.unit : '');
     db.classList.add('on');
@@ -249,6 +356,7 @@
     const best = {}; let n = 0;
     for (const m of GAMES) { const v = bestOf(m); if (v > 0) { best[m.id] = v; n++; } }
     if (Save.d.name && n) send({ t: 'sync', best });
+    if (Save.d.ach && Object.keys(Save.d.ach).length) send({ t: 'ach', ach: Save.d.ach, st: Save.d.st || {} });
   }
   function connect() {
     if (Net.ws || !WS_URL) return false;
@@ -370,6 +478,8 @@
     if (cur === dailyGame() && score > 0) { if (Save.d.dday !== kday()) { Save.d.dday = kday(); Save.d.dbest = 0; } if (score > (Save.d.dbest | 0)) { Save.d.dbest = score; Save.store(); } }
     if (Net.ok && score > 0) send({ t: 'score', game: cur.id, score }); else if (Net.ok) $('#r-rank').textContent = '';
     if (score > prev && score > 0) S.fanfare();
+    Ach.played(Save.d.ci); if (score > prev && score > 0) Ach.add('recs'); if (cur === dailyGame()) Ach.daily();
+    Ach.check();
     resultAt = performance.now();
     show('result');
   }
@@ -486,6 +596,7 @@
       case 'daily': dailyFromServer = { day: m.day, game: m.game }; if (screen === 'title') syncTitle(); else if (screen === 'select') openSelect(); break;
       case 'board': Net.boards[m.board] = m; if (screen === 'rank' && m.board === rankTab) renderRank(); break;
       case 'myrank':
+        if (m.place > 0 && m.place <= 10) Ach.max('top10', 1); if (m.place === 1) Ach.max('top1', 1); if (m.daily === 1) Ach.max('dtop1', 1); Ach.check();
         if (screen === 'result' && m.game === cur.id) $('#r-rank').textContent = '🏆 전체 랭킹 ' + m.place + '등' + (m.fresh ? ' (기록 갱신!)' : '') + (m.daily ? ' · 🔥 오늘의 도전 ' + m.daily + '등' : '');
         break;
       case 'news':
@@ -505,6 +616,7 @@
         let ch = 0;
         for (const g of GAMES) { const v = m.best && m.best[g.id] | 0; if (v > bestOf(g)) { Save.d.best[g.id] = v; ch++; } }
         if (ch) { Save.store(); if (screen === 'select') openSelect(); else if (screen === 'title') syncTitle(); toast('💾 서버에 보관된 내 기록 ' + ch + '개를 불러왔어요'); }
+        if (m.ach || m.st) Ach.merge(m.ach, m.st); else if (ch) Ach.check(true);
         break;
       }
       case 'synced': toast('🏆 내 기록 ' + (m.n | 0) + '개가 랭킹에 복구됐어요!'); break;
@@ -513,6 +625,7 @@
         const old = Net.room;
         Net.room = m;
         const I = me(); if (!I) break;
+        if ((!old || old.code !== m.code) && m.host === Net.id && m.players.length === 1 && m.state === 'lobby') { Ach.add('hosts'); Ach.check(); }
         if (old && old.code === m.code) { // 들어오고 나간 사람, 음성 참여를 채팅창에 알린다
           const was = new Map(old.players.map(p => [p.id, p]));
           for (const p of m.players) { const q = was.get(p.id); if (!q) addChat({ sys: true, msg: p.name + ' 님이 들어왔어요' }); else if (p.voice && !q.voice && p.id !== Net.id) addChat({ sys: true, msg: '🎤 ' + p.name + ' 님이 음성 채팅에 들어왔어요' }); was.delete(p.id); }
@@ -684,6 +797,7 @@
     $('#mres-next').textContent = m.last ? '잠시 후 최종 순위 발표!' : '잠시 후 다음 라운드가 시작돼요';
     const mine = m.rows.find(q => q.id === Net.id);
     if (mine && mine.rank === 1) S.fanfare(); else S.win();
+    if (mine) { const I = me(); Ach.played(I ? I.ci : Save.d.ci); if (mine.rank === 1) Ach.add('rwins'); Ach.check(); }
     show('mresult');
     if (m.last) finalTimer = setTimeout(showFinal, 6000);
   }
@@ -703,6 +817,7 @@
       pod.appendChild(d);
     }
     const rankOf = p => ps.filter(q => q.total > p.total).length + 1;
+    const I = me(); if (I) { Ach.add('parties'); if (rankOf(I) === 1) Ach.add('wins'); if (ps.length >= 6) Ach.max('crowd', 1); Ach.check(); }
     $('#rest').innerHTML = ps.slice(3).map(p => '<div><span>' + rankOf(p) + '등 ' + esc(p.name) + '</span><span>' + p.total + '점</span></div>').join('');
     const host = r.host === Net.id;
     $('#f-lobby').style.display = host ? 'block' : 'none'; $('#f-wait').style.display = host ? 'none' : 'block';
@@ -768,6 +883,7 @@
       $('#ce-time').textContent = fmtTime(m.ms);
       $('#ce-info').textContent = m.n + '명이 함께 · 아이쿠 ' + m.deaths + '번';
       $('#ce-rank').textContent = '🏆 협동 랭킹 ' + m.place + '등 / ' + m.of + '팀';
+      Ach.add('coops'); if ((m.deaths | 0) === 0) Ach.max('safe', 1); if (m.n >= 6) Ach.max('crowd', 1); Ach.check();
       const host = r.host === Net.id;
       $('#ce-lobby').style.display = host ? 'block' : 'none'; $('#ce-wait').style.display = host ? 'none' : 'block';
       for (let i = 0; i < 5; i++) FX.burst(200 + i * 220, 200, ['#FFD93B', '#FF7FA8', '#6EC6FF', '#8BE04E', '#C9A7FF'][i], 18, 10);
@@ -937,7 +1053,7 @@
   function sendChat(text) {
     const s = String(text == null ? $('#chat-in').value : text).trim().slice(0, 80);
     if (text == null) $('#chat-in').value = '';
-    if (s) send({ t: 'chat', msg: s });
+    if (s) { send({ t: 'chat', msg: s }); Ach.add('chats'); Ach.check(); }
     if (screen === 'coop' || screen === 'play' || !s) closeChat(); else $('#chat-in').focus();
   }
   function syncComm() {
@@ -1067,7 +1183,7 @@
     show('notes');
   }
   const ACT = {
-    solo: openSelect, chars: openChars, multi: openMp, rank() { openRank('total'); }, notes: openNotes,
+    solo: openSelect, chars: openChars, multi: openMp, rank() { openRank('total'); }, notes: openNotes, ach: openAch,
     daily() { openIntro(dailyGame()); },
     chat() { if (chatOpen) closeChat(); else openChat(); }, chatsend() { sendChat(); }, chatclose: closeChat, mic: toggleMic, micoff() { voiceLeave(false); },
     nick() { openNick(false); }, nickok: nickOk,
@@ -1147,6 +1263,7 @@
 
   // ── 시작 ──
   BGM.play('menu');
+  Ach.check(true);   // 예전부터 모은 별·기록으로 이미 이룬 업적 (조용히 저장, 첫 화면 업적 버튼에 숫자로 표시)
   connect();
   const qRoom = (location.search.match(/[?&]room=([A-Za-z0-9]{6})/) || [])[1];
   const joinInvite = () => { if (!qRoom) return; openMp(); $('#m-code').value = qRoom.toUpperCase(); ACT.join(); };
@@ -1158,5 +1275,5 @@
   if (document.fonts && document.fonts.load) document.fonts.load('30px Jua').then(boot, boot); else boot();
 
   // 점검용
-  window.__pp = { Play, Net, Save, GAMES, CV, Voice, show, state: () => ({ screen, mstate }) };
+  window.__pp = { Play, Net, Save, GAMES, CV, Voice, Ach, ACHS, show, state: () => ({ screen, mstate }) };
 })();
