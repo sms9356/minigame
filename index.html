@@ -66,12 +66,13 @@ h2 { font-size: 44px; font-weight: normal; }
 .stars b { color: #FFB800; font-weight: normal; -webkit-text-stroke: 1.5px var(--ink); }
 
 /* 캐릭터 */
-#chargrid { display: grid; grid-template-columns: repeat(6, 170px); gap: 16px; margin-top: 60px; }
-.cc { height: 216px; border: 5px solid var(--ink); border-radius: 24px; background: var(--paper); box-shadow: 0 6px 0 var(--ink); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 26px; position: relative; }
+#chargrid { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 14px; width: 1200px; margin-top: 40px; }
+.cc { width: 134px; height: 160px; border: 5px solid var(--ink); border-radius: 22px; background: var(--paper); box-shadow: 0 6px 0 var(--ink); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 23px; line-height: 1.1; position: relative; }
+.cc .nw { position: absolute; right: -6px; top: -8px; background: var(--pink); color: #fff; font-size: 13px; padding: 1px 7px; border: 3px solid var(--ink); border-radius: 10px; }
 .cc.sel { background: #FFF0A8; outline: 6px solid var(--pink); outline-offset: 3px; }
 .cc.lock { background: #cfc6da; cursor: default; }
 .cc.lock canvas { filter: brightness(0) opacity(.45); }
-.cc .need { font-size: 20px; color: #6b5a80; }
+.cc .need { font-size: 17px; color: #6b5a80; }
 
 /* 안내 · 결과 */
 .gicon { width: 130px; height: 130px; border-radius: 34px; border: 5px solid var(--ink); display: flex; align-items: center; justify-content: center; font-size: 76px; margin-top: -90px; box-shadow: 0 6px 0 var(--ink); }

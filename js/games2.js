@@ -256,7 +256,7 @@ GAMES.push({
   how: '공이 홈플레이트에 올 때 딱 맞춰 휘둘러요. 빠른 공, 느린 공, 뚝 떨어지는 공에 속지 마세요. 10번 친 거리를 모두 더해요.',
   ctl: '누르기 = 휘두르기',
   make(E) {
-    const R = E.rng, N = 10, PLATE = 330, MOUND = 1010, BY = 478, GY = 600, SPD = [15, 22, 9.5, 20], PIT = (E.ci + 4) % 12;
+    const R = E.rng, N = 10, PLATE = 330, MOUND = 1010, BY = 478, GY = 600, SPD = [15, 22, 9.5, 20], PIT = (E.ci + 4) % NC;
     const pit = [];
     for (let i = 0; i < N; i++) { const r = R(); pit.push({ wind: 45 + Math.floor(R() * 70), kind: i < 2 ? 0 : r < 0.36 ? 0 : r < 0.62 ? 1 : r < 0.82 ? 2 : 3 }); }
     let n = 0, ph = 0, pt = 0, bx = MOUND, bv = 0, swung = -99, res = [], hit = null, msg = '', msgCol = '#fff', t = 0, total = 0;
@@ -293,7 +293,7 @@ GAMES.push({
       draw(g, others) {
         sky(g, '#7FCBFF', '#DDF5FF'); clouds(g, t * 0.2, 40);
         g.fillStyle = '#8E7BD6'; g.fillRect(0, 250, W, 150); g.fillStyle = OL; g.fillRect(0, 248, W, 4);
-        for (let i = 0; i < 44; i++) { g.fillStyle = CHARS[i % 12].body; ell(g, 16 + i * 29, 286 + (i % 3) * 36 + Math.sin(t * 0.15 + i) * (ph === 2 && hit ? 7 : 2), 14, 14); g.fill(); }
+        for (let i = 0; i < 44; i++) { g.fillStyle = CHARS[i % NC].body; ell(g, 16 + i * 29, 286 + (i % 3) * 36 + Math.sin(t * 0.15 + i) * (ph === 2 && hit ? 7 : 2), 14, 14); g.fill(); }
         g.fillStyle = '#3FA76A'; g.fillRect(0, 400, W, 40); g.fillStyle = OL; g.fillRect(0, 398, W, 4);
         g.fillStyle = '#7ACC5A'; g.fillRect(0, 440, W, H - 440);
         g.fillStyle = '#8FD96C'; for (let i = 0; i < 7; i++) g.fillRect(i * 200 - 40, 440, 100, H - 440);
@@ -695,7 +695,7 @@ GAMES.push({
           g.restore();
         };
         g.save(); g.globalAlpha = al; g.translate(CX, CY); g.scale(sc, sc);
-        for (const s of stuck) { const wa = s.a + rot; dart(Math.cos(wa) * (RAD - 8), Math.sin(wa) * (RAD - 8), wa - Math.PI / 2, s.pre ? '#9A9CB8' : CHARS[E.ci % 12].col); }
+        for (const s of stuck) { const wa = s.a + rot; dart(Math.cos(wa) * (RAD - 8), Math.sin(wa) * (RAD - 8), wa - Math.PI / 2, s.pre ? '#9A9CB8' : charOf(E.ci).col); }
         g.rotate(rot);
         for (let i = 0; i < 8; i++) { g.fillStyle = WC[(i + stage) % 4]; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, RAD, i * TAU / 8, (i + 1) * TAU / 8); g.closePath(); g.fill(); }
         g.lineWidth = 6; g.strokeStyle = OL; ell(g, 0, 0, RAD, RAD); g.stroke();
@@ -704,9 +704,9 @@ GAMES.push({
         g.restore();
         others.forEach((o, k) => ghostChar(g, o, 60 + (k % 6) * 34, 706 - Math.floor(k / 6) * 18, { s: 0.55, noTag: true }));
         drawChar(g, CX - 120, 690, E.ci, { face: this.dead ? 'd' : (fly >= 0 ? 'o' : 'n'), s: 1.1 });
-        if (fly >= 0) dart(CX, fly, 0, CHARS[E.ci % 12].col);
-        else if (!this.dead && burst === 0) dart(CX, TY, 0, CHARS[E.ci % 12].col);
-        if (drop) dart(drop.x, drop.y, drop.r, CHARS[E.ci % 12].col);
+        if (fly >= 0) dart(CX, fly, 0, charOf(E.ci).col);
+        else if (!this.dead && burst === 0) dart(CX, TY, 0, charOf(E.ci).col);
+        if (drop) dart(drop.x, drop.y, drop.r, charOf(E.ci).col);
         for (let i = 0; i < left - (fly >= 0 || this.dead ? 0 : 1); i++) dart(CX + 110 + i * 26, 640, 0, '#C9B8E8');
         txt(g, '과녁 ' + (stage + 1), 1040, 150, 40, '#fff', 'center', OL);
         txt(g, '남은 다트 ' + left, 1040, 200, 28, '#fff', 'center', OL);

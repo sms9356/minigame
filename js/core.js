@@ -14,7 +14,7 @@ function mulberry32(a) {
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;
 
-// ───────── 캐릭터 12종 (멀티에서는 한 명당 하나씩) ─────────
+// ───────── 캐릭터 22종 (멀티에서는 한 명당 하나씩) ─────────
 const CHARS = [
   { name: '콩이', body: '#8BE04E', belly: '#F0FFD9', ear: 'sprout', col: '#6CC62E' },
   { name: '삐약', body: '#FFD93B', belly: '#FFF3B0', ear: 'tuft', beak: 1, col: '#F5B800' },
@@ -28,7 +28,20 @@ const CHARS = [
   { name: '여울', body: '#FF7A3D', belly: '#FFFFFF', ear: 'fox', nose: 1, col: '#E8590C' },
   { name: '몽글', body: '#B9A7FF', belly: '#EDE7FF', ear: 'antenna', col: '#845EF7' },
   { name: '뿔이', body: '#FF6B6B', belly: '#FFD8D8', ear: 'horn', col: '#E03131' },
+  // v2.5 새 친구들
+  { name: '다람', body: '#B8683A', belly: '#FBE3C4', ear: 'squirrel', tail: 'bushy', nose: 1, col: '#9A4E22' },
+  { name: '부엉', body: '#9C5BC0', belly: '#EBDDF5', ear: 'owl', beak: 1, big: 1, rings: 1, col: '#862E9C' },
+  { name: '찍찍', body: '#C5CCD6', belly: '#F1F3F5', ear: 'mouse', tail: 'thin', nose: 1, col: '#868E96' },
+  { name: '판다', body: '#FFFFFF', belly: '#F1F3F5', ear: 'panda', patch: 1, nose: 1, feet: '#343A40', col: '#343A40' },
+  { name: '복슬', body: '#FFF6DE', belly: '#FFFFFF', ear: 'sheep', wool: 1, col: '#C9A227' },
+  { name: '꽃순', body: '#E0A05C', belly: '#FFF1DE', ear: 'antler', spots: 1, nose: 1, col: '#B86B1E' },
+  { name: '용용', body: '#22B8CF', belly: '#FFF3BF', ear: 'dragon', tail: 'spike', wing: 1, col: '#0C8599' },
+  { name: '고롱', body: '#4C6EF5', belly: '#E7F0FF', ear: 'spout', tail: 'fin', col: '#3B5BDB' },
+  { name: '반짝', body: '#E6FCF5', belly: '#FFFFFF', ear: 'unicorn', col: '#20C997' },
+  { name: '로보', body: '#7C8A9C', belly: '#D5DCE6', ear: 'robot', bolts: 1, col: '#495057' },
 ];
+const NC = CHARS.length;
+const charOf = ci => CHARS[(((ci | 0) % NC) + NC) % NC];
 
 function ell(g, x, y, rx, ry, rot) { g.beginPath(); g.ellipse(x, y, rx, ry, rot || 0, 0, TAU); }
 function rr(g, x, y, w, h, r) {
@@ -42,16 +55,41 @@ function tri(g, x1, y1, x2, y2, x3, y3) { g.beginPath(); g.moveTo(x1, y1); g.lin
 // (x, y) = 발밑 가운데. o: {s 크기, sx/sy 찌그러짐, face 'n'|'h'|'d'|'o', flip, alpha, rot, run 달리기 위상}
 function drawChar(g, x, y, ci, o) {
   o = o || {};
-  const c = CHARS[((ci % 12) + 12) % 12], s = o.s || 1;
+  const c = charOf(ci), s = o.s || 1;
   g.save();
   if (o.alpha != null) g.globalAlpha *= o.alpha;
   g.translate(x, y);
   if (o.rot) { g.translate(0, -30 * s); g.rotate(o.rot); g.translate(0, 30 * s); }
   g.scale(s * (o.flip ? -1 : 1) * (o.sx || 1), s * (o.sy || 1));
   g.lineWidth = 4; g.strokeStyle = OL; g.lineJoin = 'round'; g.lineCap = 'round';
+  // 꼬리 · 날개 (몸 뒤)
+  if (c.tail) {
+    g.fillStyle = c.body;
+    if (c.tail === 'bushy') {
+      ell(g, 33, -36, 15, 27, 0.45); g.fill(); g.stroke();
+      ell(g, 42, -62, 12, 11); g.fill(); g.stroke();
+      g.fillStyle = c.belly; ell(g, 36, -40, 6, 15, 0.45); g.fill();
+    } else if (c.tail === 'thin') {
+      g.beginPath(); g.moveTo(24, -10); g.quadraticCurveTo(54, -12, 46, -38); g.lineWidth = 7; g.stroke();
+      g.strokeStyle = '#FFB3C8'; g.lineWidth = 3.4; g.stroke(); g.strokeStyle = OL; g.lineWidth = 4;
+    } else if (c.tail === 'spike') {
+      ell(g, 32, -14, 18, 8, -0.55); g.fill(); g.stroke();
+      g.fillStyle = '#FFE066'; tri(g, 42, -26, 56, -34, 50, -18); g.fill(); g.stroke();
+    } else if (c.tail === 'fin') {
+      ell(g, 30, -16, 14, 7, -0.6); g.fill(); g.stroke();
+      ell(g, 40, -34, 11, 5.5, -1.25); g.fill(); g.stroke();
+      ell(g, 47, -24, 11, 5.5, -0.1); g.fill(); g.stroke();
+    }
+  }
+  if (c.wing) {
+    g.fillStyle = '#99E9F2';
+    for (const m of [-1, 1]) {
+      g.beginPath(); g.moveTo(m * 22, -46); g.lineTo(m * 50, -66); g.lineTo(m * 45, -50); g.lineTo(m * 52, -42); g.lineTo(m * 26, -30); g.closePath(); g.fill(); g.stroke();
+    }
+  }
   // 발
   const fo = o.run != null ? Math.sin(o.run) * 6 : 0;
-  g.fillStyle = c.beak ? '#FF9A3D' : c.body;
+  g.fillStyle = c.feet || (c.beak ? '#FF9A3D' : c.body);
   ell(g, -13, -3 - Math.max(0, fo), 10, 6); g.fill(); g.stroke();
   ell(g, 13, -3 - Math.max(0, -fo), 10, 6); g.fill(); g.stroke();
   // 귀
@@ -101,31 +139,107 @@ function drawChar(g, x, y, ci, o) {
       g.beginPath(); g.moveTo(0, -60); g.quadraticCurveTo(8, -72, 2, -80); g.stroke();
       g.fillStyle = '#FFE066'; ell(g, 2, -82, 6, 6); g.fill(); g.stroke();
       break;
+    case 'squirrel':
+      for (const m of [-1, 1]) {
+        tri(g, m * 25, -50, m * 22, -76, m * 7, -58); g.fill(); g.stroke();
+        g.fillStyle = '#6E3414'; tri(g, m * 22.5, -68, m * 22, -82, m * 15, -71); g.fill(); g.stroke(); g.fillStyle = c.body;
+      } break;
+    case 'owl':
+      for (const m of [-1, 1]) {
+        tri(g, m * 29, -46, m * 37, -76, m * 11, -58); g.fill(); g.stroke();
+        g.fillStyle = c.belly; tri(g, m * 26, -52, m * 32, -68, m * 18, -58); g.fill(); g.fillStyle = c.body;
+      } break;
+    case 'mouse':
+      for (const m of [-1, 1]) {
+        ell(g, m * 26, -58, 16, 16); g.fill(); g.stroke();
+        g.fillStyle = '#FFB3C8'; ell(g, m * 26, -58, 9, 9); g.fill(); g.fillStyle = c.body;
+      } break;
+    case 'panda':
+      g.fillStyle = '#343A40';
+      for (const m of [-1, 1]) { ell(g, m * 23, -58, 11, 11); g.fill(); g.stroke(); }
+      break;
+    case 'sheep':
+      g.fillStyle = '#E8D3A2';
+      for (const m of [-1, 1]) { ell(g, m * 34, -44, 11, 6, m * 0.5); g.fill(); g.stroke(); }
+      break;
+    case 'antler':
+      for (const m of [-1, 1]) {
+        g.beginPath(); g.moveTo(m * 11, -56); g.lineTo(m * 15, -84); g.moveTo(m * 14, -76); g.lineTo(m * 25, -86); g.moveTo(m * 13, -66); g.lineTo(m * 5, -76);
+        g.lineWidth = 9; g.stroke(); g.strokeStyle = '#8B5A2B'; g.lineWidth = 4.5; g.stroke(); g.strokeStyle = OL; g.lineWidth = 4;
+        ell(g, m * 28, -55, 10, 5.5, m * -0.6); g.fill(); g.stroke();
+      } break;
+    case 'dragon':
+      g.fillStyle = '#FFE066';
+      for (const m of [-1, 1]) { ell(g, m * 15, -66, 6, 11, m * 0.35); g.fill(); g.stroke(); }
+      break;
+    case 'spout':
+      g.beginPath(); g.moveTo(0, -58); g.lineTo(0, -78); g.lineWidth = 9; g.stroke();
+      g.strokeStyle = '#A5D8FF'; g.lineWidth = 4.5; g.stroke(); g.strokeStyle = OL; g.lineWidth = 3;
+      g.fillStyle = '#A5D8FF';
+      ell(g, -10, -82, 6, 5); g.fill(); g.stroke(); ell(g, 10, -82, 6, 5); g.fill(); g.stroke(); ell(g, 0, -88, 6, 6); g.fill(); g.stroke();
+      g.lineWidth = 4;
+      break;
+    case 'unicorn':
+      for (const m of [-1, 1]) { tri(g, m * 23, -52, m * 21, -72, m * 8, -58); g.fill(); g.stroke(); }
+      g.fillStyle = '#FFD43B'; tri(g, -7, -58, 7, -58, 0, -94); g.fill(); g.stroke();
+      g.lineWidth = 2.5; g.beginPath(); g.moveTo(-4, -70); g.lineTo(4, -74); g.moveTo(-2, -81); g.lineTo(3, -83); g.stroke(); g.lineWidth = 4;
+      break;
+    case 'robot':
+      g.beginPath(); g.moveTo(0, -60); g.lineTo(0, -78); g.stroke();
+      g.fillStyle = '#FF6B6B'; ell(g, 0, -82, 6, 6); g.fill(); g.stroke();
+      g.fillStyle = '#ADB5BD';
+      for (const m of [-1, 1]) { rr(g, m > 0 ? 22 : -36, -48, 14, 22, 5); g.fill(); g.stroke(); }
+      break;
   }
   // 몸
   g.fillStyle = c.body; rr(g, -30, -62, 60, 60, 25); g.fill(); g.stroke();
+  if (c.wool) {
+    g.fillStyle = '#FFFDF5';
+    for (const wx of [-22, -11, 0, 11, 22]) { ell(g, wx, -60 + (Math.abs(wx) > 15 ? 5 : 0), 10, 9); g.fill(); g.stroke(); }
+  }
+  if (c.ear === 'unicorn') {
+    const mane = ['#FF8FB1', '#B197FC', '#74C0FC', '#8CE99A'];
+    [[-14, -63], [-24, -56], [-31, -44], [-33, -31]].forEach((p, k) => { g.fillStyle = mane[k]; ell(g, p[0], p[1], 9, 8); g.fill(); g.stroke(); });
+  }
+  if (c.spots) {
+    g.fillStyle = '#FFF4E0';
+    ell(g, -22, -50, 3.6, 3); g.fill(); ell(g, 23, -47, 3.2, 2.6); g.fill(); ell(g, -25, -14, 3, 2.5); g.fill(); ell(g, 18, -56, 2.6, 2.2); g.fill();
+  }
   if (o.face === 'b') { g.restore(); return; } // 뒷모습
   g.fillStyle = c.belly;
   if (c.big) ell(g, 0, -27, 21, 25); else ell(g, 0, -20, 19, 16);
   g.fill();
+  if (c.bolts) {
+    g.lineWidth = 2.5;
+    [['#FF6B6B', -7], ['#FFD43B', 0], ['#51CF66', 7]].forEach(b => { g.fillStyle = b[0]; ell(g, b[1], -13, 3, 3); g.fill(); g.stroke(); });
+    g.lineWidth = 4;
+  }
   // 볼
   g.fillStyle = 'rgba(255,110,150,.55)';
   ell(g, -20, -27, 5.5, 4); g.fill(); ell(g, 20, -27, 5.5, 4); g.fill();
   // 눈
   const frog = c.ear === 'frog', ex = frog ? 15 : 11, ey = frog ? -61 : -38, f = o.face || 'n';
+  if (c.patch) { g.fillStyle = '#343A40'; for (const m of [-1, 1]) { ell(g, m * 11, -37, 8.5, 10, m * -0.5); g.fill(); } }
+  if (c.rings) { g.fillStyle = '#fff'; g.lineWidth = 3; for (const m of [-1, 1]) { ell(g, m * ex, ey, 9.5, 9.5); g.fill(); g.stroke(); } }
   g.lineWidth = 3;
+  if (c.patch) g.strokeStyle = '#fff';
   for (const m of [-1, 1]) {
     const px = m * ex;
     if (f === 'd') {
       g.beginPath(); g.moveTo(px - 4, ey - 4); g.lineTo(px + 4, ey + 4); g.moveTo(px + 4, ey - 4); g.lineTo(px - 4, ey + 4); g.stroke();
     } else if (f === 'h') {
       g.beginPath(); g.arc(px, ey + 2, 5, Math.PI * 1.1, Math.PI * 1.9); g.stroke();
+    } else if (c.patch) {
+      const r = f === 'o' ? 5.5 : 4.4;
+      g.fillStyle = '#fff'; ell(g, px, ey, r, r); g.fill();
+      g.fillStyle = OL; ell(g, px + 0.6, ey + 0.6, r * 0.55, r * 0.55); g.fill();
     } else {
       const r = f === 'o' ? 6 : 4.8;
       g.fillStyle = OL; ell(g, px, ey, r, r); g.fill();
       g.fillStyle = '#fff'; ell(g, px - 1.6, ey - 1.8, r * 0.36, r * 0.36); g.fill();
     }
   }
+  g.strokeStyle = OL;
   // 입
   if (c.beak) {
     g.fillStyle = '#FF9A3D'; tri(g, -7, -31, 7, -31, 0, -22); g.fill(); g.stroke();
@@ -193,7 +307,7 @@ function nameTag(g, x, y, name, col) {
 function ghostChar(g, o, x, y, opt) {
   opt = opt || {};
   drawChar(g, x, y, o.ci, { s: opt.s || 0.82, alpha: o.dead ? 0.35 : 0.62, face: o.dead ? 'd' : 'n', rot: o.dead ? 0.5 : (opt.rot || 0), run: opt.run, flip: opt.flip });
-  if (!opt.noTag) { g.save(); g.globalAlpha = 0.85; nameTag(g, x, y - (opt.tagUp || 86) * (opt.s || 0.82), o.name, CHARS[o.ci % 12].col); g.restore(); }
+  if (!opt.noTag) { g.save(); g.globalAlpha = 0.85; nameTag(g, x, y - (opt.tagUp || 86) * (opt.s || 0.82), o.name, charOf(o.ci).col); g.restore(); }
 }
 
 // ───────── 소리 ─────────
