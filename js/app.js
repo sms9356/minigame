@@ -19,9 +19,23 @@
   const NOSERVER = '멀티·랭킹 서버에 연결할 수 없어요. PC에서 "게임 시작.bat"으로 서버를 켠 뒤, 그 주소로 들어와 주세요.';
 
   // ── 버전·패치노트 ──
-  const VERSION = '2.3';
+  const VERSION = '2.4';
+  // 오늘의 도전: 날짜(한국 시간)로 정해지는 게임 하나. 서버가 알려 주는 값이 우선, 서버가 없으면 같은 방식으로 계산
+  const kday = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  function dailyGameOf(day) {
+    let h = 2166136261;
+    for (let i = 0; i < day.length; i++) h = Math.imul(h ^ day.charCodeAt(i), 16777619) >>> 0;
+    h ^= h >>> 13; h = Math.imul(h, 1540483477) >>> 0; h ^= h >>> 15;
+    return GAMES[(h >>> 0) % GAMES.length];
+  }
+  let dailyFromServer = null;
+  const dailyGame = () => (dailyFromServer && dailyFromServer.day === kday() && GAME_BY_ID[dailyFromServer.game]) || dailyGameOf(kday());
   const seenNow = () => (parseFloat(Save.d.seen) || 0) >= parseFloat(VERSION);   // 이미 본 버전이 더 높아도(예전 2.2) 본 것으로
   const NOTES = [
+    { v: '2.4', date: '2026.12.13', title: '오늘의 도전', secs: [
+      ['새 기능', ['🔥 오늘의 도전: 매일 미니게임 하나가 오늘의 게임으로 정해져요. 첫 화면 아래 버튼으로 바로 도전!', '오늘의 도전 랭킹은 그날 기록만으로 겨루고, 밤 12시(한국 시간)에 새로 시작해요.', '오늘의 1등이 바뀌면 모두에게 소식이 떠요.', '👢 방장은 대기실에서 다른 사람 자리의 ✕ 를 눌러 내보낼 수 있어요. 내보낸 사람은 그 방에 다시 못 들어와요.']],
+      ['바뀐 점', ['연결이 잠깐 끊겨도 15초 안에 다시 이어지면 방과 게임에 그대로 돌아와요. (휴대폰 신호가 약할 때)', '방장의 연결이 끊기면 바로 다음 사람이 방장이 돼요.', '닉네임과 채팅의 나쁜 말은 ＊ 로 가려져요.']],
+    ] },
     { v: '2.3', date: '2026.12.13', title: '모두의 놀이터', secs: [
       ['새 기능', ['🌐 공개 방: 누구나 공개 방 목록에서 골라 들어올 수 있어요.', '🔒 친구 전용 방: 초대 코드를 아는 친구만 들어와요.', '⚡ 빠른 참가: 사람이 모여 있는 공개 방으로 바로 들어가요. 열린 방이 없으면 새 공개 방을 만들어요.', '방장은 대기실 왼쪽 위 표시를 눌러 공개 / 친구 전용을 바꿀 수 있어요.', '방은 공개·친구 전용을 합쳐 최대 100개까지 열려요.']],
       ['바뀐 점', ['대기실 채팅창이 초대 코드와 내 자리를 가리지 않게 오른쪽 위로 옮겼어요.', '게임 중 채팅창을 작게 줄여 캐릭터가 가려지지 않아요.', '통신량을 크게 줄여 더 가볍고 끊김 없이 즐길 수 있어요.', '서버가 항상 켜져 있어 기다리지 않고 바로 시작해요.']],
@@ -115,6 +129,9 @@
     const nb = $('#b-notes'), dot = nb.querySelector('.dot');
     if (!seenNow() && !dot) { const d = document.createElement('span'); d.className = 'dot'; d.textContent = 'NEW'; nb.appendChild(d); }
     else if (seenNow() && dot) dot.remove();
+    const dg = dailyGame(), db = $('#b-daily');
+    db.textContent = '🔥 오늘의 도전 · ' + dg.icon + ' ' + dg.name + (Save.d.dday === kday() && Save.d.dbest ? ' · 오늘 내 기록 ' + Save.d.dbest + dg.unit : '');
+    db.classList.add('on');
   }
 
   // ── 게임 진행기 (원버튼 미니게임) ──
@@ -239,6 +256,7 @@
     Net.ws = ws;
     ws.onopen = () => {
       Net.ok = true; Net.fails = 0; hello();
+      if (Net.rejoin) send(Object.assign({ t: 'rejoin' }, Net.rejoin));
       if (Net.sub) send({ t: 'sub', board: Net.sub });
       if (screen === 'title') syncTitle();
       if (screen === 'rank') renderRank();
@@ -252,7 +270,11 @@
       if (!was) Net.fails++;
       const again = Net.fails < MAX_FAILS;
       if (pending && !again) { pending = null; mpErr(NOSERVER); }   // 인터넷 사이트는 끝없이 조용히 다시 잇는다
-      if (mstate) { toast('서버와 연결이 끊겼어요'); leaveMulti(true); }
+      if (mstate && Net.room && Net.key && !Net.rejoin) {   // 바로 내보내지 않고 15초 동안 같은 자리로 다시 연결해 본다
+        Net.rejoin = { code: Net.room.code, id: Net.id, key: Net.key };
+        clearTimeout(Net.rejoinT);
+        Net.rejoinT = setTimeout(() => { if (Net.rejoin) { Net.rejoin = null; toast('연결이 끊겨 방에서 나왔어요'); leaveMulti(true); } }, 16000);
+      } else if (mstate && !Net.rejoin) { toast('서버와 연결이 끊겼어요'); leaveMulti(true); }
       if (screen === 'title') syncTitle();
       if (screen === 'rank') renderRank();
       clearTimeout(retryT);
@@ -306,17 +328,18 @@
   function openSelect() {
     Play.stop(); BGM.play('menu'); subscribe(null);
     $('#starsum').textContent = '⭐ ' + totalStars() + ' / ' + GAMES.length * 3;
+    const dg = dailyGame();
     $('#grid').innerHTML = GAMES.map((m, i) =>
-      '<div class="card" data-game="' + i + '"><div class="ic" style="background:' + m.color + '">' + m.icon + '</div><div class="tx"><div class="nm">' + m.name +
+      '<div class="card' + (m === dg ? ' daily' : '') + '" data-game="' + i + '"><div class="ic" style="background:' + m.color + '">' + m.icon + '</div><div class="tx"><div class="nm">' + m.name +
       '</div><div class="bs">최고 ' + bestOf(m) + m.unit + '</div><div class="stars">' + starHtml(starsOf(m)) + '</div></div>' +
-      (m.isNew && !bestOf(m) ? '<div class="nw">NEW</div>' : '') + '</div>').join('');
+      (m.isNew && !bestOf(m) ? '<div class="nw">NEW</div>' : '') + (m === dg ? '<div class="dly">🔥 오늘의 도전</div>' : '') + '</div>').join('');
     show('select');
   }
   function openIntro(m) {
     cur = m;
     $('#i-icon').textContent = m.icon; $('#i-icon').style.background = m.color;
     $('#i-name').textContent = m.name; $('#i-how').textContent = m.how; $('#i-ctl').textContent = m.ctl;
-    $('#i-stars').innerHTML = '★ ' + m.stars.map(v => v + m.unit).join(' · ') + ' 에서 별 획득';
+    $('#i-stars').innerHTML = (m === dailyGame() ? '🔥 오늘의 도전 게임! 오늘 기록은 오늘의 도전 랭킹에도 올라가요<br>' : '') + '★ ' + m.stars.map(v => v + m.unit).join(' · ') + ' 에서 별 획득';
     $('#i-stars').style.fontSize = '21px'; $('#i-stars').style.letterSpacing = '0'; $('#i-stars').style.color = '#8a7a9c';
     subscribe(m.id);
     show('intro');
@@ -337,6 +360,7 @@
     const opened = CHARS.map((c, i) => i).filter(i => NEED[i] > before && NEED[i] <= after);
     $('#r-unlock').textContent = opened.length ? '새 캐릭터 ' + opened.map(i => CHARS[i].name).join(', ') + ' 등장!' : '';
     $('#r-rank').textContent = '';
+    if (cur === dailyGame() && score > 0) { if (Save.d.dday !== kday()) { Save.d.dday = kday(); Save.d.dbest = 0; } if (score > (Save.d.dbest | 0)) { Save.d.dbest = score; Save.store(); } }
     if (Net.ok && score > 0) send({ t: 'score', game: cur.id, score }); else if (Net.ok) $('#r-rank').textContent = '';
     if (score > prev && score > 0) S.fanfare();
     resultAt = performance.now();
@@ -360,7 +384,7 @@
 
   // ───────── 실시간 랭킹 ─────────
   let rankTab = 'total', rankSeen = {};
-  const TABS = () => [['total', '🏆 종합'], ['coop', '🤝 협동 모험']].concat(GAMES.map(m => [m.id, m.icon + ' ' + m.name]));
+  const TABS = () => [['total', '🏆 종합'], ['daily', '🔥 오늘의 도전'], ['coop', '🤝 협동 모험']].concat(GAMES.map(m => [m.id, m.icon + ' ' + m.name]));
   function openRank(tab) {
     Play.stop(); rankTab = tab || 'total'; rankSeen = {};
     const box = $('#ranktabs'), keep = box.scrollTop; box.innerHTML = '';
@@ -378,7 +402,8 @@
   }
   function renderRank() {
     const label = TABS().find(t => t[0] === rankTab)[1], list = $('#ranklist'), b = Net.boards[rankTab];
-    $('#ranktitle').textContent = label + ' 랭킹';
+    const dgb = rankTab === 'daily' ? ((b && GAME_BY_ID[b.game]) || dailyGame()) : null;
+    $('#ranktitle').textContent = label + (dgb ? ' · ' + dgb.icon + ' ' + dgb.name : '') + ' 랭킹';
     $('#rank-online').style.display = Net.ok ? 'flex' : 'none';
     $('#rankmine').textContent = '';
     if (!Net.ok) {
@@ -396,14 +421,14 @@
       });
       if (!b.rows.length) html = '<div class="empty">아직 모험을 끝낸 팀이 없어요.<br>친구를 초대해서 첫 기록을 세워 보세요!</div>';
     } else {
-      const unit = rankTab === 'total' ? '점' : GAME_BY_ID[rankTab].unit;
+      const unit = rankTab === 'total' ? '점' : dgb ? dgb.unit : GAME_BY_ID[rankTab].unit;
       b.rows.forEach((r, i) => {
         const key = r.name + '|' + r.score;
         html += '<div class="' + cls(i, r.me, key) + '"><span class="rk">' + (i + 1) + '등</span><span class="n"><i style="background:' + CHARS[r.ci % 12].body + '"></i>' + esc(r.name) + '</span>' +
           (rankTab === 'total' ? '<span class="ex">' + r.n + '개 게임 기록</span>' : '') + '<span class="sc">' + r.score + unit + '</span></div>';
         seen.add(key);
       });
-      if (!b.rows.length) html = '<div class="empty">아직 기록이 없어요.<br>' + (rankTab === 'total' ? '미니게임을 하면 순위 점수가 쌓여요!' : '첫 번째 기록의 주인공이 되어 보세요!') + '</div>';
+      if (!b.rows.length) html = '<div class="empty">' + (dgb ? '오늘은 아직 기록이 없어요.<br>' + dgb.icon + ' ' + dgb.name + '에서 오늘의 1등이 되어 보세요!' : '아직 기록이 없어요.<br>' + (rankTab === 'total' ? '미니게임을 하면 순위 점수가 쌓여요!' : '첫 번째 기록의 주인공이 되어 보세요!')) + '</div>';
       $('#rankmine').textContent = b.mine ? '내 순위 ' + b.mine + '등 / ' + b.of + '명' : (b.of ? '참가 ' + b.of + '명' : '');
     }
     list.innerHTML = html;
@@ -438,6 +463,7 @@
   function leaveMulti(silent) {
     clearTimeout(introTimer); clearTimeout(finalTimer);
     if (!silent) send({ t: 'leave' });
+    clearTimeout(Net.rejoinT); Net.rejoin = null; Net.key = '';
     voiceLeave(true); chatHist = [];
     Net.room = null; Net.id = 0; mstate = '';
     CV.on = false; setInp(0, 0, 0);
@@ -449,16 +475,23 @@
     switch (m.t) {
       case 'online': Net.online = m.n; if (screen === 'title') syncTitle(); break;
       case 'rooms': Net.pub = m; if (screen === 'mp') renderPub(); break;
+      case 'daily': dailyFromServer = { day: m.day, game: m.game }; if (screen === 'title') syncTitle(); else if (screen === 'select') openSelect(); break;
       case 'board': Net.boards[m.board] = m; if (screen === 'rank' && m.board === rankTab) renderRank(); break;
       case 'myrank':
-        if (screen === 'result' && m.game === cur.id) $('#r-rank').textContent = '🏆 전체 랭킹 ' + m.place + '등' + (m.fresh ? ' (기록 갱신!)' : '');
+        if (screen === 'result' && m.game === cur.id) $('#r-rank').textContent = '🏆 전체 랭킹 ' + m.place + '등' + (m.fresh ? ' (기록 갱신!)' : '') + (m.daily ? ' · 🔥 오늘의 도전 ' + m.daily + '등' : '');
         break;
       case 'news':
-        if (m.kind === 'coop') news('🤝 ' + m.name + ' 팀이 협동 모험 ' + fmtTime(m.ms) + ' 기록으로 ' + m.place + '등!');
+        if (m.kind === 'daily') { const gm = GAME_BY_ID[m.game]; if (gm) news('🔥 ' + m.name + ' 님이 오늘의 도전(' + gm.name + ') ' + m.score + gm.unit + '(으)로 1등!'); }
+        else if (m.kind === 'coop') news('🤝 ' + m.name + ' 팀이 협동 모험 ' + fmtTime(m.ms) + ' 기록으로 ' + m.place + '등!');
         else { const gm = GAME_BY_ID[m.game]; if (gm) news('🏆 ' + m.name + ' 님이 ' + gm.name + ' ' + m.score + gm.unit + '(으)로 ' + m.place + '등!'); }
         break;
-      case 'joined': Net.id = m.id; chatHist = []; $('#chatlog').innerHTML = ''; renderHist(); break;
-      case 'chat': addChat({ name: m.name, ci: m.ci, msg: m.msg }); break;
+      case 'joined':
+        Net.id = m.id; Net.key = m.key;
+        if (m.re) { clearTimeout(Net.rejoinT); Net.rejoin = null; break; }   // 같은 자리로 돌아옴: 채팅 기록 유지
+        chatHist = []; $('#chatlog').innerHTML = ''; renderHist(); break;
+      case 'rejoinfail': clearTimeout(Net.rejoinT); if (Net.rejoin) { Net.rejoin = null; toast('연결이 끊겨 방에서 나왔어요'); leaveMulti(true); } break;
+      case 'kicked': clearTimeout(Net.rejoinT); Net.rejoin = null; leaveMulti(true); toast('방장이 방에서 내보냈어요'); break;
+      case 'chat': addChat(m.sys ? { sys: true, msg: m.msg } : { name: m.name, ci: m.ci, msg: m.msg }); break;
       case 'rtc': onRtc(m); break;
       case 'mine': { // 서버에 보관된 내 개인 기록 → 이 기기 기록이 지워졌거나 낮으면 되살린다
         let ch = 0;
@@ -526,7 +559,13 @@
     for (let i = 0; i < 12; i++) {
       const p = r.players.find(q => q.slot === i), d = document.createElement('div');
       if (p) {
-        d.className = 'slot in' + (p.id === Net.id ? ' me' : '');
+        d.className = 'slot in' + (p.id === Net.id ? ' me' : '') + (p.away ? ' away' : '');
+        if (p.away) { const a = document.createElement('div'); a.className = 'aw'; a.textContent = '연결 끊김…'; d.appendChild(a); }
+        if (host && p.id !== Net.id) {
+          const k = document.createElement('button'); k.className = 'kick'; k.textContent = '✕'; k.title = '내보내기';
+          k.onclick = e => { e.stopPropagation(); if (confirm(p.name + ' 님을 방에서 내보낼까요?\n내보낸 사람은 이 방에 다시 들어올 수 없어요.')) send({ t: 'kick', id: p.id }); };
+          d.appendChild(k);
+        }
         if (p.id === r.host) { const c = document.createElement('div'); c.className = 'crown'; c.textContent = '👑'; d.appendChild(c); }
         d.appendChild(charCanvas(p.ci, 104, p.id === Net.id ? 'h' : 'n'));
         const n = document.createElement('div'); n.textContent = p.name; d.appendChild(n);
@@ -1021,6 +1060,7 @@
   }
   const ACT = {
     solo: openSelect, chars: openChars, multi: openMp, rank() { openRank('total'); }, notes: openNotes,
+    daily() { openIntro(dailyGame()); },
     chat() { if (chatOpen) closeChat(); else openChat(); }, chatsend() { sendChat(); }, chatclose: closeChat, mic: toggleMic, micoff() { voiceLeave(false); },
     nick() { openNick(false); }, nickok: nickOk,
     home() { Play.stop(); subscribe(null); BGM.play('menu'); show('title'); },
