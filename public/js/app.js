@@ -20,6 +20,7 @@
   const NOTES = [
     { v: '2.1', date: '2026.12.11', title: '수다 떨면서 놀자', secs: [
       ['새 기능', ['💬 방 채팅: 대기실과 게임 중에 글로 이야기해요. (Enter 키 또는 💬 버튼)', '자주 쓰는 말은 한 번에 보내는 빠른 말 버튼이 있어요.', '🎤 음성 채팅: 🎤 버튼을 누르면 같은 방 친구들과 목소리로 이야기해요. 한 번 더 누르면 음소거, ✕ 로 끄기.', '누가 들어오고 나갔는지, 누가 음성에 참여했는지 채팅창에 알려 줘요.']],
+      ['랭킹', ['서버 기록이 지워져도, 게임에 다시 들어오면 내 기기에 남아 있는 최고 기록으로 랭킹이 자동으로 되살아나요.']],
       ['알아 두기', ['음성 채팅은 인터넷 링크(https)로 들어왔을 때만 쓸 수 있고, 마이크 허용이 필요해요.', '회사·학교 통신망이나 일부 휴대폰 통신망에서는 목소리가 연결되지 않을 수 있어요.']],
     ] },
     { v: '2.0', date: '2026.12.11', title: '미니게임 2탄', secs: [
@@ -203,7 +204,13 @@
   const Net = { ws: null, ok: false, fails: 0, id: 0, room: null, sts: {}, gm: {}, boards: {}, online: 0, sub: null };
   let mstate = '', introTimer = 0, finalTimer = 0, info = null, lastRows = null, pending = null, retryT = 0;
   function send(o) { if (Net.ws && Net.ws.readyState === 1) Net.ws.send(JSON.stringify(o)); }
-  function hello() { send({ t: 'hello', uid: Save.d.uid, name: Save.d.name || '손님', ci: Save.d.ci }); }
+  function hello() {
+    send({ t: 'hello', uid: Save.d.uid, name: Save.d.name || '손님', ci: Save.d.ci });
+    // 서버 기록이 지워졌더라도 이 기기에 남은 최고 기록으로 랭킹을 되살린다
+    const best = {}; let n = 0;
+    for (const m of GAMES) { const v = bestOf(m); if (v > 0) { best[m.id] = v; n++; } }
+    if (Save.d.name && n) send({ t: 'sync', best });
+  }
   function connect() {
     if (Net.ws || !WS_URL) return false;
     clearTimeout(retryT);

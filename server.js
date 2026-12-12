@@ -315,6 +315,25 @@ const HANDLERS = {
     sendBoard(ws);
   },
   unsub(ws) { ws.sub = null; },
+  // 기록 되살리기: 서버 기록이 지워졌을 때 각자 기기에 남아 있는 최고 기록을 받아 랭킹을 다시 채운다 (조용히, 알림 없이)
+  sync(ws, m) {
+    const u = ws.user, best = m.best;
+    if (!u || !u.uid || !best || typeof best !== 'object' || (ws.syncN = (ws.syncN | 0) + 1) > 3) return;
+    const touched = [];
+    for (const [game, v] of Object.entries(best).slice(0, 40)) {
+      const sc = v | 0;
+      if (!/^[a-z]{2,12}$/.test(game) || game === 'total' || game === 'coop' || sc <= 0 || sc > 1e7) continue;
+      let tbl = rank.solo[game];
+      if (!tbl) { if (Object.keys(rank.solo).length >= 30) continue; tbl = rank.solo[game] = {}; }
+      const prev = tbl[u.uid];
+      if (prev && prev.score >= sc) continue;
+      tbl[u.uid] = { name: u.name, ci: u.ci, score: sc, at: Date.now() };
+      const all = soloAll(game);
+      if (all.length > 500) for (const r of all.slice(500)) delete tbl[r.uid];
+      touched.push(game);
+    }
+    if (touched.length) { saveRank(); pushBoards([...touched, 'total']); }
+  },
   score(ws, m) {
     const u = ws.user; if (!u || !u.uid) return;
     const game = String(m.game), sc = m.score | 0;
