@@ -62,27 +62,42 @@ function cleanName(s) {
   return s || '손님';
 }
 
-// ───────── 실시간 랭킹 ─────────
+// ───────── 기록 보관 ─────────
+// 개인 기록(players)과 실시간 랭킹(rank)을 따로 보관한다. 한쪽이 지워져도 다른 쪽에서 되살린다.
+//   pyong:rank              실시간 랭킹판 (게임별 순위 + 협동 팀 기록)
+//   pyong:players           개인 기록 (사람마다 게임별 최고 점수·협동 최고 기록) — 해시, 사람 한 명이 한 칸
+//   pyong:rank:bk:날짜, pyong:players:bk:날짜   날짜별 백업 사본 (45일 보관)
+// 저장소는 둘까지 쓴다: 주 저장소(UPSTASH_REDIS_REST_*)와 예비 저장소(PYONG_MIRROR_REST_*). 양쪽에 똑같이 쓰고, 켜질 때 양쪽을 합친다.
 let rank = { solo: {}, coop: [] };
+let players = {};   // uid → { name, ci, best: {게임: 점수}, bat: {게임: 세운 때}, coop: {names, uids, n, ms, deaths, at} | null, first, at }
+const PLAYERS_FILE = path.join(DATA, 'players.json'), UID_RE = /^[a-z0-9]{8,32}$/, GAME_RE = /^[a-z]{2,12}$/, MAX_PLAYERS = 50000;
+const okGame = g => GAME_RE.test(g) && g !== 'total' && g !== 'coop';
 try {
   const o = JSON.parse(fs.readFileSync(RANK_FILE, 'utf8'));
   if (o && typeof o.solo === 'object' && Array.isArray(o.coop)) rank = o;
 } catch (e) { }
-// 무료 호스팅은 서버가 다시 켜질 때 디스크가 비워진다. 환경 변수로 Upstash Redis(REST) 주소·토큰을 주면
-// 랭킹을 거기에도 저장해서 재시작 뒤에도 기록이 남는다. 없으면 파일에만 저장한다.
-const KV_URL = (process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/+$/, ''), KV_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
-const KV_KEY = process.env.PYONG_KV_KEY || 'pyong:rank';
-let kvReady = false, kvDirty = false, kvBusy = false, kvT = null, bkAt = 0;
-const BK_EVERY = (+process.env.PYONG_BK_MIN || 30) * 60000, BK_KEEP = 45 * 86400;   // 날짜별 백업: 30분에 한 번 갱신, 45일 보관
-async function kv(cmd) {
-  const r = await fetch(KV_URL, { method: 'POST', headers: { authorization: 'Bearer ' + KV_TOKEN, 'content-type': 'application/json' }, body: JSON.stringify(cmd), signal: AbortSignal.timeout(8000) });
+try { const o = JSON.parse(fs.readFileSync(PLAYERS_FILE, 'utf8')); if (o && typeof o === 'object') mergePlayers(o); } catch (e) { }
+
+const K_RANK = process.env.PYONG_KV_KEY || 'pyong:rank', K_PLAYERS = process.env.PYONG_KV_PLAYERS || 'pyong:players';
+const BK_EVERY = (+process.env.PYONG_BK_MIN || 30) * 60000, BK_KEEP = 45 * 86400, BK_LOOKBACK = 14;   // 백업: 30분에 한 번 갱신, 45일 보관, 복구할 때 최근 14일을 찾는다
+const VERIFY_MS = (+process.env.PYONG_VERIFY_SEC || 600) * 1000;                                       // 10분마다 저장소에 기록이 그대로 있는지 확인
+const STORES = [
+  { name: '랭킹 저장소', url: process.env.UPSTASH_REDIS_REST_URL, token: process.env.UPSTASH_REDIS_REST_TOKEN },
+  { name: '예비 저장소', url: process.env.PYONG_MIRROR_REST_URL, token: process.env.PYONG_MIRROR_REST_TOKEN },
+].filter(x => x.url && x.token).map(x => ({ name: x.name, url: String(x.url).replace(/\/+$/, ''), token: x.token, ready: false, busy: false, dirtyRank: false, allP: false, dirtyP: new Set(), bkAt: 0, t: null }));
+async function kv(st, cmd) {
+  const r = await fetch(st.url, { method: 'POST', headers: { authorization: 'Bearer ' + st.token, 'content-type': 'application/json' }, body: JSON.stringify(cmd), signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return (await r.json()).result;
 }
+const dayKey = back => new Date(Date.now() + 9 * 3600000 - back * 86400000).toISOString().slice(0, 10);   // 한국 날짜
+const hasData = () => Object.keys(rank.solo).length > 0 || rank.coop.length > 0 || Object.keys(players).length > 0;
+const coopRow = r => ({ names: r.names.map(String).slice(0, 12), uids: (r.uids || []).filter(u => UID_RE.test(u)).slice(0, 12), n: r.n | 0, ms: r.ms | 0, deaths: r.deaths | 0, at: +r.at || 0 });
+
 function mergeRank(o) { // 양쪽 기록을 합친다: 사람마다 더 높은 점수, 협동 기록은 겹치지 않게
   if (!o || typeof o.solo !== 'object' || !o.solo || !Array.isArray(o.coop)) return;
   for (const [game, tbl] of Object.entries(o.solo)) {
-    if (!/^[a-z]{2,12}$/.test(game) || !tbl || typeof tbl !== 'object') continue;
+    if (!GAME_RE.test(game) || !tbl || typeof tbl !== 'object') continue;
     const mine = rank.solo[game] || (rank.solo[game] = {});
     for (const [uid, e] of Object.entries(tbl)) if (e && typeof e.score === 'number' && (!mine[uid] || mine[uid].score < e.score)) mine[uid] = e;
   }
@@ -91,45 +106,135 @@ function mergeRank(o) { // 양쪽 기록을 합친다: 사람마다 더 높은 �
   rank.coop.sort((a, b) => a.ms - b.ms || a.at - b.at);
   if (rank.coop.length > 200) rank.coop.length = 200;
 }
-async function kvLoad() {
-  try {
-    const v = await kv(['GET', KV_KEY]);
-    if (v) mergeRank(JSON.parse(v));
-    kvReady = true;
-    console.log('  랭킹 저장소 연결됨' + (v ? ' (기존 기록을 불러왔어요)' : ' (아직 비어 있어요)'));
-    pushBoards(['total', 'coop', ...Object.keys(rank.solo)]);
-    if (kvDirty) kvSave();
-  } catch (e) { console.error('  랭킹 저장소를 읽지 못했어요. 30초 뒤 다시 시도합니다: ' + e.message); setTimeout(kvLoad, 30000).unref(); }
+function person(uid) { // 개인 기록 칸 (없으면 만든다)
+  if (!players[uid]) { if (Object.keys(players).length >= MAX_PLAYERS) return null; players[uid] = { name: '', ci: 0, best: {}, bat: {}, coop: null, first: Date.now(), at: 0 }; }
+  return players[uid];
 }
-async function kvSave() { // 불러오기에 성공하기 전에는 덮어쓰지 않는다 (기존 기록 보호)
-  if (!KV_URL) return;
-  kvDirty = true;
-  if (!kvReady || kvBusy) return;
-  kvBusy = true; kvDirty = false;
-  try {
-    const body = JSON.stringify(rank);
-    await kv(['SET', KV_KEY, body]);
-    // 날짜별 백업(pyong:rank:bk:2026-12-12): 실수로 기록이 지워져도 그날·전날 백업에서 되살릴 수 있다. 빈 랭킹은 백업하지 않는다.
-    if (Date.now() - bkAt >= BK_EVERY && (Object.keys(rank.solo).length || rank.coop.length)) {
-      bkAt = Date.now();
-      kv(['SET', KV_KEY + ':bk:' + new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10), body, 'EX', BK_KEEP]).catch(e => { bkAt = 0; console.error('  랭킹 백업 실패: ' + e.message); });
-    }
+function mergePlayers(o) { // 개인 기록을 합친다: 게임마다 더 높은 점수, 협동은 더 빠른 기록, 이름은 더 최근 것
+  if (!o || typeof o !== 'object') return;
+  for (const [uid, q] of Object.entries(o)) {
+    if (!UID_RE.test(uid) || !q || typeof q !== 'object') continue;
+    const p = person(uid); if (!p) break;
+    if ((+q.at || 0) >= p.at || !p.name) { if (q.name) p.name = cleanName(q.name); p.ci = ((q.ci | 0) % 12 + 12) % 12; }
+    p.at = Math.max(p.at, +q.at || 0); p.first = Math.min(p.first, +q.first || p.first);
+    for (const [g, v] of Object.entries(q.best || {})) { const sc = v | 0; if (okGame(g) && sc > 0 && sc <= 1e7 && sc > (p.best[g] | 0)) { p.best[g] = sc; p.bat[g] = +(q.bat && q.bat[g]) || +q.at || Date.now(); } }
+    if (q.coop && Array.isArray(q.coop.names) && q.coop.ms > 0 && (!p.coop || q.coop.ms < p.coop.ms)) p.coop = coopRow(q.coop);
   }
-  catch (e) { kvDirty = true; console.error('  랭킹 저장 실패(다시 시도합니다): ' + e.message); }
-  kvBusy = false;
-  if (kvDirty) { clearTimeout(kvT); kvT = setTimeout(kvSave, 15000); }
 }
+function trimSolo(game) { const all = soloAll(game); if (all.length > 500) for (const r of all.slice(500)) delete rank.solo[game][r.uid]; }
+function reconcile() { // 개인 기록 ↔ 실시간 랭킹을 서로 맞춘다. 고친 개수를 돌려준다.
+  let toRank = 0, toP = 0;
+  for (const [uid, p] of Object.entries(players)) {
+    for (const [g, sc] of Object.entries(p.best)) {
+      if (!rank.solo[g] && Object.keys(rank.solo).length >= 30) continue;
+      const tbl = rank.solo[g] || (rank.solo[g] = {});
+      if (!tbl[uid] || tbl[uid].score < sc) { tbl[uid] = { name: p.name || '손님', ci: p.ci, score: sc, at: p.bat[g] || p.at || Date.now() }; toRank++; }
+    }
+    if (p.coop && !rank.coop.some(r => r.at === p.coop.at && r.ms === p.coop.ms)) { rank.coop.push(coopRow(p.coop)); toRank++; }
+  }
+  if (toRank) { for (const g of Object.keys(rank.solo)) trimSolo(g); rank.coop.sort((a, b) => a.ms - b.ms || a.at - b.at); if (rank.coop.length > 200) rank.coop.length = 200; }
+  for (const [g, tbl] of Object.entries(rank.solo)) for (const [uid, e] of Object.entries(tbl)) {
+    if (!UID_RE.test(uid) || !okGame(g)) continue;
+    const p = person(uid); if (!p) continue;
+    if ((p.best[g] | 0) < e.score) { p.best[g] = e.score; p.bat[g] = e.at; if (!p.name || e.at >= p.at) { p.name = e.name; p.ci = e.ci; } p.at = Math.max(p.at, e.at); markP(uid); toP++; }
+  }
+  for (const r of rank.coop) for (const uid of r.uids || []) {
+    if (!UID_RE.test(uid)) continue;
+    const p = person(uid); if (!p) continue;
+    if (!p.coop || r.ms < p.coop.ms) { p.coop = coopRow(r); if (!p.name) p.name = r.names[(r.uids || []).indexOf(uid)] || ''; markP(uid); toP++; }
+  }
+  return { toRank, toP };
+}
+// 개인 기록 적기
+function markP(uid) { for (const st of STORES) st.dirtyP.add(uid); }
+function notePersonal(u, game, sc) { // 개인 최고 기록 갱신 (랭킹판 500등 밖이어도 개인 기록은 남는다)
+  const p = person(u.uid); if (!p) return;
+  p.name = u.name; p.ci = u.ci; p.at = Date.now();
+  if (sc > (p.best[game] | 0)) { p.best[game] = sc; p.bat[game] = p.at; }
+  markP(u.uid);
+}
+function noteCoop(entry) {
+  entry.uids.forEach(uid => { const p = person(uid); if (!p) return; if (!p.coop || entry.ms < p.coop.ms) p.coop = coopRow(entry); p.at = Date.now(); markP(uid); });
+}
+
+async function storeLoad(st) {
+  try {
+    const [rv, pv] = await Promise.all([kv(st, ['GET', K_RANK]), kv(st, ['HGETALL', K_PLAYERS])]);
+    let gotRank = !!rv, gotP = Array.isArray(pv) && pv.length > 0, bk = '';
+    if (gotRank) mergeRank(JSON.parse(rv));
+    if (gotP) { const o = {}; for (let i = 0; i + 1 < pv.length; i += 2) { try { o[pv[i]] = JSON.parse(pv[i + 1]); } catch (e) { } } mergePlayers(o); }
+    for (let d = 0; d < BK_LOOKBACK && !(gotRank && gotP); d++) { // 지워져 있으면 날짜별 백업에서 되살린다
+      const day = dayKey(d);
+      if (!gotRank) { const v = await kv(st, ['GET', K_RANK + ':bk:' + day]); if (v) { mergeRank(JSON.parse(v)); gotRank = true; bk = bk || day; } }
+      if (!gotP) { const v = await kv(st, ['GET', K_PLAYERS + ':bk:' + day]); if (v) { mergePlayers(JSON.parse(v)); gotP = true; bk = bk || day; } }
+    }
+    st.ready = true;
+    const fx = reconcile(), np = Object.keys(players).length;
+    console.log('  ' + st.name + ' 연결됨 (' + (hasData() ? '기존 기록을 불러왔어요: 개인 기록 ' + np + '명' : '아직 비어 있어요') + (bk ? ', ' + bk + ' 백업에서 복구' : '') + (fx.toRank || fx.toP ? ', 서로 맞춰 ' + (fx.toRank + fx.toP) + '건 복구' : '') + ')');
+    // 이 저장소에 빠진 것이 있을 수 있고, 다른 저장소도 새로 합쳐진 내용을 받아야 한다 → 전부 다시 써서 맞춘다
+    if (hasData()) for (const x of STORES) { x.dirtyRank = true; x.allP = true; storeSoon(x, 500); }
+    saveFiles();
+    pushBoards(['total', 'coop', ...Object.keys(rank.solo)]);
+  } catch (e) { console.error('  ' + st.name + '를 읽지 못했어요. 30초 뒤 다시 시도합니다: ' + e.message); setTimeout(() => storeLoad(st), 30000).unref(); }
+}
+function storeSoon(st, ms) { clearTimeout(st.t); st.t = setTimeout(() => storeSave(st), ms); }
+async function storeSave(st) { // 불러오기에 성공하기 전에는 덮어쓰지 않는다 (기존 기록 보호)
+  if (!st.ready || st.busy || !(st.dirtyRank || st.allP || st.dirtyP.size)) return;
+  st.busy = true;
+  const doRank = st.dirtyRank, all = st.allP, uids = all ? Object.keys(players) : [...st.dirtyP];
+  st.dirtyRank = false; st.allP = false; st.dirtyP = new Set();
+  try {
+    if (doRank) await kv(st, ['SET', K_RANK, JSON.stringify(rank)]);
+    for (let i = 0; i < uids.length; i += 200) {
+      const args = ['HSET', K_PLAYERS];
+      for (const u of uids.slice(i, i + 200)) if (players[u]) args.push(u, JSON.stringify(players[u]));
+      if (args.length > 2) await kv(st, args);
+    }
+  } catch (e) {
+    if (doRank) st.dirtyRank = true; if (all) st.allP = true; else for (const u of uids) st.dirtyP.add(u);
+    console.error('  ' + st.name + ' 저장 실패(다시 시도합니다): ' + e.message);
+  }
+  if (Date.now() - st.bkAt >= BK_EVERY && hasData() && !st.dirtyRank && !st.allP) { // 날짜별 백업 사본
+    st.bkAt = Date.now();
+    try {
+      const day = dayKey(0);
+      await kv(st, ['SET', K_RANK + ':bk:' + day, JSON.stringify(rank), 'EX', BK_KEEP]);
+      await kv(st, ['SET', K_PLAYERS + ':bk:' + day, JSON.stringify(players), 'EX', BK_KEEP]);
+    } catch (e) { st.bkAt = 0; console.error('  ' + st.name + ' 백업 실패: ' + e.message); }
+  }
+  st.busy = false;
+  if (st.dirtyRank || st.allP || st.dirtyP.size) storeSoon(st, 15000);
+}
+async function storeVerify(st) { // 저장소에서 기록이 지워졌는지 확인하고, 지워졌으면 서버가 가진 기록으로 되살린다
+  if (!st.ready || st.busy || st.dirtyRank || st.allP || st.dirtyP.size) return;
+  try {
+    const [ex, n] = await Promise.all([kv(st, ['EXISTS', K_RANK]), kv(st, ['HLEN', K_PLAYERS])]);
+    const needRank = (Object.keys(rank.solo).length > 0 || rank.coop.length > 0) && !ex, needP = (n | 0) < Object.keys(players).length;
+    if (!needRank && !needP) return;
+    console.log('  ' + st.name + '에서 기록이 지워진 것을 발견해 복구합니다 (' + [needRank ? '실시간 랭킹' : '', needP ? '개인 기록' : ''].filter(Boolean).join(' · ') + ')');
+    if (needRank) st.dirtyRank = true; if (needP) st.allP = true;
+    st.bkAt = Date.now();   // 방금 지워진 직후에는 백업을 덮어쓰지 않는다
+    storeSave(st);
+  } catch (e) { }
+}
+if (STORES.length) setInterval(() => STORES.forEach(storeVerify), VERIFY_MS).unref();
+
 let saveT = null;
-function saveRank() {
+function saveFiles() {
   clearTimeout(saveT);
   saveT = setTimeout(() => {
-    fs.mkdir(DATA, { recursive: true }, () => fs.writeFile(RANK_FILE + '.tmp', JSON.stringify(rank), err => { if (!err) fs.rename(RANK_FILE + '.tmp', RANK_FILE, () => {}); }));
+    const put = (file, obj) => fs.writeFile(file + '.tmp', JSON.stringify(obj), err => { if (!err) fs.rename(file + '.tmp', file, () => {}); });
+    fs.mkdir(DATA, { recursive: true }, () => { put(RANK_FILE, rank); put(PLAYERS_FILE, players); });
   }, 400);
-  if (KV_URL) { kvDirty = true; clearTimeout(kvT); kvT = setTimeout(kvSave, 2500); }
 }
-if (KV_URL) kvLoad();
+function saveRank() { // 랭킹이나 개인 기록이 바뀔 때마다: 파일 + 저장소(둘 다)에 반영
+  saveFiles();
+  for (const st of STORES) { st.dirtyRank = true; storeSoon(st, 2500); }
+}
+reconcile();
+STORES.forEach(st => storeLoad(st));
 process.on('SIGTERM', async () => { // 호스팅이 서버를 내릴 때: 아직 못 보낸 기록을 마저 저장
-  try { if (KV_URL && kvReady && kvDirty) await kv(['SET', KV_KEY, JSON.stringify(rank)]); } catch (e) { }
+  try { await Promise.all(STORES.map(st => { clearTimeout(st.t); return storeSave(st); })); } catch (e) { }
   process.exit(0);
 });
 function soloAll(game) {
@@ -281,6 +386,7 @@ function coopClear(room) {
   rank.coop.sort((a, b) => a.ms - b.ms || a.at - b.at);
   if (rank.coop.length > 200) rank.coop.length = 200;
   const place = rank.coop.indexOf(entry) + 1;
+  noteCoop(entry);
   saveRank();
   cast(room, roomInfo(room));
   cast(room, { t: 'cend', ms: total, deaths: room.cdeaths, place, of: rank.coop.length, n: entry.n });
@@ -313,7 +419,11 @@ const HANDLERS = {
     if (uid) { // 닉네임·캐릭터를 바꾸면 랭킹에도 반영
       let changed = false;
       for (const tbl of Object.values(rank.solo)) { const e = tbl[uid]; if (e && (e.name !== ws.user.name || e.ci !== ws.user.ci)) { e.name = ws.user.name; e.ci = ws.user.ci; changed = true; } }
+      const p = players[uid];
+      if (p && (p.name !== ws.user.name || p.ci !== ws.user.ci)) { p.name = ws.user.name; p.ci = ws.user.ci; markP(uid); changed = true; }
       if (changed) { saveRank(); pushBoards(['total', ...Object.keys(rank.solo)]); }
+      // 서버에 보관된 내 개인 기록을 돌려준다 (기기 쪽 기록이 지워졌거나 낮아졌을 때 되살리려고)
+      if (p && Object.keys(p.best).length) send(ws, { t: 'mine', best: p.best });
     }
     if (ws.player && ws.room && ws.room.state === 'lobby') { ws.player.name = ws.user.name; cast(ws.room, roomInfo(ws.room)); }
     send(ws, { t: 'online', n: wss.clients.size });
@@ -328,25 +438,27 @@ const HANDLERS = {
   sync(ws, m) {
     const u = ws.user, best = m.best;
     if (!u || !u.uid || !best || typeof best !== 'object' || (ws.syncN = (ws.syncN | 0) + 1) > 3) return;
-    const touched = [];
+    const touched = []; let pTouched = false;
     for (const [game, v] of Object.entries(best).slice(0, 40)) {
       const sc = v | 0;
-      if (!/^[a-z]{2,12}$/.test(game) || game === 'total' || game === 'coop' || sc <= 0 || sc > 1e7) continue;
+      if (!okGame(game) || sc <= 0 || sc > 1e7) continue;
+      if ((players[u.uid] ? players[u.uid].best[game] | 0 : 0) < sc) { notePersonal(u, game, sc); pTouched = true; }
       let tbl = rank.solo[game];
       if (!tbl) { if (Object.keys(rank.solo).length >= 30) continue; tbl = rank.solo[game] = {}; }
       const prev = tbl[u.uid];
       if (prev && prev.score >= sc) continue;
       tbl[u.uid] = { name: u.name, ci: u.ci, score: sc, at: Date.now() };
-      const all = soloAll(game);
-      if (all.length > 500) for (const r of all.slice(500)) delete tbl[r.uid];
+      trimSolo(game);
       touched.push(game);
     }
-    if (touched.length) { saveRank(); pushBoards([...touched, 'total']); send(ws, { t: 'synced', n: touched.length }); }
+    if (touched.length || pTouched) saveRank();
+    if (touched.length) { pushBoards([...touched, 'total']); send(ws, { t: 'synced', n: touched.length }); }
   },
   score(ws, m) {
     const u = ws.user; if (!u || !u.uid) return;
     const game = String(m.game), sc = m.score | 0;
-    if (!/^[a-z]{2,12}$/.test(game) || game === 'total' || game === 'coop' || sc <= 0 || sc > 1e7) return;
+    if (!okGame(game) || sc <= 0 || sc > 1e7) return;
+    if ((players[u.uid] ? players[u.uid].best[game] | 0 : 0) < sc) { notePersonal(u, game, sc); saveRank(); }
     let tbl = rank.solo[game];
     if (!tbl) { if (Object.keys(rank.solo).length >= 30) return; tbl = rank.solo[game] = {}; }
     const prev = tbl[u.uid];

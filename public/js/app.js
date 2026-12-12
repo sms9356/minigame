@@ -16,8 +16,11 @@
     : '멀티·랭킹 서버에 연결할 수 없어요. PC에서 "게임 시작.bat"으로 서버를 켠 뒤, 그 주소로 들어와 주세요.';
 
   // ── 버전·패치노트 ──
-  const VERSION = '2.1';
+  const VERSION = '2.2';
   const NOTES = [
+    { v: '2.2', date: '2026.12.13', title: '기록 지킴이', secs: [
+      ['기록 보관', ['이제 모든 기록을 서버 저장소에 영구 보관해요. 서버가 쉬었다 켜져도 사라지지 않아요.', '개인 기록(내 게임별 최고 점수)과 실시간 랭킹을 따로 보관해서, 한쪽이 지워져도 다른 쪽에서 자동으로 되살려요.', '매일 날짜별 백업 사본을 남겨요(45일 보관).', '내 기기의 기록이 지워져도, 같은 브라우저로 다시 들어오면 서버에 보관된 내 기록을 불러와요.', '협동 모험 팀 기록도 팀원 개인 기록에 함께 보관돼요.']],
+    ] },
     { v: '2.1', date: '2026.12.11', title: '수다 떨면서 놀자', secs: [
       ['새 기능', ['💬 방 채팅: 대기실과 게임 중에 글로 이야기해요. (Enter 키 또는 💬 버튼)', '자주 쓰는 말은 한 번에 보내는 빠른 말 버튼이 있어요.', '🎤 음성 채팅: 🎤 버튼을 누르면 같은 방 친구들과 목소리로 이야기해요. 한 번 더 누르면 음소거, ✕ 로 끄기.', '누가 들어오고 나갔는지, 누가 음성에 참여했는지 채팅창에 알려 줘요.']],
       ['랭킹', ['서버 기록이 지워져도, 게임에 다시 들어오면 내 기기에 남아 있는 최고 기록으로 랭킹이 자동으로 되살아나요.', '랭킹을 영구 저장소에 보관해서, 서버가 쉬었다 켜져도 기록이 사라지지 않아요.', '탭을 두 개 열어 놓고 놀아도 최고 기록이 서로 덮어써지지 않아요.']],
@@ -428,6 +431,12 @@
       case 'joined': Net.id = m.id; chatHist = []; $('#chatlog').innerHTML = ''; renderHist(); break;
       case 'chat': addChat({ name: m.name, ci: m.ci, msg: m.msg }); break;
       case 'rtc': onRtc(m); break;
+      case 'mine': { // 서버에 보관된 내 개인 기록 → 이 기기 기록이 지워졌거나 낮으면 되살린다
+        let ch = 0;
+        for (const g of GAMES) { const v = m.best && m.best[g.id] | 0; if (v > bestOf(g)) { Save.d.best[g.id] = v; ch++; } }
+        if (ch) { Save.store(); if (screen === 'select') openSelect(); else if (screen === 'title') syncTitle(); toast('💾 서버에 보관된 내 기록 ' + ch + '개를 불러왔어요'); }
+        break;
+      }
       case 'synced': toast('🏆 내 기록 ' + (m.n | 0) + '개가 랭킹에 복구됐어요!'); break;
       case 'err': mpErr(m.msg); break;
       case 'room': {
