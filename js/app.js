@@ -19,9 +19,13 @@
   const NOSERVER = '멀티·랭킹 서버에 연결할 수 없어요. PC에서 "게임 시작.bat"으로 서버를 켠 뒤, 그 주소로 들어와 주세요.';
 
   // ── 버전·패치노트 ──
-  const VERSION = '2.1';
+  const VERSION = '2.3';
   const seenNow = () => (parseFloat(Save.d.seen) || 0) >= parseFloat(VERSION);   // 이미 본 버전이 더 높아도(예전 2.2) 본 것으로
   const NOTES = [
+    { v: '2.3', date: '2026.12.13', title: '모두의 놀이터', secs: [
+      ['새 기능', ['🌐 공개 방: 누구나 공개 방 목록에서 골라 들어올 수 있어요.', '🔒 친구 전용 방: 초대 코드를 아는 친구만 들어와요.', '⚡ 빠른 참가: 사람이 모여 있는 공개 방으로 바로 들어가요. 열린 방이 없으면 새 공개 방을 만들어요.', '방장은 대기실 왼쪽 위 표시를 눌러 공개 / 친구 전용을 바꿀 수 있어요.', '방은 공개·친구 전용을 합쳐 최대 100개까지 열려요.']],
+      ['바뀐 점', ['대기실 채팅창이 초대 코드와 내 자리를 가리지 않게 오른쪽 위로 옮겼어요.', '게임 중 채팅창을 작게 줄여 캐릭터가 가려지지 않아요.', '통신량을 크게 줄여 더 가볍고 끊김 없이 즐길 수 있어요.', '서버가 항상 켜져 있어 기다리지 않고 바로 시작해요.']],
+    ] },
     { v: '2.1', date: '2026.12.11', title: '수다 떨면서 놀자', secs: [
       ['새 기능', ['💬 방 채팅: 대기실과 게임 중에 글로 이야기해요. (Enter 키 또는 💬 버튼)', '자주 쓰는 말은 한 번에 보내는 빠른 말 버튼이 있어요.', '🎤 음성 채팅: 🎤 버튼을 누르면 같은 방 친구들과 목소리로 이야기해요. 한 번 더 누르면 음소거, ✕ 로 끄기.', '누가 들어오고 나갔는지, 누가 음성에 참여했는지 채팅창에 알려 줘요.']],
       ['랭킹', ['서버 기록이 지워져도, 게임에 다시 들어오면 내 기기에 남아 있는 최고 기록으로 랭킹이 자동으로 되살아나요.', '랭킹을 영구 저장소에 보관해서, 서버가 쉬었다 켜져도 기록이 사라지지 않아요.', '탭을 두 개 열어 놓고 놀아도 최고 기록이 서로 덮어써지지 않아요.']],
@@ -77,6 +81,7 @@
   let screen = 'title';
   const touchDev = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
   function show(id) {
+    if (screen === 'mp' && id !== 'mp') send({ t: 'rooms', on: false });
     screen = id;
     $$('.scr').forEach(e => e.classList.toggle('on', e.id === 's-' + id));
     $('#quit').classList.toggle('on', id === 'play' && !Play.multi);
@@ -237,6 +242,7 @@
       if (Net.sub) send({ t: 'sub', board: Net.sub });
       if (screen === 'title') syncTitle();
       if (screen === 'rank') renderRank();
+      if (screen === 'mp') send({ t: 'rooms', on: true });
       if (pending) { const f = pending; pending = null; mpErr(''); f(); }
     };
     ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (err) { return; } onMsg(m); };
@@ -409,7 +415,25 @@
     Play.stop(); mpErr(''); subscribe(null);
     $('#m-who').textContent = (Save.d.name || '손님') + ' 님으로 참가해요';
     show('mp');
-    if (!Net.ok) { Net.fails = 0; connect(); }
+    renderPub();
+    if (!Net.ok) { Net.fails = 0; connect(); } else send({ t: 'rooms', on: true });
+  }
+  // 공개 방 목록
+  function renderPub() {
+    const box = $('#publist'), d = Net.pub;
+    $('#pubcount').textContent = d ? '만들어진 방 ' + d.all + ' / ' + d.max + '개' : '';
+    if (!d) { box.innerHTML = ''; return; }
+    if (!d.list.length) { box.innerHTML = '<div class="e">아직 열린 공개 방이 없어요.<br>⚡ 빠른 참가를 누르면 공개 방이 바로 만들어져요!</div>'; return; }
+    box.innerHTML = '';
+    for (const r of d.list) {
+      const full = r.n >= r.max, row = document.createElement('div'); row.className = 'pr';
+      row.innerHTML = '<span class="t"></span><span class="m">' + (r.mode === 'coop' ? '🤝 협동 모험' : '⚔ 대결 파티') + '</span>' +
+        '<span class="st' + (full ? ' full' : r.play ? ' play' : '') + '">' + (full ? '가득 참' : r.play ? '게임 중' : '대기 중') + '</span>' +
+        '<span class="n">' + r.n + ' / ' + r.max + '</span><button class="btn sm sky"' + (full ? ' disabled' : '') + '>참가</button>';
+      row.querySelector('.t').textContent = r.title;
+      row.querySelector('button').onclick = () => { if (full) return; S.click(); needNet(() => send({ t: 'join', code: r.code })); };
+      box.appendChild(row);
+    }
   }
   function leaveMulti(silent) {
     clearTimeout(introTimer); clearTimeout(finalTimer);
@@ -424,6 +448,7 @@
   function onMsg(m) {
     switch (m.t) {
       case 'online': Net.online = m.n; if (screen === 'title') syncTitle(); break;
+      case 'rooms': Net.pub = m; if (screen === 'mp') renderPub(); break;
       case 'board': Net.boards[m.board] = m; if (screen === 'rank' && m.board === rankTab) renderRank(); break;
       case 'myrank':
         if (screen === 'result' && m.game === cur.id) $('#r-rank').textContent = '🏆 전체 랭킹 ' + m.place + '등' + (m.fresh ? ' (기록 갱신!)' : '');
@@ -487,6 +512,10 @@
     loadInfo();
     const host = r.host === Net.id, coop = r.mode === 'coop';
     $('#code').textContent = r.code;
+    const kind = $('#l-kind');
+    kind.textContent = (r.pub ? '🌐 공개 방' : '🔒 친구 전용') + (host ? ' · 눌러서 바꾸기' : '');
+    kind.className = (r.pub ? '' : 'priv') + (host ? ' host' : '');
+    kind.onclick = host ? () => { S.click(); send({ t: 'cfg', pub: !r.pub }); } : null;
     $('#l-count').textContent = r.players.length + ' / 12명';
     const full = inviteLink();
     $('#share').textContent = full.replace(/^https?:\/\//, '').replace('?room=', '\u200b?room=');   // 줄이 넘치면 코드 앞에서 끊는다
@@ -506,9 +535,10 @@
       } else { d.className = 'slot'; d.textContent = '빈자리'; }
       slots.appendChild(d);
     }
+    const who = r.pub ? '공개 방이라 누구나 목록에서 들어올 수 있어요.' : '초대 코드나 링크를 친구에게 보내 주세요.';
     $('#l-hint').textContent = coop
-      ? '🤝 협동 모험: 모두 힘을 합쳐 열쇠를 들고 문까지! (2명부터) 초대 코드나 링크를 친구에게 보내 주세요.'
-      : '⚔ 대결 파티: 같은 미니게임을 동시에 하고 순위로 승점을 겨뤄요. 초대 코드나 링크를 친구에게 보내 주세요.';
+      ? '🤝 협동 모험: 모두 힘을 합쳐 열쇠를 들고 문까지! (2명부터) ' + who
+      : '⚔ 대결 파티: 같은 미니게임을 동시에 하고 순위로 승점을 겨뤄요. ' + who;
     const mode = $('#l-mode'); mode.innerHTML = '';
     for (const [id, label] of [['coop', '🤝 협동 모험'], ['party', '⚔ 대결 파티']]) {
       const b = document.createElement('button'); b.className = 'btn sm' + (r.mode === id ? ' on' : ''); b.textContent = label; b.disabled = !host && r.mode !== id;
@@ -558,6 +588,7 @@
     return out.sort((x, y) => x.slot - y.slot);
   }
   function startRound(m) {
+    Net.lastSt = '';
     const meta = GAME_BY_ID[m.game], I = me(); if (!meta || !I) return;
     clearTimeout(introTimer); clearTimeout(finalTimer);
     mstate = 'play'; Net.sts = {}; Net.gm = {}; CV.on = false;
@@ -584,9 +615,13 @@
     $('#mscore').innerHTML = rows.map((q, i) => '<div class="r' + (q.mine ? ' me' : '') + (q.out ? ' out' : '') + '"><i style="background:' + CHARS[q.ci % 12].body + '"></i><b>' + (i + 1) + '. ' + esc(q.name) + '</b><span>' + q.sc + '</span></div>').join('');
   }
   setInterval(() => {
-    if (mstate === 'coop') { sendInp(true); return; }
+    const now = performance.now();
+    if (mstate === 'coop') { if (now - (CV.inAt || 0) > 2000) sendInp(true); return; }
     if (mstate !== 'play') return;
-    if (Play.g && Play.started && !Play.over) { const gh = Play.g.ghost(); send({ t: 'st', s: Play.g.score, a: gh[0], b: gh[1], d: 0 }); }
+    if (Play.g && Play.started && !Play.over) {
+      const gh = Play.g.ghost(), k = Play.g.score + ',' + gh[0] + ',' + gh[1];
+      if (k !== Net.lastSt) { Net.lastSt = k; send({ t: 'st', s: Play.g.score, a: gh[0], b: gh[1], d: 0 }); }
+    }
     renderScore();
   }, 100);
   function showRoundResult(m) {
@@ -665,7 +700,7 @@
   }
   function coopSnap(m) {
     if (!CV.on) return;
-    CV.snap = m;
+    CV.snap = m; CV.snapAt = performance.now();
     for (const ev of m.ev || []) {
       const [k, id] = ev.split(':'), mine = +id === Net.id, v = CV.vis[id];
       if (k === 'jump') { if (mine) S.jump(); }
@@ -697,7 +732,7 @@
     if (mstate !== 'coop') { CV.sent = ''; return; }
     const s = '' + CV.inp.l + CV.inp.r + CV.inp.j;
     if (!force && s === CV.sent) return;
-    CV.sent = s; send({ t: 'in', l: CV.inp.l, r: CV.inp.r, j: CV.inp.j });
+    CV.sent = s; CV.inAt = performance.now(); send({ t: 'in', l: CV.inp.l, r: CV.inp.r, j: CV.inp.j });
   }
   function drawKey(g, x, y) {
     g.save(); g.translate(x, y); g.lineWidth = 4; g.strokeStyle = OL; g.lineJoin = 'round';
@@ -716,7 +751,7 @@
       for (const q of s.p) {
         const v = CV.vis[q[0]] || (CV.vis[q[0]] = { x: q[1], y: q[2] });
         if (Math.abs(q[1] - v.x) > 160 || Math.abs(q[2] - v.y) > 160) { v.x = q[1]; v.y = q[2]; }
-        else { v.x += (q[1] - v.x) * 0.5; v.y += (q[2] - v.y) * 0.5; }
+        else { v.x += (q[1] - v.x) * 0.4; v.y += (q[2] - v.y) * 0.4; }
         v.f = q[3];
       }
       s.e.forEach((d, i) => {
@@ -795,7 +830,7 @@
       if (x < -20 || x > W + 20) { const left = x < 0, ax = left ? 34 : W - 34, ay = clamp(v.y, 150, 560); g.globalAlpha = 0.85; drawChar(g, ax, ay + 20, ciOf[q[0]] | 0, { s: 0.5 }); txt(g, left ? '◀' : '▶', ax + (left ? -22 : 22), ay, 20, '#fff', 'center', OL, 5); g.globalAlpha = 1; }
     }
     // 상황판
-    const ms = CV.base + (s ? s.tk * 1000 / 60 : 0);
+    const ms = CV.base + (s ? s.tk * 1000 / 60 + (CV.clear ? 0 : Math.min(600, performance.now() - (CV.snapAt || 0))) : 0);
     g.fillStyle = 'rgba(59,42,74,.84)'; rr(g, 16, 14, 330, 74, 22); g.fill();
     txt(g, 'STAGE ' + (CV.stage + 1) + ' / ' + CV.of + ' · ' + CV.name, 34, 35, 20, '#FFE9A8', 'left');
     txt(g, fmtTime(ms), 34, 64, 34, '#fff', 'left');
@@ -990,7 +1025,9 @@
     nick() { openNick(false); }, nickok: nickOk,
     home() { Play.stop(); subscribe(null); BGM.play('menu'); show('title'); },
     list: openSelect, quit: openSelect, go: startSolo,
-    create() { needNet(() => send({ t: 'create' })); },
+    create() { needNet(() => send({ t: 'create', pub: false })); },
+    createpub() { needNet(() => send({ t: 'create', pub: true })); },
+    quick() { needNet(() => send({ t: 'quick' })); },
     join() {
       const code = $('#m-code').value.trim().toUpperCase();
       if (!/^[A-Z0-9]{6}$/.test(code)) return mpErr('초대 코드 6자리를 입력해 주세요.');
