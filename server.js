@@ -663,6 +663,17 @@ setInterval(() => {
   }
 }, 20000);
 
+// 무료 호스팅은 15분 동안 바깥 요청이 없으면 서버를 재운다 → 공개 주소로 10분마다 스스로 신호를 보내 깨어 있게 한다.
+// (Render 는 RENDER_EXTERNAL_URL 을 알아서 넣어 준다. 다른 곳에 올릴 때는 PYONG_KEEPALIVE_URL 로 공개 주소를 준다.)
+const KEEP_URL = String(process.env.PYONG_KEEPALIVE_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/+$/, '');
+if (KEEP_URL) {
+  const KEEP_MIN = Math.max(1, +process.env.PYONG_KEEPALIVE_MIN || 10);
+  const ping = () => fetch(KEEP_URL + '/healthz', { signal: AbortSignal.timeout(20000) }).catch(e => console.error('  깨어 있기 신호 실패(다음에 다시 보냅니다): ' + e.message));
+  setInterval(ping, KEEP_MIN * 60000).unref();
+  setTimeout(ping, 30000).unref();
+  console.log(`  깨어 있기 신호: ${KEEP_MIN}분마다 보내요`);
+}
+
 let port = PORT, tries = 0;
 server.on('error', e => {
   if (e.code === 'EADDRINUSE' && tries++ < 10) { console.log(`  ${port}번 포트는 이미 쓰는 중이라 ${port + 1}번으로 다시 시도해요.`); port++; server.listen(port); }
