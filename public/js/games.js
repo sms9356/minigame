@@ -496,6 +496,7 @@ GAMES.push({
         if (combo >= 5) txt(g, '연속 ' + combo + '개! 점수 두 배', 640, 78, 28, '#FFD93B', 'center', OL);
       },
       ghost() { return [Math.round(x), 0]; },
+      dbg() { return { x, dir, stun, GY, sp: 7 + (t / DUR) * 3.5, items: items.map(it => ({ x: it.x, y: it.y, vy: it.vy, k: it.k })) }; },
     };
   },
 });
@@ -559,7 +560,7 @@ GAMES.push({
 
 // 9 ─ 다다다 달리기 ───────────────────────────────────────
 GAMES.push({
-  id: 'dash', name: '다다다 달리기', icon: '👟', color: '#FF6B6B', unit: '점', stars: [1300, 1600, 1800], cap: 30, soloCap: 30,
+  id: 'dash', name: '다다다 달리기', icon: '👟', color: '#FF6B6B', unit: '점', stars: [1200, 1500, 1800], cap: 30, soloCap: 30,
   how: '버튼을 최대한 빨리 연타해서 100m를 달려요! 빨리 들어올수록 높은 점수.', ctl: '연타 = 달리기',
   make(E) {
     const GY = 560, PXM = 60, PXS = 320;
@@ -606,7 +607,7 @@ GAMES.push({
 
 // 10 ─ 번쩍 반응 ──────────────────────────────────────────
 GAMES.push({
-  id: 'react', name: '번쩍 반응', icon: '⚡', color: '#9B7BFF', unit: '점', stars: [1100, 1600, 1900], cap: 50,
+  id: 'react', name: '번쩍 반응', icon: '⚡', color: '#9B7BFF', unit: '점', stars: [1000, 1500, 1850], cap: 50,
   how: '상자에서 친구가 튀어나오면 바로 누르기! 가시 고슴도치(가짜)에 속으면 -150점. 6번 합산.', ctl: '누르기 = 잡기',
   make(E) {
     const R = E.rng, N = 6, FRIEND = (E.ci + 3) % NC;

@@ -101,13 +101,13 @@ let players = {};   // uid → { name, ci, best: {게임: 점수}, bat: {게임:
 const PLAYERS_FILE = path.join(DATA, 'players.json'), UID_RE = /^[a-z0-9]{8,32}$/, GAME_RE = /^[a-z]{2,12}$/, MAX_PLAYERS = 50000;
 const okGame = g => GAME_RE.test(g) && g !== 'total' && g !== 'coop' && g !== 'daily' && (!GAME_LIST.length || GAME_LIST.includes(g));
 // 미니게임 목록(오늘의 도전 고르기용): 게임 파일에 적힌 id 를 순서대로 읽는다 (화면 쪽 GAMES 와 같은 순서)
-const GAME_LIST = (() => { try { return ['games.js', 'games2.js', 'games3.js'].flatMap(f => [...fs.readFileSync(path.join(PUB, 'js', f), 'utf8').matchAll(/\bid: '([a-z]{2,12})'/g)].map(m => m[1])); } catch (e) { return []; } })();
+const GAME_LIST = (() => { try { return ['games.js', 'games2.js', 'games3.js', 'games4.js'].flatMap(f => [...fs.readFileSync(path.join(PUB, 'js', f), 'utf8').matchAll(/\bid: '([a-z]{2,12})'/g)].map(m => m[1])); } catch (e) { return []; } })();
 const kday = (t = Date.now()) => new Date(t + 9 * 3600000).toISOString().slice(0, 10);   // 한국 날짜
 function dailyGame(day) { // 날짜로 정해지는 오늘의 게임 (화면 쪽 app.js 의 같은 함수와 똑같이 계산)
   let h = 2166136261;
   for (let i = 0; i < day.length; i++) h = Math.imul(h ^ day.charCodeAt(i), 16777619) >>> 0;
   h ^= h >>> 13; h = Math.imul(h, 1540483477) >>> 0; h ^= h >>> 15;
-  const L = day < '2026-12-14' ? GAME_LIST.slice(0, 20) : GAME_LIST;   // 3탄 3종은 12/14부터 (그날까지는 원래 20종에서 고른다)
+  const L = day < '2026-12-14' ? GAME_LIST.slice(0, 20) : GAME_LIST;   // 3탄·4탄 새 게임은 12/14부터 (그날까지는 원래 20종에서 고른다)
   return L.length ? L[(h >>> 0) % L.length] : '';
 }
 function daily() {
