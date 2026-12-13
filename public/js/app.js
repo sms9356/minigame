@@ -19,7 +19,7 @@
   const NOSERVER = '멀티·랭킹 서버에 연결할 수 없어요. PC에서 "게임 시작.bat"으로 서버를 켠 뒤, 그 주소로 들어와 주세요.';
 
   // ── 버전·패치노트 ──
-  const VERSION = '3.0';
+  const VERSION = '3.1';
   // 오늘의 도전: 날짜(한국 시간)로 정해지는 게임 하나. 서버가 알려 주는 값이 우선, 서버가 없으면 같은 방식으로 계산
   const kday = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   function dailyGameOf(day) {
@@ -33,6 +33,9 @@
   const dailyGame = () => (dailyFromServer && dailyFromServer.day === kday() && GAME_BY_ID[dailyFromServer.game]) || dailyGameOf(kday());
   const seenNow = () => (parseFloat(Save.d.seen) || 0) >= parseFloat(VERSION);   // 이미 본 버전이 더 높아도(예전 2.2) 본 것으로
   const NOTES = [
+    { v: '3.1', date: '2026.12.13', title: '두더지 잡기 새 방식', secs: [
+      ['🔨 두더지 잡기', ['이제 망치가 저절로 움직이지 않아요. 3×3 구멍 9개에서 올라오는 두더지를 직접 터치(클릭)해서 잡아요.', '키보드로는 숫자 1~9로 칠 수 있어요 (1 2 3이 윗줄, 숫자패드는 7 8 9가 윗줄).', '10마리를 연속으로 잡으면 보너스 +3점! 빈 구멍을 치면 잠깐 손이 멈춰요.', '별 기준이 55 · 100 · 130점으로 바뀌었어요.']],
+    ] },
     { v: '3.0', date: '2026.12.13', title: '두더지 잡기 · 가위바위보', secs: [
       ['새 미니게임', ['🔨 두더지 잡기: 뿅망치가 구멍 위를 왔다 갔다 해요. 두더지가 올라온 구멍 위에서 눌러 콩! 구멍 한가운데를 맞히면 +1점, 황금 두더지는 3점. 폭탄은 치면 안 돼요! 40초 동안 몇 점까지?', '✌️ 가위바위보: "가위바위보!" 상대가 손을 내면 내 손이 바위 → 가위 → 보 차례로 바뀌어요. 이겨라 · 져라 · 비겨라 문제에 맞는 손이 됐을 때 눌러요. 맞힐수록 빨라져요.']],
       ['바뀐 점', ['미니게임이 25종이 되어 별을 75개까지 모을 수 있어요.', '게임 고르기 화면을 25종이 한눈에 보이게 다시 정리했어요.', '실시간 랭킹 · 대결 파티 · 오늘의 도전에도 새 게임이 들어가요.']],
@@ -1251,6 +1254,8 @@
     if ((e.code === 'Enter' || e.code === 'NumpadEnter') && $('#comm').classList.contains('on')) { e.preventDefault(); return openChat(); }
     if (screen === 'coop') { const k = CK[e.code]; if (k) { e.preventDefault(); held[k].add(e.code); syncHeld(); } return; }
     if (e.code === 'Escape' && screen === 'play' && !Play.multi) return openSelect();
+    const dg = /^(Digit|Numpad)([1-9])$/.exec(e.code);   // 두더지 잡기처럼 칸을 직접 고르는 게임: 1~9 (숫자패드는 7 8 9 가 윗줄)
+    if (dg && screen === 'play') { e.preventDefault(); if (!e.repeat) { const n = +dg[2] - 1; Input.key(dg[1] === 'Digit' ? n : (2 - Math.floor(n / 3)) * 3 + n % 3); } return; }
     if (!KEYS.has(e.code)) return;
     e.preventDefault();
     if (e.repeat) return;
@@ -1265,7 +1270,10 @@
   document.addEventListener('pointerdown', e => {
     AU.init();
     if (e.target.closest('button, input, .pb, #chatpop, #comm')) return;
-    if (screen === 'play') { e.preventDefault(); Input.press(); }
+    if (screen === 'play') {
+      e.preventDefault(); Input.press();
+      const r = cv.getBoundingClientRect(); if (r.width > 0) Input.tap((e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H);
+    }
   });
   addEventListener('pointerup', () => Input.release());
   addEventListener('pointercancel', () => Input.release());

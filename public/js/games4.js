@@ -4,8 +4,8 @@
 // 난수는 E.rng 만 쓰고, 플레이어의 조작과 상관없이 같은 순서로 뽑는다 (모두에게 같은 판).
 
 // 24 ─ 두더지 잡기 ──────────────────────────────────────────
-function toyHammer(g, hx, s, dim) {   // s: 0 = 들고 있음, 1 = 내려침
-  const headX = hx, headY = lerp(318, 412, s), ex = hx + lerp(96, 128, s), ey = lerp(196, 372, s);
+function toyHammer(g, hx, hy, s, dim) {   // s: 0 = 들고 있음, 1 = 내려침 (hy = 구멍 높이)
+  const headX = hx, headY = hy - lerp(152, 58, s), ex = hx + lerp(96, 128, s), ey = hy - lerp(274, 98, s);
   const a = Math.atan2(ey - headY, ex - headX);
   g.save(); if (dim) g.globalAlpha *= 0.55;
   g.lineCap = 'round'; g.strokeStyle = OL; g.lineWidth = 15; g.beginPath(); g.moveTo(headX, headY); g.lineTo(ex, ey); g.stroke();
@@ -42,97 +42,102 @@ function moleBody(g, x, cy, kind, face, t) {
   if (gold) { star(g, x + 30, cy - 40, 9, '#fff', t * 0.1); star(g, x - 32, cy - 28, 6, '#fff', -t * 0.1); }
 }
 GAMES.push({
-  id: 'mole', name: '두더지 잡기', icon: '🔨', color: '#C98F5F', unit: '점', stars: [25, 45, 58], cap: 44, isNew: true,
-  how: '뿅망치가 구멍 위를 왔다 갔다 해요. 두더지가 올라온 구멍 위에 왔을 때 눌러서 콩! 구멍 한가운데를 정확히 치면 +1점, 황금 두더지는 3점! 폭탄을 치면 하트가 줄어요. 빈 구멍을 치면 잠깐 쉬어야 해요. 40초 동안 몇 점?',
-  ctl: '누르기 = 뿅망치 내려치기',
+  id: 'mole', name: '두더지 잡기', icon: '🔨', color: '#C98F5F', unit: '점', stars: [55, 100, 130], cap: 44, isNew: true,
+  how: '9개 구멍에서 두더지가 쏙쏙! 올라온 두더지를 직접 터치(클릭)해서 콩! 황금 두더지는 3점, 10마리 연속이면 보너스 +3점. 폭탄을 치면 하트가 줄고, 빈 구멍을 치면 잠깐 손이 멈춰요. 40초 동안 몇 점?',
+  ctl: '두더지를 터치 · 클릭 (키보드는 숫자 1~9)',
   make(E) {
-    const R = E.rng, DUR = 40 * 60, N = 5, HX = [240, 440, 640, 840, 1040], HY = 470, WIN = 58, EX = 18, RISE = 8;
-    let t = 0, hx = 160, hdir = 1, cool = 0, sw = 0, missT = 0, hearts = 3, combo = 0, next = 40, shake = 0, face = 'n', faceT = 0;
-    const holes = HX.map(() => null);   // { k, st(시작), stay, end, hit }
+    const R = E.rng, DUR = 40 * 60, N = 9, RISE = 7;
+    const HX = [420, 640, 860, 420, 640, 860, 420, 640, 860], HY = [300, 300, 300, 455, 455, 455, 610, 610, 610];
+    let t = 0, cool = 0, hearts = 3, combo = 0, next = 30, shake = 0, face = 'n', faceT = 0, missAt = -1, missT = 0;
+    const holes = HX.map(() => null), swing = HX.map(() => 0);   // holes[i] = { k, st, stay, end, hit }
     const upOf = h => { const a = t - h.st; if (a < 0) return 0; if (a < RISE) return a / RISE; if (a < RISE + h.stay) return 1; return Math.max(0, 1 - (a - RISE - h.stay) / RISE); };
+    const holeAt = (x, y) => { let best = -1, bd = 1e9; for (let i = 0; i < N; i++) { if (Math.abs(x - HX[i]) > 100 || y < HY[i] - 135 || y > HY[i] + 45) continue; const d = Math.hypot(x - HX[i], y - (HY[i] - 40)); if (d < bd) { bd = d; best = i; } } return best; };
     return {
       score: 0, dead: false, fin: false,
       update(inp) {
         if (this.fin || this.dead) return;
         if (++t >= DUR) { this.fin = true; S.win(); return; }
-        const k = t / DUR, hv = 9 + k * 6;
-        hx += hdir * hv; if (hx > 1110) { hx = 1110; hdir = -1; } else if (hx < 170) { hx = 170; hdir = 1; }
-        if (cool > 0) cool--; if (sw > 0) sw--; if (missT > 0) missT--; if (shake > 0) shake *= 0.85; if (faceT > 0 && --faceT === 0) face = 'n';
+        const k = t / DUR;
+        if (cool > 0) cool--; if (missT > 0) missT--; if (shake > 0) shake *= 0.85; if (faceT > 0 && --faceT === 0) face = 'n';
+        for (let i = 0; i < N; i++) { if (swing[i] > 0) swing[i]--; if (holes[i] && t >= holes[i].end) holes[i] = null; }
         // 두더지 나오기 (조작과 상관없이 같은 순서)
-        for (let i = 0; i < N; i++) if (holes[i] && t >= holes[i].end) holes[i] = null;
         if (--next <= 0) {
           const hi = Math.floor(R() * N), r = R(), sr = R(), nr = R();
-          const kind = r < 0.1 + k * 0.12 ? 'b' : r > 0.92 ? 'g' : 'm';
-          const stay = Math.round((54 - k * 20 + sr * 18) * (kind === 'g' ? 0.6 : 1));
-          for (let j = 0; j < N; j++) { const i = (hi + j) % N; if (!holes[i]) { holes[i] = { k: kind, st: t, stay, end: t + RISE * 2 + stay, hit: 0 }; break; } }
-          next = Math.round(Math.max(12, 38 - k * 24) + nr * 12);
+          const kind = r < 0.12 + k * 0.1 ? 'b' : r > 0.92 ? 'g' : 'm';
+          const stay = Math.round((38 - k * 18 + sr * 12) * (kind === 'g' ? 0.6 : 1));
+          for (let j = 0; j < N; j++) { const i = (hi + j * 4) % N; if (!holes[i]) { holes[i] = { k: kind, st: t, stay, end: t + RISE * 2 + stay, hit: 0 }; break; } }
+          next = Math.round(Math.max(8, 24 - k * 14) + nr * 10);
         }
-        if (inp.pressed && cool === 0) {
-          sw = 12; let target = -1;
-          for (let i = 0; i < N; i++) if (Math.abs(hx - HX[i]) <= WIN) target = i;
-          const h = target >= 0 ? holes[target] : null;
-          if (h && !h.hit && upOf(h) >= 0.4) {
-            h.hit = t;
+        const picks = [];
+        for (const p of inp.taps || []) { const i = holeAt(p.x, p.y); picks.push(i >= 0 ? i : { x: p.x, y: p.y }); }
+        for (const i of inp.keys || []) if (i >= 0 && i < N) picks.push(i);
+        for (const pk of picks) {
+          if (cool > 0 || this.dead) break;
+          if (typeof pk === 'number') swing[pk] = 12;
+          const h = typeof pk === 'number' ? holes[pk] : null;
+          if (h && !h.hit && upOf(h) >= 0.3) {
+            h.hit = t; const x = HX[pk], y = HY[pk];
             if (h.k === 'b') {
-              hearts--; combo = 0; cool = 50; shake = 16; face = 'd'; faceT = 50; S.hit();
-              FX.burst(HX[target], HY - 40, '#555', 20, 8); FX.text(HX[target], HY - 130, '펑!', '#FF6B6B', 44);
+              hearts--; combo = 0; cool = 40; shake = 16; face = 'd'; faceT = 50; S.hit();
+              FX.burst(x, y - 40, '#555', 20, 8); FX.text(x, y - 120, '펑!', '#FF6B6B', 44);
               if (hearts <= 0) { this.dead = true; return; }
             } else {
-              const exact = Math.abs(hx - HX[target]) <= EX, v = (h.k === 'g' ? 3 : 1) + (exact ? 1 : 0); this.score += v; combo++; cool = 10; face = 'h'; faceT = 24;
-              h.k === 'g' ? S.perfect() : S.coin();
-              FX.burst(HX[target], HY - 50, h.k === 'g' ? '#FFD93B' : '#fff', h.k === 'g' ? 18 : 10, 6);
-              FX.text(HX[target], HY - 140, '+' + v + (exact ? ' 정확!' : ''), '#FFD93B', h.k === 'g' || exact ? 44 : 34);
-              if (combo > 0 && combo % 10 === 0) FX.text(640, 230, combo + '연속!', '#FFD93B', 44);
+              let v = h.k === 'g' ? 3 : 1; combo++;
+              const bonus = combo % 10 === 0; if (bonus) v += 3;
+              this.score += v; face = 'h'; faceT = 24;
+              h.k === 'g' || bonus ? S.perfect() : S.coin();
+              FX.burst(x, y - 50, h.k === 'g' ? '#FFD93B' : '#fff', h.k === 'g' ? 18 : 10, 6);
+              FX.text(x, y - 130, '+' + v, '#FFD93B', h.k === 'g' || bonus ? 44 : 34);
+              if (bonus) FX.text(640, 200, combo + '마리 연속! +3', '#FFD93B', 44);
             }
-          } else { cool = 30; missT = 30; combo = 0; S.bad(); FX.burst(hx, HY, '#C8A574', 8, 4); }
+          } else {   // 헛손질: 빈 구멍(또는 구멍 밖)을 치면 잠깐 손이 멈춘다
+            cool = 18; missT = 30; combo = 0; S.bad();
+            if (typeof pk === 'number') { missAt = pk; FX.burst(HX[pk], HY[pk], '#C8A574', 8, 4); } else missAt = -1;
+          }
         }
       },
       draw(g, others) {
         g.save();
         if (shake > 0.5) g.translate(Math.sin(t * 1.9) * shake, Math.cos(t * 2.3) * shake * 0.6);
-        sky(g, '#9BE0FF', '#E8FAD8'); clouds(g, t * 0.3, 40); hills(g, t * 0.1, 300, '#9ADB6E', 30, 260);
-        g.fillStyle = '#7ACC5A'; g.fillRect(-20, 320, W + 40, H - 300);
-        g.fillStyle = '#86D766'; for (let i = 0; i < 12; i++) g.fillRect(i * 120 - 20, 320, 60, H - 300);
-        // 울타리
-        for (let i = 0; i < 15; i++) { g.fillStyle = '#F4E3C3'; g.strokeStyle = OL; g.lineWidth = 3; rr(g, i * 92 - 10, 268, 26, 64, 8); g.fill(); g.stroke(); }
-        g.fillStyle = '#F4E3C3'; g.fillRect(-20, 286, W + 40, 12); g.strokeRect(-20, 286, W + 40, 12);
-        // 망치가 칠 자리
-        let tgt = -1; for (let i = 0; i < N; i++) if (Math.abs(hx - HX[i]) <= WIN) tgt = i;
-        const tH = tgt >= 0 ? holes[tgt] : null, good = tH && !tH.hit && upOf(tH) >= 0.4 && tH.k !== 'b';
+        sky(g, '#9BE0FF', '#E8FAD8'); clouds(g, t * 0.3, 40); hills(g, t * 0.1, 200, '#9ADB6E', 26, 260);
+        g.fillStyle = '#7ACC5A'; g.fillRect(-20, 205, W + 40, H - 185);
+        g.fillStyle = '#86D766'; for (let i = 0; i < 12; i++) g.fillRect(i * 120 - 20, 205, 60, H - 185);
+        for (let i = 0; i < 15; i++) { g.fillStyle = '#F4E3C3'; g.strokeStyle = OL; g.lineWidth = 3; rr(g, i * 92 - 10, 160, 24, 56, 8); g.fill(); g.stroke(); }
+        g.fillStyle = '#F4E3C3'; g.fillRect(-20, 176, W + 40, 11); g.strokeRect(-20, 176, W + 40, 11);
+        // 흙 마당
+        g.fillStyle = 'rgba(160,112,63,.35)'; rr(g, 300, 215, 680, 470, 60); g.fill();
         for (let i = 0; i < N; i++) {
-          const x = HX[i], h = holes[i];
-          g.fillStyle = '#6B4A2E'; ell(g, x, HY + 6, 78, 30); g.fill();
-          g.fillStyle = '#2B1E14'; ell(g, x, HY, 64, 22); g.fill();
+          const x = HX[i], y = HY[i], h = holes[i];
+          g.fillStyle = '#6B4A2E'; ell(g, x, y + 6, 76, 28); g.fill();
+          g.fillStyle = '#2B1E14'; ell(g, x, y, 62, 21); g.fill();
           if (h) {
             let u = upOf(h); if (h.hit) u = Math.min(u, Math.max(0, 1 - (t - h.hit) / 14));
             if (u > 0) {
-              g.save(); g.beginPath(); g.rect(x - 90, HY - 200, 180, 200); g.clip();
-              moleBody(g, x, HY + 52 - u * 104, h.k, h.hit ? 'd' : 'n', t);
+              g.save(); g.beginPath(); g.rect(x - 90, y - 200, 180, 200); g.clip();
+              g.translate(x, y + 48 - u * 96); g.scale(0.9, 0.9);
+              moleBody(g, 0, 0, h.k, h.hit ? 'd' : 'n', t);
               g.restore();
-              if (h.hit && h.k !== 'b' && t - h.hit < 30) for (let s2 = 0; s2 < 3; s2++) star(g, x + Math.cos(t * 0.25 + s2 * 2.1) * 34, HY - 90 + Math.sin(t * 0.25 + s2 * 2.1) * 8, 8, '#FFD93B');
+              if (h.hit && h.k !== 'b' && t - h.hit < 30) for (let s2 = 0; s2 < 3; s2++) star(g, x + Math.cos(t * 0.25 + s2 * 2.1) * 32, y - 84 + Math.sin(t * 0.25 + s2 * 2.1) * 8, 8, '#FFD93B');
             }
           }
           g.fillStyle = '#A0703F'; g.strokeStyle = OL; g.lineWidth = 4;
-          g.beginPath(); g.ellipse(x, HY + 4, 78, 30, 0, 0.05, Math.PI - 0.05); g.lineTo(x - 64, HY + 2); g.ellipse(x, HY, 64, 22, 0, Math.PI, 0, true); g.closePath(); g.fill(); g.stroke();
+          g.beginPath(); g.ellipse(x, y + 4, 76, 28, 0, 0.05, Math.PI - 0.05); g.lineTo(x - 62, y + 2); g.ellipse(x, y, 62, 21, 0, Math.PI, 0, true); g.closePath(); g.fill(); g.stroke();
+          if (missT > 0 && missAt === i) { g.strokeStyle = 'rgba(255,107,107,' + (missT / 30) + ')'; g.lineWidth = 6; ell(g, x, y + 2, 82, 32); g.stroke(); }
         }
-        for (let i = 0; i < N; i++) { g.fillStyle = 'rgba(255,255,255,.8)'; tri(g, HX[i] - 9, HY + 46, HX[i] + 9, HY + 46, HX[i], HY + 34); g.fill(); }
-        // 조준 표시
-        g.setLineDash([10, 8]); g.lineWidth = 4; g.strokeStyle = good ? '#2FBF5B' : cool > 0 ? 'rgba(255,255,255,.35)' : 'rgba(255,255,255,.85)';
-        ell(g, hx, HY + 4, 70, 26); g.stroke(); g.setLineDash([]);
-        g.fillStyle = good ? '#2FBF5B' : '#fff'; tri(g, hx - 10, HY + 60, hx + 10, HY + 60, hx, HY + 44); g.fill(); g.lineWidth = 2; g.strokeStyle = OL; g.stroke();
-        others.forEach((o, i) => ghostChar(g, o, o.a, 700 - (i % 3) * 6, { s: 0.55 }));
-        drawChar(g, 640, 712, E.ci, { face, s: 0.9, rot: face === 'd' ? Math.sin(t * 0.5) * 0.15 : 0 });
-        toyHammer(g, hx, sw > 0 ? sw / 12 : 0, cool > 0 && missT > 0);
-        if (missT > 0) txt(g, '헛손질!', hx, 250, 30, '#fff', 'center', OL);
+        for (let i = 0; i < N; i++) if (swing[i] > 0) toyHammer(g, HX[i], HY[i], swing[i] / 12);
+        others.forEach((o, i) => ghostChar(g, o, 60 + (i % 4) * 58, 340 + Math.floor(i / 4) * 95, { s: 0.55 }));
+        drawChar(g, 1130, 520, E.ci, { face, s: 1.3, rot: face === 'd' ? Math.sin(t * 0.5) * 0.15 : 0 });
+        if (missT > 0) txt(g, '헛손질!', 1130, 370, 30, '#fff', 'center', OL);
         g.restore();
         const left = 1 - t / DUR;
         g.fillStyle = OL; rr(g, 390, 22, 500, 26, 13); g.fill();
         g.fillStyle = left < 0.2 ? '#FF6B6B' : '#8BE04E'; rr(g, 395, 27, Math.max(12, 490 * left), 16, 8); g.fill();
         txt(g, '♥'.repeat(Math.max(0, hearts)) + '♡'.repeat(3 - Math.max(0, hearts)), W - 30, 60, 40, '#FF6B8B', 'right', OL);
-        if (combo >= 3) txt(g, combo + '연속', W - 30, 110, 28, '#FFD93B', 'right', OL);
+        if (combo >= 3) txt(g, combo + '마리 연속', W - 30, 110, 28, '#FFD93B', 'right', OL);
+        if (t < 150) txt(g, '두더지를 직접 콕!', 640, 110, 40, '#fff', 'center', OL);
       },
-      ghost() { return [Math.round(hx), this.score]; },
-      dbg() { return { EX, t, hx, hdir, hv: 9 + (t / DUR) * 6, cool, hearts, combo, HX, HY, WIN, holes: holes.map(h => h && { k: h.k, up: upOf(h), hit: h.hit, st: h.st, stay: h.stay, end: h.end }) }; },
+      ghost() { return [this.score, hearts]; },
+      dbg() { return { t, cool, hearts, combo, HX, HY, holes: holes.map(h => h && { k: h.k, up: upOf(h), hit: h.hit, st: h.st, stay: h.stay, end: h.end }) }; },
     };
   },
 });
