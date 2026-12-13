@@ -12,21 +12,29 @@ function paperPlane(g, x, y, pitch, a) {
   g.restore();
 }
 GAMES.push({
-  id: 'plane', name: '종이비행기', icon: '✈️', color: '#9BD4FF', unit: 'm', stars: [350, 750, 1300], cap: 60, isNew: true,
-  how: '화살표가 오르내릴 때 눌러 종이비행기를 날려요. 날아가는 동안 누르고 있으면 위로, 떼면 아래로! 하얀 상승 기류를 타고 나무와 새를 피해 멀리 보내요. 3번 날린 거리를 모두 더해요.',
+  id: 'plane', name: '종이비행기', icon: '✈️', color: '#9BD4FF', unit: 'm', stars: [350, 700, 1100], cap: 60, isNew: true,
+  how: '화살표가 오르내릴 때 눌러 종이비행기를 날려요. 날아가는 동안 누르고 있으면 위로, 떼면 아래로! 하얀 상승 기류를 타고 나무와 새를 피해 멀리 보내요. 멀리 갈수록 새 떼·연·먹구름이 나타나 어려워져요! 3번 날린 거리를 모두 더해요.',
   ctl: '누르기 = 날리기 / 누르고 있기 = 위로',
   make(E) {
     const R = E.rng, N = 3, GY = 600, Y0 = 452, PX = 330, M = 10, END = 30000;
+    // 멀리 갈수록 장애물이 늘어나는 구간 (px, 10px = 1m)
+    const ZB = 1500, ZK = 2500, ZS = 4000, ZF = 5500;
+    const ZONES = [[ZB, '150m! 새가 많아져요'], [ZK, '250m! 연이 나타나요 — 연줄 위로!'], [ZS, '400m! 먹구름 아래는 쑥 가라앉아요'], [ZF, '550m! 새 떼가 몰려와요']];
     const worlds = [];
     for (let k = 0; k < N; k++) {
-      const ups = [], trees = [], birds = [];
+      const ups = [], trees = [], birds = [], kites = [], storms = [];
       let x = 420; while (x < END) { x += 420 + R() * 560; ups.push({ x, w: 130 + R() * 70 }); }
       x = 650; while (x < END) { x += 380 + R() * 620; trees.push({ x, h: 60 + R() * 110 + Math.min(60, x / 200) }); }
-      x = 1100; while (x < END) { x += 520 + R() * 760; birds.push({ x, y: 150 + R() * 280, ph: R() * 6 }); }
-      worlds.push({ ups, trees, birds });
+      x = 1100; while (x < END) { x += x > ZB ? 300 + R() * 450 : 520 + R() * 760; birds.push({ x, y: 150 + R() * 280, ph: R() * 6 }); }
+      x = ZK; while (x < END) { x += 650 + R() * 650; kites.push({ x, y: 190 + R() * 170, ax: x + 90 + R() * 70, ph: R() * 6, col: ['#FF6B6B', '#FFD43B', '#845EF7', '#20C997'][Math.floor(R() * 4)] }); }
+      x = ZS; while (x < END) { x += 700 + R() * 700; storms.push({ x, w: 170 + R() * 90 }); }
+      x = ZF; while (x < END) { x += 900 + R() * 600; const fy = 170 + R() * 220, fp = R() * 6; for (const [dx, dy] of [[0, 0], [46, -34], [46, 34]]) birds.push({ x: x + dx, y: fy + dy, ph: fp }); }
+      worlds.push({ ups, trees, birds, kites, storms });
     }
-    let n = 0, ph = 0, pt = 0, t = 0, x = 0, y = Y0, v = 0, p = 0, aim = 0.3, total = 0, res = [], msg = '', msgCol = '#fff', crash = '', cam = -PX, inUp = false;
+    let n = 0, ph = 0, pt = 0, t = 0, x = 0, y = Y0, v = 0, p = 0, aim = 0.3, total = 0, res = [], msg = '', msgCol = '#fff', crash = '', cam = -PX, inUp = false, inStorm = false, zone = 0, zoneT = 0;
     const birdAt = (b, ft) => [b.x - ft * 1.3, b.y + Math.sin(ft * 0.06 + b.ph) * 22];
+    const kiteAt = (k, tt) => [k.x + Math.sin(tt * 0.03 + k.ph) * 14, k.y + Math.sin(tt * 0.05 + k.ph) * 12];
+    function segDist(px, py, ax, ay, bx, by) { const dx = bx - ax, dy = by - ay, u = clamp(((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy), 0, 1); return Math.hypot(px - ax - u * dx, py - ay - u * dy); }
     function land(self) {
       const d = Math.max(0, Math.round(x / M));
       res.push(d); total += d; ph = 2; pt = 0;
@@ -53,19 +61,29 @@ GAMES.push({
             let vx = Math.cos(p) * v, vy = -Math.sin(p) * v + 0.5;
             inUp = false;
             for (const u of Wd.ups) { if (u.x - u.w / 2 > x + 40) break; if (Math.abs(x - u.x) < u.w / 2) { vy -= 2.6 * Math.max(0.45, 1 - x / 12000); inUp = true; } }
+            inStorm = false;
+            for (const st of Wd.storms) { if (st.x - st.w / 2 > x + 40) break; if (Math.abs(x - st.x) < st.w / 2) { vy += 1.7; inStorm = true; } }
+            while (zone < ZONES.length && x >= ZONES[zone][0]) { zone++; zoneT = 110; S.tick(); }
             x += vx; y += vy;
             if (y < 50) { y = 50; if (p > 0) p *= 0.5; }
             for (const tr of Wd.trees) { if (tr.x - 40 > x) break; if (Math.abs(x - tr.x) < 34 && y > GY - tr.h - 34) { crash = '나무에 걸렸어요!'; break; } }
             for (const b of Wd.birds) { const [bx, by] = birdAt(b, pt); if (bx - 40 > x) continue; if (Math.abs(x - bx) < 28 && Math.abs(y - by) < 20) { crash = '새와 쿵!'; break; } }
+            if (!crash) for (const k of Wd.kites) {
+              if (k.x - 60 > x) break; if (k.ax + 20 < x) continue;
+              const [kx, ky] = kiteAt(k, t);
+              if (Math.abs(x - kx) < 26 && Math.abs(y - ky) < 30) { crash = '연이랑 쿵!'; break; }
+              if (segDist(x, y, kx, ky + 30, k.ax, GY) < 9) { crash = '연줄에 걸렸어요!'; break; }
+            }
             if (crash) { S.hit(); FX.burst(PX, y, '#fff', 14); }
             if (y >= GY - 6) { y = GY - 6; land(this); }
           }
         } else if (pt >= 80) {
           n++;
           if (n >= N) { n = N - 1; this.fin = true; }
-          else { ph = 0; pt = 0; x = 0; y = Y0; v = 0; p = 0; crash = ''; }
+          else { ph = 0; pt = 0; x = 0; y = Y0; v = 0; p = 0; crash = ''; zone = 0; zoneT = 0; }
         }
         this.score = total + (ph === 1 ? Math.max(0, Math.round(x / M)) : 0);
+        if (zoneT > 0) zoneT--;
         cam = x - PX;   // 던지는 자리도 화면 안에 보이게 (처음엔 음수)
       },
       draw(g, others) {
@@ -88,6 +106,31 @@ GAMES.push({
             const yy = GY - ((t * 3 + k * 86) % GY), xx = X + Math.sin(k * 2.1) * u.w * 0.25;
             g.beginPath(); g.moveTo(xx - 10, yy + 8); g.lineTo(xx, yy); g.lineTo(xx + 10, yy + 8); g.stroke();
           }
+        }
+        // 먹구름 (하강 기류)
+        for (const st of Wd.storms) {
+          const X = st.x - cam; if (X + st.w < 0) continue; if (X - st.w > W) break;
+          g.fillStyle = 'rgba(70,80,110,.18)'; g.fillRect(X - st.w / 2, 90, st.w, GY - 90);
+          g.strokeStyle = 'rgba(90,110,160,.55)'; g.lineWidth = 3; g.lineCap = 'round';
+          for (let k = 0; k < 9; k++) { const rx = X - st.w / 2 + 12 + ((k * 37) % (st.w - 24)), ry = 110 + ((t * 7 + k * 61) % (GY - 130)); g.beginPath(); g.moveTo(rx, ry); g.lineTo(rx - 4, ry + 18); g.stroke(); }
+          g.fillStyle = '#7C849E'; g.strokeStyle = OL; g.lineWidth = 4;
+          for (const [dx, dy, r] of [[-st.w * 0.3, 78, 34], [0, 64, 44], [st.w * 0.3, 80, 32]]) { ell(g, X + dx, dy, r * 1.3, r); g.fill(); g.stroke(); }
+          g.fillStyle = '#7C849E'; ell(g, X, 84, st.w * 0.48, 26); g.fill();
+          if ((t + Math.floor(st.x)) % 150 < 6) { g.strokeStyle = '#FFE066'; g.lineWidth = 5; g.beginPath(); g.moveTo(X + 10, 104); g.lineTo(X - 6, 150); g.lineTo(X + 8, 150); g.lineTo(X - 10, 200); g.stroke(); }
+          g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 4;
+          for (let k = 0; k < 3; k++) { const yy = 140 + ((t * 2.4 + k * 140) % (GY - 160)); g.beginPath(); g.moveTo(X - 10, yy - 8); g.lineTo(X, yy); g.lineTo(X + 10, yy - 8); g.stroke(); }
+        }
+        // 연
+        for (const k of Wd.kites) {
+          const [kx, ky] = kiteAt(k, t), X = kx - cam, AX = k.ax - cam; if (AX < -40) continue; if (X > W + 60) break;
+          g.strokeStyle = OL; g.lineWidth = 2.5; g.beginPath(); g.moveTo(X, ky + 30); g.quadraticCurveTo((X + AX) / 2 + 10, (ky + GY) / 2 + 20, AX, GY); g.stroke();
+          g.fillStyle = '#C9A06B'; g.lineWidth = 3; rr(g, AX - 6, GY - 14, 12, 14, 3); g.fill(); g.stroke();
+          g.save(); g.translate(X, ky); g.rotate(Math.sin(t * 0.05 + k.ph) * 0.15);
+          g.fillStyle = k.col; g.lineWidth = 3.5; g.beginPath(); g.moveTo(0, -32); g.lineTo(24, 0); g.lineTo(0, 32); g.lineTo(-24, 0); g.closePath(); g.fill(); g.stroke();
+          g.lineWidth = 2; g.beginPath(); g.moveTo(0, -32); g.lineTo(0, 32); g.moveTo(-24, 0); g.lineTo(24, 0); g.stroke();
+          g.strokeStyle = OL; g.lineWidth = 2.5; g.beginPath(); g.moveTo(0, 32); g.quadraticCurveTo(-10, 48, 4, 62); g.stroke();
+          g.fillStyle = '#fff'; for (const ty of [44, 56]) { tri(g, -4 + (ty - 44) * 0.2, ty, 6, ty - 4, 6, ty + 4); g.fill(); }
+          g.restore();
         }
         // 나무
         for (const tr of Wd.trees) {
@@ -127,13 +170,15 @@ GAMES.push({
         }
         paperPlane(g, x - cam + (ph === 0 ? 10 : 0), y, ph === 0 ? aim : p);
         if (ph === 1 && inUp && !crash) txt(g, '상승 기류!', x - cam, y - 40, 22, '#fff', 'center', OL, 5);
+        else if (ph === 1 && inStorm && !crash) txt(g, '쑥…!', x - cam, y - 40, 22, '#C5D0FF', 'center', OL, 5);
+        if (ph === 1 && zoneT > 0 && zone > 0) { g.save(); g.globalAlpha = Math.min(1, zoneT / 20); txt(g, ZONES[zone - 1][1], 640, 210, 38, '#FFD93B', 'center', OL); g.restore(); }
         txt(g, (n + 1) + ' / ' + N, 640, 60, 40, '#fff', 'center', OL);
         if (ph === 0) txt(g, '화살표 각도를 보고 눌러요!', 640, 150, 40, '#fff', 'center', OL);
         else if (ph === 2) txt(g, msg, 640, 150, 54, msgCol, 'center', OL);
         res.forEach((d, i) => txt(g, (i + 1) + '번째  ' + d + 'm', W - 30, 150 + i * 38, 26, '#fff', 'right', OL));
       },
       ghost() { return [n, Math.round(x)]; },
-      dbg() { const Wd = worlds[n]; return { ph, pt, x, y, v, p, aim, n, crash, total, GY, ups: Wd.ups.filter(u => u.x > x - 200).slice(0, 3), trees: Wd.trees.filter(q => q.x > x - 50).slice(0, 3), birds: Wd.birds.map(b => birdAt(b, ph === 1 ? pt : 0)).filter(q => q[0] > x - 50).slice(0, 3) }; },
+      dbg() { const Wd = worlds[n]; return { ph, pt, x, y, v, p, aim, n, crash, total, GY, ups: Wd.ups.filter(u => u.x > x - 200).slice(0, 3), trees: Wd.trees.filter(q => q.x > x - 50).slice(0, 3), kites: Wd.kites.map(k => { const [kx, ky] = kiteAt(k, t); return { x: kx, y: ky, ax: k.ax }; }).filter(q => q.ax > x - 20).slice(0, 2), storms: Wd.storms.filter(q => q.x + q.w > x - 20).slice(0, 2), birds: Wd.birds.map(b => birdAt(b, ph === 1 ? pt : 0)).filter(q => q[0] > x - 50).slice(0, 6) }; },
     };
   },
 });
