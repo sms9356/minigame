@@ -8,7 +8,7 @@ const GAMES = [];
 // 1 ─ 줄넘기 ─────────────────────────────────────────────
 GAMES.push({
   id: 'rope', name: '줄넘기', icon: '🪢', color: '#7CC8FF', unit: '번', stars: [10, 25, 45], cap: 60,
-  how: '줄이 발밑에 올 때 맞춰 점프! 줄 빠르기가 자꾸 바뀌어요.', ctl: '누르기 = 점프',
+  how: '줄이 발밑에 올 때 맞춰 점프! 줄 빠르기가 자꾸 바뀌고, 10번마다 한 단계씩 빨라져요.', ctl: '누르기 = 점프',
   make(E) {
     const R = E.rng, GY = 560, SLOT = [0, -56, 56, -112, 112, -168, 168, -224, 224, -280, 280, -336];
     let th = Math.PI * 0.9, w = TAU / 84, wT = w, y = 0, vy = 0, buf = 0, t = 0, deadT = 0;
@@ -26,7 +26,9 @@ GAMES.push({
           if (y < 16) { this.dead = true; S.hit(); FX.burst(640, GY - 30, '#FF6B6B', 14); }
           else {
             this.score++; S.coin(); FX.text(640, GY - 200, String(this.score), '#FFD93B', 46);
-            const base = TAU / Math.max(36, 84 - this.score * 1.5);
+            const tier = Math.floor(this.score / 10);   // 10번마다 한 단계 더 빨라진다
+            if (this.score % 10 === 0) { FX.text(640, GY - 280, '속도 UP!', '#FF6B8B', 44); S.good(); }
+            const base = TAU / Math.max(34, 84 - this.score * 1.5 - tier * 6);
             wT = this.score >= 6 ? clamp(base * (0.62 + R() * 0.56), TAU / 120, TAU / 34) : base;
           }
         }
@@ -51,6 +53,7 @@ GAMES.push({
         g.fillStyle = 'rgba(59,42,74,.18)'; ell(g, 640, GY + 4, 30 - y * 0.12, 7); g.fill();
         drawChar(g, 640, GY - y, E.ci, { face: this.dead ? 'd' : (y > 0 ? 'h' : 'n'), rot: this.dead ? Math.min(1.45, deadT * 0.12) : 0 });
         if (!back) rope();
+        txt(g, '속도 ' + (Math.floor(this.score / 10) + 1) + '단계', W - 30, 120, 28, '#fff', 'right', OL);
       },
       ghost() { return [Math.round(y), 0]; },
       dbg() { return { th, w, y }; },
@@ -213,14 +216,15 @@ GAMES.push({
 
 // 4 ─ 떡 쌓기 ─────────────────────────────────────────────
 GAMES.push({
-  id: 'stack', name: '떡 쌓기', icon: '🍡', color: '#FFD93B', unit: '점', stars: [12, 25, 45], cap: 60,
-  how: '움직이는 떡을 딱 맞춰 떨어뜨려요. 삐져나온 만큼 잘려 나가고, 딱 맞추면 2점!', ctl: '누르기 = 떨어뜨리기',
+  id: 'stack', name: '떡 쌓기', icon: '🍡', color: '#FFD93B', unit: '점', stars: [12, 25, 40], cap: 60,
+  how: '움직이는 떡을 딱 맞춰 떨어뜨려요. 삐져나온 만큼 잘려 나가고, 딱 맞추면 2점! 10층마다 떡이 한 단계씩 빨라져요.', ctl: '누르기 = 떨어뜨리기',
   make(E) {
     const R = E.rng, BH = 46, BASE = 620, COL = ['#FF9BB5', '#FFD93B', '#8BE04E', '#7CC8FF', '#C9A7FF', '#FFB067'];
     let layers = [{ x: 490, w: 300, c: 0 }], cur = null, cam = 0, t = 0, deadT = 0, cuts = [], combo = 0, hop = 0;
     function next() {
       const top = layers[layers.length - 1], left = R() < 0.5;
-      const v = Math.min(18, 6.5 + layers.length * 0.3) * (0.85 + R() * 0.3);
+      const tier = Math.floor((layers.length - 1) / 10);   // 10층마다 한 단계 더 빨라진다
+      const v = Math.min(24, 6.5 + layers.length * 0.3 + tier * 2) * (0.85 + R() * 0.3);
       cur = { x: left ? -top.w + 20 : W - 20, w: top.w, v: left ? v : -v, c: layers.length % COL.length };
     }
     next();
@@ -254,7 +258,10 @@ GAMES.push({
             else cuts.push({ x: r, w: cur.x + cur.w - r, y: yy, vy: 0, vx: 2, c: cur.c });
             layers.push({ x: l, w: r - l, c: cur.c }); this.score += 1; S.good();
           }
-          if (!this.dead) { hop = 10; next(); }
+          if (!this.dead) {
+            hop = 10; next();
+            if ((layers.length - 1) % 10 === 0) { FX.text(640, 200, '속도 UP!', '#FF6B8B', 46); S.tick(); }
+          }
         }
       },
       draw(g, others) {
@@ -273,6 +280,7 @@ GAMES.push({
           drawChar(g, cur.x + cur.w / 2, yy - (hop > 0 ? Math.sin(hop / 10 * Math.PI) * 26 : 0), E.ci, { s: 0.75, face: hop > 0 ? 'h' : 'n' });
         }
         txt(g, (layers.length - 1) + '층', 36, 160, 34, '#fff', 'left', OL);
+        txt(g, '속도 ' + (Math.floor((layers.length - 1) / 10) + 1) + '단계', 36, 204, 24, '#fff', 'left', OL);
       },
       ghost() { return [layers.length, 0]; },
       dbg() { return { cur, top: layers[layers.length - 1], n: layers.length }; },
