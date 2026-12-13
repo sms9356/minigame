@@ -300,116 +300,167 @@ GAMES.push({
 });
 
 // 23 ─ 창던지기 ──────────────────────────────────────────
+// 연타로 달려오면 던지는 자리에서 저절로 멈춘다 → 각도 바늘을 눌러 정하고 → 힘 게이지를 눌러 정하면 던진다.
 GAMES.push({
   id: 'javelin', name: '창던지기', icon: '🏹', color: '#FFC46B', unit: 'm', stars: [90, 160, 220], cap: 60, isNew: true,
-  how: '버튼을 빠르게 연타해서 달려요. 하얀 선 앞 던지는 곳에 들어오면 길게 눌러 각도를 올리고, 손을 떼면 던져요. 선을 밟으면 파울! 3번 던진 거리를 모두 더해요.',
-  ctl: '연타 = 달리기 / 길게 눌렀다 떼기 = 던지기',
+  how: '연타로 힘차게 달리면 던지는 자리에서 저절로 멈춰요. 흔들리는 각도 바늘이 초록 칸에 올 때 누르고, 힘 게이지가 끝(금색)에 올 때 한 번 더 누르면 던져요. 빨리 달릴수록 더 멀리! 3번 던진 거리를 모두 더해요.',
+  ctl: '연타 = 달리기 / 누르기 = 각도 → 힘',
   make(E) {
-    const N = 3, ZONE = 1050, LINE = 1300, RX = 330, GYj = 590, M = 10, VMAX = 12;
-    let n = 0, ph = 0, pt = 0, t = 0, x = 0, v = 0, ang = 8, jx = 0, jy = 0, jvx = 0, jvy = 0, res = [], total = 0, msg = '', msgCol = '#fff', cam = 0, run = 0, idle = 0;
-    function reset() { ph = 0; pt = 0; x = 0; v = 0; ang = 8; idle = 0; cam = 0; }
-    function foul() { res.push(0); ph = 3; pt = 0; msg = '파울! 선을 밟았어요'; msgCol = '#FF8A8A'; S.bad(); }
+    const N = 3, STOP = 1236, LINE = 1300, RX = 330, GYj = 590, M = 10, VMAX = 12, VMIN = 3.6, SLOW = 170;
+    const AMIN = 10, AMAX = 80, GOOD = [38, 48];
+    let n = 0, ph = 0, pt = 0, t = 0, x = 0, v = 0, run = 0, runQ = 0, ang = AMIN, da = 1, pw = 0, dp = 1, lockA = 0, lockP = 0, perfect = false;
+    let jx = 0, jy = 0, jvx = 0, jvy = 0, trail = [], res = [], total = 0, best = 0, msg = '', msgCol = '#fff', sub = '', cam = 0, shake = 0, pop = 0;
+    const angSp = () => 1.45 + n * 0.22, powSp = () => 0.021 + n * 0.0035;
+    function reset() { ph = 0; pt = 0; x = 0; v = 0; runQ = 0; ang = AMIN; da = 1; pw = 0; dp = 1; trail = []; cam = 0; perfect = false; }
+    function angQ(a) { return a >= GOOD[0] && a <= GOOD[1] ? 1 : 1 - Math.min(1, Math.abs(a - (a < GOOD[0] ? GOOD[0] : GOOD[1])) / 40); }
     return {
       score: 0, dead: false, fin: false,
       update(inp) {
         if (this.fin) return;
         t++; pt++;
-        if (ph === 0) {
-          if (inp.pressed) {
-            idle = 0;
-            if (x < ZONE) { v = Math.min(VMAX, v + 0.9); S.step(); }
-            else { ph = 1; pt = 0; ang = 8; S.tick(); }
-          } else idle++;
-          v *= x < ZONE ? 0.988 : 0.997;
-          if (idle > 150) v = Math.max(v, 1.2);   // 가만히 있으면 천천히 걸어간다
-          x += v; run += v;
-          if (x >= LINE) { x = LINE; foul(); }
-        } else if (ph === 1) {
-          ang = Math.min(80, ang + 1.9);
-          v *= 0.997; x += v; run += v;
-          if (x >= LINE) { x = LINE; foul(); }
-          else if (!inp.down) {
-            const s = v * 2.05, a = ang * Math.PI / 180;
-            jx = x + 14; jy = GYj - 78; jvx = s * Math.cos(a); jvy = -s * Math.sin(a);
-            ph = 2; pt = 0; S.jump();
+        if (shake > 0) shake *= 0.86;
+        if (pop > 0) pop--;
+        if (ph === 0) {                         // 달리기 (연타) → 던지는 자리 앞에서 저절로 멈춤
+          const slowing = x > STOP - SLOW;
+          if (inp.pressed && !slowing) { v = Math.min(VMAX, v + 0.9); S.step(); }
+          if (!slowing) { v = Math.max(VMIN, v * 0.988); runQ = Math.max(runQ * 0.97, v / VMAX); x += v; run += v; }
+          else { const step = Math.max(0.6, (STOP - x) * 0.11); x = Math.min(STOP, x + step); run += step; }
+          if (x >= STOP - 0.5) { x = STOP; ph = 1; pt = 0; ang = AMIN; da = 1; S.tick(); }
+        } else if (ph === 1) {                  // 각도 바늘
+          ang += da * angSp(); if (ang >= AMAX) { ang = AMAX; da = -1; } else if (ang <= AMIN) { ang = AMIN; da = 1; }
+          if (inp.pressed && pt > 8) { lockA = ang; ph = 2; pt = 0; pw = 0; dp = 1; angQ(lockA) === 1 ? S.good() : S.tick(); }
+        } else if (ph === 2) {                  // 힘 게이지
+          pw += dp * powSp(); if (pw >= 1) { pw = 1; dp = -1; } else if (pw <= 0) { pw = 0; dp = 1; }
+          if (inp.pressed && pt > 6) { lockP = pw; perfect = lockP >= 0.9 && angQ(lockA) === 1; ph = 3; pt = 0; S.step(); }
+        } else if (ph === 3) {                  // 던지기 준비 동작
+          if (pt >= 14) {
+            const s = (6 + 17 * lockP) * (0.6 + 0.4 * runQ) * (0.9 + 0.1 * angQ(lockA)) * (perfect ? 1.04 : 1), a = lockA * Math.PI / 180;
+            jx = x + 26; jy = GYj - 84; jvx = s * Math.cos(a); jvy = -s * Math.sin(a); trail = [];
+            ph = 4; pt = 0; S.jump(); FX.burst(x + 26 - cam, GYj - 84, perfect ? '#FFD93B' : '#fff', perfect ? 18 : 8, 6);
+            if (perfect) S.perfect();
           }
-        } else if (ph === 2) {
-          v *= 0.86; x = Math.min(LINE - 6, x + v);
+        } else if (ph === 4) {                  // 날아가는 창
           jvy += 0.6; jx += jvx; jy += jvy;
+          trail.push([jx, jy]); if (trail.length > 18) trail.shift();
           if (jy >= GYj) {
             jy = GYj;
             const d = Math.max(0, Math.round((jx - LINE) / M));
-            res.push(d); total += d; ph = 3; pt = 0;
-            msg = d > 0 ? d + 'm!' : '선 앞에 떨어졌어요';
-            msgCol = d >= 80 ? '#FFD93B' : d > 0 ? '#fff' : '#FFB3B3';
-            if (d >= 80) { S.perfect(); FX.burst(jx - cam, GYj, '#FFD93B', 20, 8); } else if (d > 0) S.good(); else S.bad();
+            res.push(d); total += d; ph = 5; pt = 0; shake = 14; pop = 40;
+            const newBest = d > best; if (newBest) best = d;
+            msg = d + 'm!'; msgCol = d >= 90 ? '#FFD93B' : '#fff';
+            sub = perfect ? 'PERFECT 던지기!' : angQ(lockA) < 1 ? (lockA < GOOD[0] ? '각도가 조금 낮았어요' : '각도가 조금 높았어요') : lockP < 0.75 ? '힘을 더 모아 봐요' : runQ < 0.6 ? '더 빨리 달려 봐요' : '좋아요!';
+            FX.burst(jx - cam, GYj, '#C8A574', 22, 9);
+            if (d >= 90) { S.fanfare(); FX.burst(jx - cam, GYj - 30, '#FFD93B', 26, 11); } else if (d >= 60) S.good(); else S.hit();
           }
-        } else if (pt >= 80) {
+        } else if (pt >= 96) {
           n++;
           if (n >= N) { n = N - 1; this.fin = true; } else reset();
         }
         this.score = total;
-        const target = ph === 2 || (ph === 3 && res[res.length - 1] > 0) ? Math.max(x - RX, jx - 760) : x - RX;
-        cam = lerp(cam, Math.max(0, target), ph >= 2 ? 0.12 : 0.5);
+        const target = ph >= 4 && !(ph === 5 && pt > 80) ? jx - 700 : x - RX;
+        cam = lerp(cam, Math.max(0, target), ph >= 4 ? 0.13 : 0.5);
       },
       draw(g, others) {
+        g.save();
+        if (shake > 0.5) g.translate(Math.sin(t * 1.9) * shake, Math.cos(t * 2.3) * shake * 0.6);
         sky(g, '#86CCFF', '#E2F5FF'); clouds(g, cam * 0.1 + t * 0.2, 40);
-        // 관중석
-        const so = cam * 0.4;
-        g.fillStyle = '#8E7BD6'; g.fillRect(0, 250, W, 150); g.fillStyle = OL; g.fillRect(0, 248, W, 4);
-        for (let i = -1; i < 46; i++) { const sx = ((i * 29 - so) % (46 * 29) + 46 * 29) % (46 * 29) - 30; g.fillStyle = CHARS[((i % NC) + NC) % NC].body; ell(g, sx, 286 + (((i % 3) + 3) % 3) * 36 + Math.sin(t * 0.15 + i) * (ph === 2 ? 6 : 2), 14, 14); g.fill(); }
-        g.fillStyle = '#3FA76A'; g.fillRect(0, 400, W, 40); g.fillStyle = OL; g.fillRect(0, 398, W, 4);
-        g.fillStyle = '#7ACC5A'; g.fillRect(0, 440, W, H - 440);
-        // 달리는 길
+        // 관중석 (던지면 들썩)
+        const so = cam * 0.4, cheer = ph >= 4 ? (ph === 5 && pt < 60 ? 12 : 5) : 2;
+        g.fillStyle = '#8E7BD6'; g.fillRect(-20, 250, W + 40, 150); g.fillStyle = OL; g.fillRect(-20, 248, W + 40, 4);
+        for (let i = -1; i < 46; i++) { const sx = ((i * 29 - so) % (46 * 29) + 46 * 29) % (46 * 29) - 30; g.fillStyle = CHARS[((i % NC) + NC) % NC].body; ell(g, sx, 286 + (((i % 3) + 3) % 3) * 36 - Math.abs(Math.sin(t * 0.2 + i)) * cheer, 14, 14); g.fill(); }
+        g.fillStyle = '#3FA76A'; g.fillRect(-20, 400, W + 40, 40); g.fillStyle = OL; g.fillRect(-20, 398, W + 40, 4);
+        g.fillStyle = '#7ACC5A'; g.fillRect(-20, 440, W + 40, H - 440);
+        for (let i = 0; i < 9; i++) { const sx = ((i * 220 - cam) % 1980 + 1980) % 1980 - 200; g.fillStyle = '#86D766'; g.fillRect(sx, 440, 110, H - 440); }
+        // 달리는 길 · 던지는 자리 · 선
         const lx = LINE - cam;
-        g.fillStyle = '#D9735B'; g.fillRect(-10, GYj - 40, Math.max(0, lx + 10), 64);
-        g.fillStyle = 'rgba(255,255,255,.7)'; g.fillRect(-10, GYj - 40, Math.max(0, lx + 10), 3); g.fillRect(-10, GYj + 21, Math.max(0, lx + 10), 3);
-        // 던지는 곳
-        const zx = ZONE - cam;
-        g.fillStyle = 'rgba(255,240,170,.35)'; g.fillRect(zx, GYj - 40, LINE - ZONE, 64);
-        txt(g, '던지는 곳', zx + (LINE - ZONE) / 2, GYj + 44, 20, '#fff', 'center', OL, 5);
-        // 파울 라인
+        g.fillStyle = '#D9735B'; g.fillRect(-20, GYj - 40, Math.max(0, lx + 20), 64);
+        g.fillStyle = 'rgba(255,255,255,.7)'; g.fillRect(-20, GYj - 40, Math.max(0, lx + 20), 3); g.fillRect(-20, GYj + 21, Math.max(0, lx + 20), 3);
+        const sx0 = STOP - cam;
+        g.fillStyle = 'rgba(255,240,170,.5)'; ell(g, sx0, GYj - 8, 46, 14); g.fill();
+        txt(g, '던지는 곳', sx0, GYj + 44, 20, '#fff', 'center', OL, 5);
         g.fillStyle = '#fff'; g.fillRect(lx - 4, GYj - 46, 8, 76); g.lineWidth = 2; g.strokeStyle = OL; g.strokeRect(lx - 4, GYj - 46, 8, 76);
         // 거리 선
-        for (let m = 10; m <= 140; m += 10) {
+        for (let m = 10; m <= 160; m += 10) {
           const X = LINE + m * M - cam; if (X < -40 || X > W + 40) continue;
           g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(X - 2, GYj - 50, 4, 80);
           txt(g, m + 'm', X, GYj + 50, 22, '#fff', 'center', OL, 5);
         }
+        // 최고 기록 표시
+        if (best > 0 && !(ph === 5 && res[res.length - 1] === best)) {
+          const X = LINE + best * M - cam;
+          if (X > -40 && X < W + 40) { g.fillStyle = '#FFD93B'; g.fillRect(X - 3, GYj - 70, 6, 100); txt(g, '최고 ' + best + 'm', X, GYj - 86, 20, '#FFD93B', 'center', OL, 5); }
+        }
         // 지난 창
         res.forEach((d, i) => {
-          if (d <= 0) return;
+          if (d <= 0 || (i === res.length - 1 && ph === 5)) return;
           const X = LINE + d * M - cam; if (X < -40 || X > W + 40) return;
-          g.save(); g.translate(X, GYj); g.rotate(0.7); g.fillStyle = ['#FF8FB1', '#FFD93B', '#7FD1FF'][i]; g.lineWidth = 3; g.strokeStyle = OL; rr(g, -60, -4, 64, 8, 4); g.fill(); g.stroke(); g.restore();
+          g.save(); g.translate(X, GYj); g.rotate(0.8); g.globalAlpha = 0.75; g.fillStyle = ['#FF8FB1', '#FFD93B', '#7FD1FF'][i]; g.lineWidth = 3; g.strokeStyle = OL; rr(g, -60, -4, 64, 8, 4); g.fill(); g.stroke(); g.restore();
         });
         others.forEach((o, k) => ghostChar(g, o, 44 + (k % 6) * 34, 706 - Math.floor(k / 6) * 18, { s: 0.55, noTag: true }));
         // 선수
-        const px = x - cam, running = ph <= 1 && v > 0.4;
-        drawChar(g, px, GYj, E.ci, { run: running ? run * 0.09 : null, face: ph === 3 ? (res[res.length - 1] > 0 ? 'h' : 'd') : (ph === 1 ? 'o' : 'n'), rot: ph === 1 ? -0.12 : (running ? 0.1 : 0) });
-        // 창
-        const spear = (sx, sy, a) => { g.save(); g.translate(sx, sy); g.rotate(a); g.lineWidth = 3; g.strokeStyle = OL; g.fillStyle = '#E9ECEF'; rr(g, -56, -3.5, 100, 7, 3); g.fill(); g.stroke(); g.fillStyle = '#868E96'; tri(g, 44, -6, 62, 0, 44, 6); g.fill(); g.stroke(); g.fillStyle = '#FF8FB1'; rr(g, -10, -4.5, 18, 9, 3); g.fill(); g.stroke(); g.restore(); };
-        if (ph <= 1) {
-          const a = ph === 1 ? -ang * Math.PI / 180 : -0.15;
-          spear(px + 6, GYj - 74, a);
-          if (ph === 1) {
-            g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 5; g.beginPath(); g.arc(px + 6, GYj - 74, 92, -ang * Math.PI / 180, 0); g.stroke();
-            txt(g, Math.round(ang) + '°', px + 110, GYj - 120, 28, '#FFD93B', 'left', OL, 6);
-          }
-        } else if (ph === 2 || (ph === 3 && res[res.length - 1] > 0)) spear(jx - cam, jy, ph === 2 ? Math.atan2(jvy, jvx) : 0.7);
-        // 속도 막대
-        if (ph <= 1) {
-          g.fillStyle = 'rgba(59,42,74,.75)'; rr(g, 440, 650, 400, 34, 16); g.fill();
-          g.fillStyle = v > 10 ? '#FFD93B' : '#69DB7C'; rr(g, 446, 656, 388 * clamp(v / VMAX, 0, 1), 22, 11); g.fill();
-          txt(g, '속도', 430, 667, 22, '#fff', 'right', OL, 5);
+        const px = x - cam, running = ph === 0 && v > 0.4, wind = ph === 3 ? pt / 14 : 0;
+        drawChar(g, px, GYj, E.ci, { run: running ? run * 0.09 : null, face: ph === 5 ? (res[res.length - 1] >= 60 ? 'h' : 'n') : (ph >= 1 && ph <= 3 ? 'o' : 'n'), rot: ph === 3 ? lerp(-0.3, 0.25, wind) : ph === 4 && pt < 12 ? 0.25 : (running ? 0.1 : 0) });
+        const spear = (sx, sy, a, gold) => { g.save(); g.translate(sx, sy); g.rotate(a); g.lineWidth = 3; g.strokeStyle = OL; g.fillStyle = gold ? '#FFE066' : '#E9ECEF'; rr(g, -56, -3.5, 100, 7, 3); g.fill(); g.stroke(); g.fillStyle = '#868E96'; tri(g, 44, -6, 62, 0, 44, 6); g.fill(); g.stroke(); g.fillStyle = '#FF8FB1'; rr(g, -10, -4.5, 18, 9, 3); g.fill(); g.stroke(); g.restore(); };
+        if (ph <= 3) {
+          const a = ph === 1 ? -ang * Math.PI / 180 : ph >= 2 ? -lockA * Math.PI / 180 : -0.15;
+          const back = ph === 3 ? lerp(-18, 14, wind) : 0;
+          spear(px + 6 + back, GYj - 78, a, false);
         }
+        // 날아가는 창 + 꼬리
+        if (ph === 4 || ph === 5) {
+          if (trail.length > 1) {
+            g.lineCap = 'round';
+            for (let i = 1; i < trail.length; i++) { const f = i / trail.length; g.strokeStyle = perfect ? 'rgba(255,217,59,' + f * 0.9 + ')' : 'rgba(255,255,255,' + f * 0.8 + ')'; g.lineWidth = 2 + f * 8; g.beginPath(); g.moveTo(trail[i - 1][0] - cam, trail[i - 1][1]); g.lineTo(trail[i][0] - cam, trail[i][1]); g.stroke(); }
+          }
+          if (ph === 4) {
+            spear(jx - cam, jy, Math.atan2(jvy, jvx), perfect);
+            g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 3;   // 속도선
+            for (let k = 0; k < 6; k++) { const yy = 120 + k * 70 + ((k * 37) % 30), xx = ((t * 40 + k * 300) % (W + 300)); g.beginPath(); g.moveTo(W - xx, yy); g.lineTo(W - xx + 90, yy); g.stroke(); }
+          } else {
+            const d = res[res.length - 1], X = jx - cam;
+            // 줄자: 선부터 떨어진 곳까지
+            const grow = Math.min(1, pt / 26), tx = lerp(lx, X, grow);
+            g.fillStyle = '#FFD93B'; g.strokeStyle = OL; g.lineWidth = 2; g.fillRect(lx, GYj - 3, tx - lx, 8); g.strokeRect(lx, GYj - 3, tx - lx, 8);
+            g.save(); g.translate(X, GYj); g.rotate(0.8); spear(-50, 0, 0, perfect); g.restore();
+            if (grow >= 1) { const sc = 1 + Math.max(0, pop - 20) / 40; txt(g, d + 'm', X, GYj - 120, 40 * sc, msgCol, 'center', OL, 8); }
+          }
+        }
+        // 각도 바늘
+        if (ph === 1 || ph === 2) {
+          const cx = px + 6, cy = GYj - 78, R0 = 120;
+          g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R0, -AMAX * Math.PI / 180, -AMIN * Math.PI / 180); g.closePath(); g.fill();
+          g.fillStyle = '#2FBF5B'; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R0, -GOOD[1] * Math.PI / 180, -GOOD[0] * Math.PI / 180); g.closePath(); g.fill();
+          g.strokeStyle = OL; g.lineWidth = 3; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R0, -AMAX * Math.PI / 180, -AMIN * Math.PI / 180); g.closePath(); g.stroke();
+          g.lineWidth = 2; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R0, -GOOD[1] * Math.PI / 180, -GOOD[0] * Math.PI / 180); g.closePath(); g.stroke();
+          const na = (ph === 1 ? ang : lockA) * Math.PI / 180;
+          g.strokeStyle = ph === 1 ? '#FF6B6B' : '#FFD93B'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(na) * (R0 + 14), cy - Math.sin(na) * (R0 + 14)); g.stroke();
+          txt(g, Math.round(ph === 1 ? ang : lockA) + '°', cx + Math.cos(na) * (R0 + 44), cy - Math.sin(na) * (R0 + 44), 28, ph === 1 ? '#fff' : '#FFD93B', 'center', OL, 6);
+        }
+        // 힘 게이지
+        if (ph === 2 || ph === 3) {
+          const bx = px - 110, by = GYj - 340, bw = 240, bh = 30, val = ph === 2 ? pw : lockP;
+          g.fillStyle = '#fff'; g.strokeStyle = OL; g.lineWidth = 4; rr(g, bx, by, bw, bh, 12); g.fill(); g.stroke();
+          const gr = g.createLinearGradient(bx, 0, bx + bw, 0); gr.addColorStop(0, '#69DB7C'); gr.addColorStop(0.6, '#FFD43B'); gr.addColorStop(1, '#FF6B6B');
+          g.fillStyle = gr; rr(g, bx + 4, by + 4, Math.max(8, (bw - 8) * val), bh - 8, 8); g.fill();
+          g.strokeStyle = '#FFD93B'; g.lineWidth = 4; g.strokeRect(bx + 4 + (bw - 8) * 0.9, by - 4, (bw - 8) * 0.1, bh + 8);
+          txt(g, '힘', bx - 14, by + bh / 2, 26, '#fff', 'right', OL, 6);
+        }
+        // 속도 막대 (달리기)
+        if (ph === 0) {
+          g.fillStyle = 'rgba(59,42,74,.75)'; rr(g, 440, 664, 400, 34, 16); g.fill();
+          g.fillStyle = v > 10 ? '#FFD93B' : '#69DB7C'; rr(g, 446, 670, 388 * clamp(v / VMAX, 0, 1), 22, 11); g.fill();
+          txt(g, '속도', 430, 681, 22, '#fff', 'right', OL, 5);
+        }
+        g.restore();
         txt(g, (n + 1) + ' / ' + N, 640, 60, 40, '#fff', 'center', OL);
-        if (ph === 0) txt(g, x < ZONE ? '연타! 연타!' : '길게 눌러 각도를 올려요!', 640, 150, 44, '#fff', 'center', OL);
-        else if (ph === 1) txt(g, '손을 떼면 던져요!', 640, 150, 44, '#FFD93B', 'center', OL);
-        else if (ph === 3) txt(g, msg, 640, 150, 56, msgCol, 'center', OL);
-        res.forEach((d, i) => txt(g, (i + 1) + '번째  ' + (d > 0 ? d + 'm' : '✕'), W - 30, 150 + i * 38, 26, d >= 80 ? '#FFD93B' : d > 0 ? '#fff' : '#FFB3B3', 'right', OL));
+        if (ph === 0) txt(g, x < STOP - SLOW ? '연타! 연타!' : '멈춰서 조준!', 640, 150, 44, '#fff', 'center', OL);
+        else if (ph === 1) txt(g, '초록 칸에서 눌러 각도!', 640, 150, 44, '#fff', 'center', OL);
+        else if (ph === 2) txt(g, '금색 칸에서 눌러 힘!', 640, 150, 44, '#FFD93B', 'center', OL);
+        else if (ph === 5) { txt(g, msg, 640, 150, 58, msgCol, 'center', OL); txt(g, sub, 640, 206, 30, perfect ? '#FFD93B' : '#fff', 'center', OL); }
+        res.forEach((d, i) => txt(g, (i + 1) + '번째  ' + d + 'm', W - 30, 150 + i * 38, 26, d >= 90 ? '#FFD93B' : '#fff', 'right', OL));
       },
       ghost() { return [n, total]; },
-      dbg() { return { ph, pt, x, v, ang, jx, jy, n, total, ZONE, LINE }; },
+      dbg() { return { ph, pt, x, v, runQ, ang, da, angSp: angSp(), pw, dp, powSp: powSp(), lockA, lockP, jx, jy, n, total, STOP, LINE, GOOD }; },
     };
   },
 });
