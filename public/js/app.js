@@ -19,19 +19,24 @@
   const NOSERVER = '멀티·랭킹 서버에 연결할 수 없어요. PC에서 "게임 시작.bat"으로 서버를 켠 뒤, 그 주소로 들어와 주세요.';
 
   // ── 버전·패치노트 ──
-  const VERSION = '2.6';
+  const VERSION = '2.7';
   // 오늘의 도전: 날짜(한국 시간)로 정해지는 게임 하나. 서버가 알려 주는 값이 우선, 서버가 없으면 같은 방식으로 계산
   const kday = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   function dailyGameOf(day) {
     let h = 2166136261;
     for (let i = 0; i < day.length; i++) h = Math.imul(h ^ day.charCodeAt(i), 16777619) >>> 0;
     h ^= h >>> 13; h = Math.imul(h, 1540483477) >>> 0; h ^= h >>> 15;
-    return GAMES[(h >>> 0) % GAMES.length];
+    const L = day < '2026-12-14' ? GAMES.slice(0, 20) : GAMES;   // server.js 와 같은 규칙
+    return L[(h >>> 0) % L.length];
   }
   let dailyFromServer = null;
   const dailyGame = () => (dailyFromServer && dailyFromServer.day === kday() && GAME_BY_ID[dailyFromServer.game]) || dailyGameOf(kday());
   const seenNow = () => (parseFloat(Save.d.seen) || 0) >= parseFloat(VERSION);   // 이미 본 버전이 더 높아도(예전 2.2) 본 것으로
   const NOTES = [
+    { v: '2.7', date: '2026.12.13', title: '새 미니게임 3종', secs: [
+      ['새 미니게임', ['✈️ 종이비행기: 각도를 맞춰 날리고, 누르고 있으면 위로! 상승 기류를 타고 나무와 새를 피해 멀리 보내요.', '🟥 딱지치기: 칠 곳과 힘을 차례로 정해 상대 딱지를 넘겨요. 상대가 바뀔수록 딱지가 무거워져요.', '🏹 창던지기: 연타로 달리다가 길게 눌러 각도를 올리고, 선을 밟기 전에 던져요.']],
+      ['바뀐 점', ['미니게임이 23종이 되어 별을 69개까지 모을 수 있어요.', '실시간 랭킹·대결 파티·오늘의 도전(12월 14일부터)에도 새 게임이 들어가요.', '게임 고르기 화면을 23종이 한눈에 보이게 바꿨어요.']],
+    ] },
     { v: '2.6', date: '2026.12.13', title: '업적', secs: [
       ['새 기능', ['🏅 업적 31개: 첫 화면의 업적 버튼에서 모아 볼 수 있어요.', '혼자 하기 · 별 모으기 · 캐릭터 · 오늘의 도전 · 실시간 랭킹 · 대결 파티 · 협동 모험 · 채팅까지 여러 가지 도전이 있어요.', '업적을 이루면 화면 위에 바로 알려 줘요. 아직 못 이룬 업적은 얼마나 남았는지 보여 줘요.', '지금까지 모은 별과 기록으로 이미 이룬 업적은 바로 채워져요.', '업적도 내 기록과 함께 서버에 안전하게 보관돼요.']],
     ] },
@@ -111,10 +116,10 @@
     ['play300', '🕹️', '뿅뿅 박사', '미니게임 300판 하기', 300, () => ST('plays')],
     ['rec10', '📈', '쑥쑥 성장', '최고 기록 10번 갱신', 10, () => ST('recs')],
     ['rec50', '🚀', '한계 돌파', '최고 기록 50번 갱신', 50, () => ST('recs')],
-    ['explore', '🗺️', '탐험가', '20종 모두 해 보기', 20, played],
+    ['explore', '🗺️', '탐험가', GAMES.length + '종 모두 해 보기', GAMES.length, played],
     ['star10', '⭐', '반짝 별', '별 10개 모으기', 10, () => totalStars()],
     ['star30', '🌟', '별 수집가', '별 30개 모으기', 30, () => totalStars()],
-    ['star60', '🌠', '밤하늘 주인', '별 60개 모두 모으기', 60, () => totalStars()],
+    ['star60', '🌠', '밤하늘 주인', '별 60개 모으기', 60, () => totalStars()],
     ['three5', '🏅', '완벽주의', '별 3개 받은 게임 5종', 5, threeStar],
     ['three10', '💎', '빛나는 실력', '별 3개 받은 게임 10종', 10, threeStar],
     ['friend', '🐾', '새 친구', '새 캐릭터 하나 열기', NEED[12], () => totalStars()],
