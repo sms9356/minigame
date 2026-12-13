@@ -417,12 +417,14 @@ const FX = {
   clear() { this.p.length = 0; },
 };
 
-// ───────── 입력: 버튼 하나 ─────────
+// ───────── 입력: 버튼 하나 (+ 직접 치는 게임용 터치 위치 · 숫자 키) ─────────
 const Input = {
-  down: false, _p: false, _r: false, enabled: false,
+  down: false, _p: false, _r: false, enabled: false, _t: [], _k: [],
   press() { if (!this.enabled || this.down) return; this.down = true; this._p = true; },
   release() { if (!this.down) return; this.down = false; this._r = true; },
-  take() { const o = { down: this.down, pressed: this._p, released: this._r }; this._p = this._r = false; return o; },
-  reset() { this.down = this._p = this._r = false; },
+  tap(x, y) { if (this.enabled && this._t.length < 8) this._t.push({ x, y }); },   // 화면 좌표 (1280×720 기준)
+  key(n) { if (this.enabled && this._k.length < 8) this._k.push(n); },             // 숫자 키 → 칸 번호 0~8
+  take() { const o = { down: this.down, pressed: this._p, released: this._r, taps: this._t, keys: this._k }; this._p = this._r = false; this._t = []; this._k = []; return o; },
+  reset() { this.down = this._p = this._r = false; this._t = []; this._k = []; },
 };
-const NOINP = { down: false, pressed: false, released: false };
+const NOINP = { down: false, pressed: false, released: false, taps: [], keys: [] };
