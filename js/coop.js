@@ -12,8 +12,9 @@
     for (let r = 0; r < ROWS; r++) tiles.push(new Array(w).fill(r >= GROUND ? 1 : 0));
     return { name, hint, w, tiles, ents: [], cps: [], spawn: { x: 2 * T, y: GROUND * T - PH } };
   }
+  // 칸: 1 = 벽 · 바닥, 2 = 바닥 가시(물), 3 = 천장 고드름 (밑에서 뛰거나 높이 쌓으면 아이쿠)
   function fill(L, x0, y0, x1, y1, v) { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) L.tiles[y][x] = v; }
-  const box = (L, tx, need) => L.ents.push({ k: 'box', solid: true, x: tx * T, y: (GROUND - 2) * T, w: 96, h: 96, need, vy: 0, cnt: 0 });
+  const box = (L, tx, need, ty) => L.ents.push({ k: 'box', solid: true, x: tx * T, y: ((ty == null ? GROUND : ty) - 2) * T, w: 96, h: 96, need, vy: 0, cnt: 0 });
   const plate = (L, tx, id, ty) => L.ents.push({ k: 'plate', x: tx * T + 4, y: (ty == null ? GROUND : ty) * T - 8, w: T - 8, h: 8, id, on: false });
   const gate = (L, tx, ty0, ty1, need, alt) => L.ents.push({ k: 'gate', solid: true, x: tx * T, y: ty0 * T, w: T, H: (ty1 - ty0 + 1) * T, h: (ty1 - ty0 + 1) * T, open: 0, need, alt });
   const lift = (L, tx, ty, wt, tx1, ty1, need, sp) => L.ents.push({ k: 'lift', solid: true, x: tx * T, y: ty * T, w: wt * T, h: 20, x0: tx * T, y0: ty * T, x1: tx1 * T, y1: ty1 * T, need, sp, cnt: 0, rq: 1 });
@@ -29,7 +30,7 @@
   const elevNeed = n => n <= 5 ? 2 : n <= 8 ? 3 : 4;               // 승강기에 같이 타야 하는 인원
 
   // 테마: 스테이지를 앞에서부터 n개씩 묶는다
-  const WORLDS = [{ id: 'forest', name: '숲', icon: '🌲', n: 5 }, { id: 'city', name: '도시', icon: '🏙️', n: 5 }];
+  const WORLDS = [{ id: 'forest', name: '숲', icon: '🌲', n: 5 }, { id: 'city', name: '도시', icon: '🏙️', n: 5 }, { id: 'snow', name: '설산', icon: '❄️', n: 5 }];
 
   const STAGES = [
     // ── 1테마: 숲 ──
@@ -135,6 +136,68 @@
       door(L, 62 + d, 7); cp(L, 19); cp(L, 27); cp(L, 34 + d, 7); cp(L, 46 + d, 7);
       return L;
     },
+    // ── 3테마: 설산 (고드름 밑에서는 뛰면 안 돼요) ──
+    n => {
+      const L = base(52, '고드름 동굴', '고드름 밑에서는 뛰면 안 돼요! 열쇠는 고드름이 없는 쪽에서 친구 머리를 밟고 올라가요.');
+      fill(L, 8, 9, 16, 9, 1); fill(L, 9, 10, 15, 10, 3);          // 낮은 동굴: 걸어서만 지나간다
+      fill(L, 18, 11, 19, 11, 2);                                   // 동굴을 나온 다음에 뛰어넘기
+      fill(L, 26, 9, 29, 9, 1); key(L, 27, 8);                      // 열쇠 얼음판
+      fill(L, 23, 7, 25, 7, 1); fill(L, 23, 8, 25, 8, 3);           // 왼쪽 위 고드름: 왼쪽에서 올라가면 아이쿠
+      door(L, 44); cp(L, 21); cp(L, 32);
+      return L;
+    },
+    n => {
+      const L = base(72, '얼음배를 타고', '얼음배는 아직 못 건넌 친구가 모두 타야 움직여요. 고드름 밑을 지날 때는 뛰지 말고 얌전히!');
+      fill(L, 15, 12, 50, 13, 0); fill(L, 15, 13, 50, 13, 2);
+      fill(L, 31, 12, 34, 13, 1);                                   // 가운데 섬
+      const w1 = rideW(n, 6), w2 = rideW(n, 5);
+      lift(L, 15, 12, w1, 31 - w1, 12, 'all', 1.6); lift(L, 35, 12, w2, 51 - w2, 12, 'all', 1.6);
+      fill(L, 18, 8, 27, 8, 1); fill(L, 18, 9, 27, 9, 3);           // 물 위 얼음 천장 + 고드름
+      fill(L, 38, 8, 47, 8, 1); fill(L, 38, 9, 47, 9, 3);
+      fill(L, 31, 8, 31, 8, 1); fill(L, 31, 9, 31, 9, 3); fill(L, 34, 8, 34, 8, 1); fill(L, 34, 9, 34, 9, 3);   // 섬 양 끝 고드름
+      key(L, 32, 9);                                                // 고드름 사이에서 폴짝 뛰어 잡는다
+      door(L, 64); cp(L, 31); cp(L, 52);
+      return L;
+    },
+    n => {
+      const L = base(66, '얼음 블록 떨어뜨리기', '얼음 블록을 절벽 아래 버튼 위로 떨어뜨리면 얼음 벽이 열려요. 두 번째 블록은 물구덩이를 메워요!');
+      fill(L, 0, 8, 13, 11, 1); fill(L, 0, 7, 3, 7, 1); L.spawn.y = 7 * T - PH;   // 높은 언덕에서 출발
+      box(L, 6, 'half', 8); plate(L, 14, 'a'); plate(L, 15, 'a');
+      fill(L, 17, 11, 22, 11, 1);                                   // 얼음 단: 블록은 버튼 위에서 멈추고, 두 번째 블록을 잘못 밀어도 여기 서서 되밀 수 있다
+      fill(L, 20, 9, 21, 9, 1); fill(L, 17, 7, 18, 7, 1);           // 얼음 발판 두 개: 먼저 내려온 친구가 언덕으로 되돌아가는 길
+      fill(L, 22, 0, 22, 7, 1); gate(L, 22, 8, 10, ['a'], []);
+      box(L, 25, 'half'); fill(L, 30, 12, 34, 13, 0); fill(L, 32, 13, 34, 13, 2);   // 물구덩이: 블록이 빠지면 다리가 된다
+      fill(L, 40, 9, 43, 9, 1); key(L, 41, 8);                      // 열쇠 얼음판
+      fill(L, 44, 7, 46, 7, 1); fill(L, 44, 8, 46, 8, 3);           // 이번에는 오른쪽 위에 고드름
+      door(L, 56); cp(L, 24); cp(L, 36);
+      return L;
+    },
+    n => {
+      const w1 = rideW(n, 5), w2 = rideW(n, 5), p1 = 19 + w1, g2 = p1 + 16, e2 = g2 + 5 + w2;   // 케이블카가 넓어진 만큼 뒤쪽을 민다
+      const L = base(e2 + 14, '케이블카 타고 산 위로', '케이블카는 아직 못 건넌 친구가 모두 타야 움직여요. 산 위 동굴에서는 뛰지 말고, 발판으로 얼음 벽을 열어요!');
+      gap(L, 12, p1 - 1); lift(L, 12, 12, w1, 19, 7, 'all', 1.8);   // 올라가는 케이블카
+      fill(L, p1, 7, p1 + 15, 11, 1);                               // 산 위
+      fill(L, p1 + 2, 4, p1 + 7, 4, 1); fill(L, p1 + 3, 5, p1 + 6, 5, 3);   // 고드름 동굴 (한 줄로 걸어서)
+      key(L, p1 + 5, 6); plate(L, p1 + 10, 'a', 7);
+      fill(L, p1 + 12, 0, p1 + 12, 2, 1); gate(L, p1 + 12, 3, 6, ['a'], ['b']); plate(L, p1 + 14, 'b', 7);
+      gap(L, g2, e2 - 1); lift(L, g2, 7, w2, g2 + 5, 12, 'all', 1.8);   // 내려가는 케이블카
+      door(L, e2 + 8); cp(L, p1 + 1, 7); cp(L, e2 + 1);
+      return L;
+    },
+    n => {
+      const en = Math.max(2, Math.min(4, Math.ceil(n / 2))), ew = en + 1, c = 26 + ew, w = rideW(n, 5), ht = n >= 3 ? 4 : 3, t0 = c + 23 + w;
+      const L = base(t0 + 14, '얼음 성 꼭대기', '동굴은 걸어서, 승강기는 같이, 열쇠는 고드름 없는 쪽에서! 마지막 케이블카를 타면 얼음 성 꼭대기예요.');
+      fill(L, 9, 9, 16, 9, 1); fill(L, 10, 10, 15, 10, 3); fill(L, 18, 11, 19, 11, 2);   // 동굴 + 가시
+      fill(L, 26, 12, 25 + ew, 12, 0); lift(L, 26, 12, ew, 26, 7, 'half', 1.5);        // 승강기
+      fill(L, c, 7, t0 + 13, 11, 1);                                // 얼음 성
+      plate(L, c + 3, 'a', 7); fill(L, c + 7, 0, c + 7, 2, 1); gate(L, c + 7, 3, 6, ['a'], ['b']); plate(L, c + 9, 'b', 7);
+      fill(L, c + 14, 7 - ht, c + 16, 7 - ht, 1); key(L, c + 15, 7 - ht - 1);          // 열쇠 얼음판
+      fill(L, c + 11, 5 - ht, c + 13, 5 - ht, 1); fill(L, c + 11, 6 - ht, c + 13, 6 - ht, 3);   // 왼쪽 위 고드름
+      fill(L, c + 19, 7, c + 18 + w, 7, 0); lift(L, c + 19, 7, w, c + 23, 4, 'all', 1.8);   // 꼭대기로 가는 케이블카
+      fill(L, t0, 4, t0 + 13, 6, 1);                                // 성 꼭대기
+      door(L, t0 + 7, 4); cp(L, 21); cp(L, c + 1, 7); cp(L, c + 11, 7); cp(L, t0 + 1, 4);
+      return L;
+    },
   ];
   function worldOf(stage) { let s = stage; for (let w = 0; w < WORLDS.length; w++) { if (s < WORLDS[w].n) return { w, no: s }; s -= WORLDS[w].n; } return { w: WORLDS.length - 1, no: s }; }
   function build(stage, n) {
@@ -154,9 +217,9 @@
   function tileSpike(L, b) {
     const x0 = Math.floor(b.x / T), x1 = Math.floor((b.x + b.w - 0.001) / T), y0 = Math.floor(b.y / T), y1 = Math.floor((b.y + b.h - 0.001) / T);
     for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
-      if (tileAt(L, tx, ty) !== 2) continue;
-      const sx = tx * T + 10, sy = ty * T + 24;
-      if (b.x < sx + 28 && b.x + b.w > sx && b.y + b.h > sy) return true;
+      const v = tileAt(L, tx, ty); if (v !== 2 && v !== 3) continue;
+      const sx = tx * T + 10, sy = ty * T + 24;   // 가시는 칸 아래쪽 절반, 고드름은 위쪽 절반
+      if (b.x < sx + 28 && b.x + b.w > sx && (v === 2 ? b.y + b.h > sy : b.y < sy)) return true;
     }
     return false;
   }
@@ -212,8 +275,9 @@
   }
   function needOf(sim, need, e) {
     const act = sim.players.filter(p => !p.in).length;
-    // 'all' = 이 뗏목의 도착 지점을 아직 못 넘은 친구 전원 (이미 건너간 친구는 세지 않는다)
-    if (need === 'all') return Math.max(1, sim.players.filter(p => !p.in && p.x + p.w / 2 < e.x1 + e.w).length);
+    // 'all' = 이 뗏목의 도착 지점을 아직 못 넘은 친구 전원 (이미 건너간 친구는 세지 않는다).
+    // 뗏목 끝에 걸쳐 서 있다가 건너편 땅에 먼저 발이 닿은 친구도 건넌 것으로 본다 (그 친구 때문에 뗏목이 되돌아가지 않게)
+    if (need === 'all') return Math.max(1, sim.players.filter(p => !p.in && (p.ground === e || p.x + p.w <= e.x1 + e.w)).length);
     // 위로 가는 승강기: 아직 아래에 남은 친구 수보다 많이 요구하지 않는다 (마지막에 한두 명만 남아도 탈 수 있다)
     const cap = e && e.k === 'lift' && e.y1 < e.y0 ? Math.min(act, sim.players.filter(p => !p.in && p.y + p.h > e.y1 + 2).length) : act;
     if (need === 'half') return Math.max(1, Math.min(cap, Math.max(2, Math.min(e && e.k === 'box' ? 6 : 4, Math.ceil(sim.players.length / 2)))));
@@ -290,7 +354,8 @@
       // 도착한 뒤에는 누가 타고 있는 동안 그 자리에 머문다 (먼저 내린 친구 때문에 남은 친구가 도로 실려 가지 않게)
       const atEnd = Math.abs(e.x - e.x1) < 0.01 && Math.abs(e.y - e.y1) < 0.01;
       const fwd = e.cnt >= e.rq || (atEnd && e.cnt > 0), tx = fwd ? e.x1 : e.x0, ty = fwd ? e.y1 : e.y0, sp = fwd ? e.sp : e.sp * 0.6;
-      const dx = Math.max(-sp, Math.min(sp, tx - e.x)), dy = Math.max(-sp, Math.min(sp, ty - e.y));
+      const rx = tx - e.x, ry = ty - e.y, dist = Math.hypot(rx, ry), kk = dist > sp ? sp / dist : 1;   // 비스듬한 길도 곧게 간다
+      const dx = rx * kk, dy = ry * kk;
       if (dx) { e.x += dx; carry(sim, e, dx, 0); }
       if (dy < 0) {
         e.y += dy; carry(sim, e, 0, dy);
