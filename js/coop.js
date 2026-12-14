@@ -20,6 +20,13 @@
   const lift = (L, tx, ty, wt, tx1, ty1, need, sp) => L.ents.push({ k: 'lift', solid: true, x: tx * T, y: ty * T, w: wt * T, h: 20, x0: tx * T, y0: ty * T, x1: tx1 * T, y1: ty1 * T, need, sp, cnt: 0, rq: 1 });
   const key = (L, tx, ty) => L.ents.push({ k: 'key', x: tx * T + 10, y: ty * T + 10, w: 28, h: 32, hx: tx * T + 10, hy: ty * T + 10, holder: 0, used: false });
   const door = (L, tx, ty) => L.ents.push({ k: 'door', x: tx * T, y: ((ty == null ? GROUND : ty) - 2) * T, w: T, h: 2 * T, open: false, cnt: 0 });
+  // 불기둥: 바닥(ty) 구멍에서 ht칸 높이로 뿜는다. per = 0 이면 늘 뿜고, 아니면 per틱마다 dur틱 동안 뿜는다(ph = 박자 어긋남).
+  // off = 밟고 있는 동안 불을 꺼 주는 발판들. 구멍을 바위(상자)로 덮으면 꺼진다
+  const vent = (L, tx, ty, wt, ht, per, dur, ph, off) => L.ents.push({ k: 'vent', x: tx * T, y: (ty - ht) * T, w: wt * T, h: ht * T, per: per || 0, dur: dur || 0, ph: ph || 0, off: off || [], st: per ? 0 : 2, cool: 0, age: 0 });
+  // 용암에 뜬 돌: 정원(capOf)까지만 버틴다. 넘치면 가라앉고, 내리면 다시 떠오른다
+  const stone = (L, tx, wt, ty) => L.ents.push({ k: 'lift', solid: true, x: tx * T, y: (ty == null ? GROUND : ty) * T, w: wt * T, h: 20, x0: tx * T, y0: (ty == null ? GROUND : ty) * T, x1: tx * T, y1: ((ty == null ? GROUND : ty) + 1) * T, need: 'cap', sp: 0.25, cnt: 0, rq: 1 });
+  // 용암 못: 땅 높이 바로 아래가 용암이라, 발이 반 칸(24px)만 잠겨도 아이쿠. 돌과 돌배는 용암 위로 살짝 떠 있다
+  const lava = (L, x0, x1) => fill(L, x0, GROUND, x1, GROUND, 2);
   const cp = (L, tx, ty) => L.cps.push({ x: tx * T, y: (ty == null ? GROUND : ty) * T - PH });
 
   const gap = (L, x0, x1, y0) => fill(L, x0, y0 == null ? GROUND : y0, x1, ROWS - 1, 0);   // 건물 사이 낭떠러지 (떨어지면 아이쿠)
@@ -28,9 +35,10 @@
   const rideW = (n, w) => Math.max(w, Math.ceil(n * 0.9));         // 다 같이 타는 뗏목 · 곤돌라 너비(칸)
   const elevW = n => n <= 5 ? 3 : n <= 8 ? 4 : 5;                  // 승강기 너비(칸)
   const elevNeed = n => n <= 5 ? 2 : n <= 8 ? 3 : 4;               // 승강기에 같이 타야 하는 인원
+  const capOf = n => n <= 3 ? 1 : n <= 6 ? 2 : n <= 9 ? 3 : 4;     // 용암 돌 하나에 탈 수 있는 인원
 
   // 테마: 스테이지를 앞에서부터 n개씩 묶는다
-  const WORLDS = [{ id: 'forest', name: '숲', icon: '🌲', n: 5 }, { id: 'city', name: '도시', icon: '🏙️', n: 5 }, { id: 'snow', name: '설산', icon: '❄️', n: 5 }];
+  const WORLDS = [{ id: 'forest', name: '숲', icon: '🌲', n: 5 }, { id: 'city', name: '도시', icon: '🏙️', n: 5 }, { id: 'snow', name: '설산', icon: '❄️', n: 5 }, { id: 'volcano', name: '화산', icon: '🌋', n: 5 }];
 
   const STAGES = [
     // ── 1테마: 숲 ──
@@ -198,6 +206,74 @@
       door(L, t0 + 7, 4); cp(L, 21); cp(L, c + 1, 7); cp(L, c + 11, 7); cp(L, t0 + 1, 4);
       return L;
     },
+    // ── 4테마: 화산 (불기둥은 쉴 때 지나가고, 용암 돌에는 정원이 있어요) ──
+    n => {
+      const L = base(54, '불기둥이 쉴 때', '불기둥은 뿜다가 쉬다가 해요. 연기가 피어오르면 곧 뿜는다는 뜻! 쉴 때 얼른 지나가요.');
+      vent(L, 9, 12, 1, 5, 240, 80, 0);
+      vent(L, 16, 12, 1, 5, 240, 80, 0); vent(L, 20, 12, 1, 5, 240, 80, 120);   // 번갈아 뿜는 두 불기둥. 사이(17~19)는 안전하다
+      fill(L, 27, 9, 30, 10, 1); key(L, 29, 8);                     // 높은 바위 위 열쇠
+      lava(L, 35, 36);
+      vent(L, 41, 12, 1, 5, 240, 80, 60);
+      door(L, 47); cp(L, 12); cp(L, 23); cp(L, 38);
+      return L;
+    },
+    n => {
+      const K = capOf(n), sw = K + 2, a = 12 + sw, e = a + 10 + 2 * sw;   // 정원이 늘면 돌도 넓어지고, 그만큼 뒤쪽을 민다
+      const L = base(e + 14, '돌다리는 조심조심', '용암 위 돌에는 ' + (K === 1 ? '한 명씩만' : K + '명까지만') + ' 탈 수 있어요. 더 타면 가라앉으니까 차례차례 건너요!');
+      lava(L, 12, e - 1);
+      stone(L, 12, sw);                                             // 뭍에 붙은 첫 번째 돌: 걸어서 건넌다
+      fill(L, a, 12, a + 3, 12, 1);                                 // 가운데 섬
+      stone(L, a + 6, sw); stone(L, a + 8 + sw, sw);                // 폴짝 뛰어 건너는 돌 두 개
+      key(L, a + 8 + sw + (sw >> 1), 9);                            // 마지막 돌 위에서 폴짝 뛰어 잡는다
+      door(L, e + 8); cp(L, a + 1); cp(L, e + 1);
+      return L;
+    },
+    n => {
+      const L = base(68, '바위로 불구멍 막기', '꺼지지 않는 불기둥은 바위를 밀어 구멍을 막아요. 발판을 밟고 있으면 그동안 불기둥이 꺼져요!');
+      fill(L, 0, 11, 4, 11, 1); L.spawn.y = 11 * T - PH;            // 출발 단: 바위를 왼쪽 끝까지 밀어도 뒤에 설 자리가 남는다
+      box(L, 7, 'half');
+      fill(L, 15, 12, 16, 12, 0); fill(L, 15, 0, 16, 5, 1); vent(L, 15, 13, 2, 7);   // 첫째 불구멍 + 굴뚝: 바위가 빠지면 딱 막힌다
+      fill(L, 20, 11, 31, 11, 1);                                   // 돌 단: 둘째 바위를 잘못 밀어도 여기 서서 되밀 수 있다
+      plate(L, 22, 'a', 11); fill(L, 25, 0, 25, 6, 1); vent(L, 25, 11, 1, 4, 0, 0, 0, ['a', 'b']); plate(L, 28, 'b', 11);   // 발판으로 끄는 불기둥
+      box(L, 34, 'half');
+      vent(L, 39, 12, 1, 5, 240, 80, 0);                            // 바위를 밀고 가는 길목의 불기둥 (바위가 덮는 동안은 꺼진다)
+      fill(L, 46, 12, 47, 12, 0); fill(L, 46, 0, 47, 5, 1); vent(L, 46, 13, 2, 7);   // 둘째 불구멍 (여섯이 밀어도 맨 뒤 친구가 길목 불기둥을 벗어나 있게 멀찍이)
+      fill(L, 49, 9, 51, 9, 1); key(L, 50, 8);                      // 구멍을 막은 바위를 밟고 올라가는 바위 턱
+      door(L, 60); cp(L, 18); cp(L, 27, 11); cp(L, 53);
+      return L;
+    },
+    n => {
+      const w1 = rideW(n, 5), a = w1 - 5, K = capOf(n), sw = K + 2, mid = n <= 4 ? 2 : n <= 8 ? 3 : 4, ew = elevW(n);
+      const i0 = 25 + a, i1 = i0 + 8 + mid, b0 = i1 + 6 + 2 * sw, c0 = b0 + 5 + ew;   // 섬 · 섬 끝 · 건너편 뭍 · 높은 절벽
+      const L = base(c0 + 16, '용암 강 건너기', '돌배는 다 같이, 돌다리는 차례차례! 번갈아 뿜는 불기둥은 가운데에서 한 번 쉬었다 가요.');
+      lava(L, 13, i0 - 1); lift(L, 13, 12, w1, 20, 12, 'all', 1.8);   // 다 같이 타는 돌배
+      vent(L, i0 + 3, 12, 1, 5, 240, 80, 0); vent(L, i0 + 4 + mid, 12, 1, 5, 240, 80, 120);   // 번갈아 뿜는다. 사이는 인원에 맞춰 넓어진다
+      lava(L, i1, b0 - 1); stone(L, i1 + 2, sw); stone(L, i1 + 4 + sw, sw);
+      key(L, i1 + 4 + sw + (sw >> 1), 9);
+      fill(L, b0 + 5, 12, b0 + 4 + ew, 12, 0); lift(L, b0 + 5, 12, ew, b0 + 5, 6, elevNeed(n), 1.5);   // 승강기
+      fill(L, c0, 6, c0 + 15, 11, 1);                               // 높은 절벽
+      vent(L, c0 + 4, 6, 1, 5, 240, 80, 60);                        // 문 앞을 지키는 불기둥
+      door(L, c0 + 9, 6); cp(L, i0 + 1); cp(L, b0 + 1); cp(L, c0 + 1, 6);
+      return L;
+    },
+    n => {
+      const en = Math.max(2, Math.min(4, Math.ceil(n / 2))), ew = en + 1, K = capOf(n), sw = K + 2, w = rideW(n, 5), ht = n >= 3 ? 4 : 3;
+      const q = 26 + 2 * sw, c = q + 4 + ew, t0 = c + 23 + w;        // 건너편 뭍 · 분화구 벽 · 꼭대기
+      const L = base(t0 + 14, '분화구 꼭대기', '바위로 불구멍을 막고, 돌다리를 건너고, 발판으로 불을 꺼요. 열쇠는 불기둥이 없는 쪽에서 쌓아 올라가요!');
+      fill(L, 0, 11, 4, 11, 1); L.spawn.y = 11 * T - PH;
+      box(L, 7, 'half');
+      fill(L, 14, 12, 15, 12, 0); fill(L, 14, 0, 15, 5, 1); vent(L, 14, 13, 2, 7);   // 불구멍 + 굴뚝
+      lava(L, 20, q - 1); stone(L, 22, sw); stone(L, 24 + sw, sw);  // 돌다리
+      fill(L, q + 4, 12, q + 3 + ew, 12, 0); lift(L, q + 4, 12, ew, q + 4, 7, 'half', 1.5);   // 승강기
+      fill(L, c, 7, t0 + 13, 11, 1);                                // 분화구 벽 위
+      plate(L, c + 3, 'a', 7); fill(L, c + 7, 0, c + 7, 2, 1); vent(L, c + 7, 7, 1, 4, 0, 0, 0, ['a', 'b']); plate(L, c + 9, 'b', 7);   // 발판으로 끄는 불기둥
+      vent(L, c + 12, 7, 1, 6, 240, 80, 0);                         // 열쇠 바위 왼쪽의 불기둥
+      fill(L, c + 14, 7 - ht, c + 16, 7 - ht, 1); key(L, c + 15, 7 - ht - 1);          // 열쇠 바위 (밑으로 지나갈 수 있다)
+      fill(L, c + 19, 7, c + 18 + w, 7, 0); lift(L, c + 19, 7, w, c + 23, 4, 'all', 1.8);   // 꼭대기로 가는 쇠바구니
+      fill(L, t0, 4, t0 + 13, 6, 1);                                // 분화구 꼭대기
+      door(L, t0 + 7, 4); cp(L, 17); cp(L, q + 1); cp(L, c + 1, 7); cp(L, c + 10, 7); cp(L, t0 + 1, 4);
+      return L;
+    },
   ];
   function worldOf(stage) { let s = stage; for (let w = 0; w < WORLDS.length; w++) { if (s < WORLDS[w].n) return { w, no: s }; s -= WORLDS[w].n; } return { w: WORLDS.length - 1, no: s }; }
   function build(stage, n) {
@@ -221,6 +297,11 @@
       const sx = tx * T + 10, sy = ty * T + 24;   // 가시는 칸 아래쪽 절반, 고드름은 위쪽 절반
       if (b.x < sx + 28 && b.x + b.w > sx && (v === 2 ? b.y + b.h > sy : b.y < sy)) return true;
     }
+    return false;
+  }
+  // 뿜는 불기둥에 닿았는지 (막 뿜기 시작한 몇 틱은 봐준다: 화면이 조금 늦게 보여도 억울하지 않게)
+  function burnt(L, b) {
+    for (const e of L.ents) if (e.k === 'vent' && e.st === 2 && e.age > 8 && b.x < e.x + e.w - 9 && b.x + b.w > e.x + 9 && b.y < e.y + e.h && b.y + b.h > e.y) return true;
     return false;
   }
   const alive = p => !p.dead && !p.in;
@@ -350,10 +431,19 @@
     // 승강기 · 뗏목
     for (const e of ents) if (e.k === 'lift') {
       e.cnt = sim.players.filter(p => alive(p) && rides(p, e)).length;
-      e.rq = needOf(sim, e.need, e);
-      // 도착한 뒤에는 누가 타고 있는 동안 그 자리에 머문다 (먼저 내린 친구 때문에 남은 친구가 도로 실려 가지 않게)
-      const atEnd = Math.abs(e.x - e.x1) < 0.01 && Math.abs(e.y - e.y1) < 0.01;
-      const fwd = e.cnt >= e.rq || (atEnd && e.cnt > 0), tx = fwd ? e.x1 : e.x0, ty = fwd ? e.y1 : e.y0, sp = fwd ? e.sp : e.sp * 0.6;
+      let fwd, sp;
+      if (e.need === 'cap') {
+        // 용암 돌: 정원을 넘으면 넘은 만큼 빨리 가라앉고, 내리면 다시 떠오른다
+        e.rq = capOf(sim.players.length);
+        const over = Math.min(4, e.cnt - e.rq);
+        fwd = over > 0; sp = fwd ? e.sp * over : 1;
+      } else {
+        e.rq = needOf(sim, e.need, e);
+        // 도착한 뒤에는 누가 타고 있는 동안 그 자리에 머문다 (먼저 내린 친구 때문에 남은 친구가 도로 실려 가지 않게)
+        const atEnd = Math.abs(e.x - e.x1) < 0.01 && Math.abs(e.y - e.y1) < 0.01;
+        fwd = e.cnt >= e.rq || (atEnd && e.cnt > 0); sp = fwd ? e.sp : e.sp * 0.6;
+      }
+      const tx = fwd ? e.x1 : e.x0, ty = fwd ? e.y1 : e.y0;
       const rx = tx - e.x, ry = ty - e.y, dist = Math.hypot(rx, ry), kk = dist > sp ? sp / dist : 1;   // 비스듬한 길도 곧게 간다
       const dx = rx * kk, dy = ry * kk;
       if (dx) { e.x += dx; carry(sim, e, dx, 0); }
@@ -373,6 +463,15 @@
       if (dx) { const mx = moveX(sim, e, dx); if (mx) carry(sim, e, mx, 0); }
       e.vy = Math.min(e.vy + GRAV, MAXFALL);
       if (moveY(sim, e, e.vy).hit) e.vy = 0;
+    }
+    // 불기둥: 0 = 쉼, 1 = 연기(곧 뿜음), 2 = 뿜는 중
+    for (const e of ents) if (e.k === 'vent') {
+      const mx = e.x + e.w / 2, by = e.y + e.h;
+      const plug = ents.some(b => b.k === 'box' && b.x < mx && b.x + b.w > mx && b.y + b.h > by - 30 && b.y < by);
+      if (plug || e.off.some(id => on[id])) { e.st = 0; e.age = 0; e.cool = Math.max(e.cool, plug ? 150 : 45); }   // 꺼졌다가 다시 뿜기 전에는 한동안 연기만 난다
+      else if (e.cool > 0) { e.cool--; e.st = 1; e.age = 0; }
+      else if (!e.per) { e.st = 2; e.age++; }
+      else { const c = (sim.tick + e.ph) % e.per; e.st = c < e.dur ? 2 : c >= e.per - 45 ? 1 : 0; e.age = e.st === 2 ? e.age + 1 : 0; }
     }
     // 플레이어 (아래쪽부터: 밑에 있는 친구가 먼저 움직여야 위에 탄 친구를 태우고 간다)
     const order = sim.players.slice().sort((a, b) => b.y - a.y);
@@ -395,7 +494,7 @@
       p.ground = null;
       const r = moveY(sim, p, p.vy);
       if (r.hit) { if (p.vy > 0) p.ground = r.hit; p.vy = 0; }
-      if (p.y > ROWS * T + 120 || tileSpike(L, p)) { kill(sim, p); continue; }
+      if (p.y > ROWS * T + 120 || tileSpike(L, p) || burnt(L, p)) { kill(sim, p); continue; }
       if (p.ground) for (let i = L.cps.length - 1; i > p.cp; i--) if (p.x >= L.cps[i].x) { p.cp = i; break; }
       for (const e of ents) {
         if (e.k === 'key' && !e.used && !e.holder && overlap(p, e)) { e.holder = p.id; sim.ev.push('key'); }
@@ -429,6 +528,7 @@
         case 'lift': return [Math.round(o.x), Math.round(o.y), o.cnt, o.rq];
         case 'key': return [Math.round(o.x), Math.round(o.y), o.holder, o.used ? 1 : 0];
         case 'door': return [o.open ? 1 : 0, o.cnt];
+        case 'vent': return o.st;
       }
       return 0;
     });
@@ -436,5 +536,5 @@
     return { p, e, tk: sim.tick, d: sim.deaths, ev };
   }
 
-  return { T, PW, PH, ROWS, GROUND, JUMP, SPEED, COUNT: STAGES.length, MAXP: 12, WORLDS, worldOf, build, createSim, setInput, addPlayer, removePlayer, step, snapshot, tileAt };
+  return { T, PW, PH, ROWS, GROUND, JUMP, SPEED, COUNT: STAGES.length, MAXP: 12, WORLDS, capOf, worldOf, build, createSim, setInput, addPlayer, removePlayer, step, snapshot, tileAt };
 });
