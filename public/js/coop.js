@@ -21,7 +21,18 @@
   const door = (L, tx, ty) => L.ents.push({ k: 'door', x: tx * T, y: ((ty == null ? GROUND : ty) - 2) * T, w: T, h: 2 * T, open: false, cnt: 0 });
   const cp = (L, tx, ty) => L.cps.push({ x: tx * T, y: (ty == null ? GROUND : ty) * T - PH });
 
+  const gap = (L, x0, x1, y0) => fill(L, x0, y0 == null ? GROUND : y0, x1, ROWS - 1, 0);   // 건물 사이 낭떠러지 (떨어지면 아이쿠)
+
+  // 인원수에 맞춰 커지는 것들 (2~12명)
+  const rideW = (n, w) => Math.max(w, Math.ceil(n * 0.9));         // 다 같이 타는 뗏목 · 곤돌라 너비(칸)
+  const elevW = n => n <= 5 ? 3 : n <= 8 ? 4 : 5;                  // 승강기 너비(칸)
+  const elevNeed = n => n <= 5 ? 2 : n <= 8 ? 3 : 4;               // 승강기에 같이 타야 하는 인원
+
+  // 테마: 스테이지를 앞에서부터 n개씩 묶는다
+  const WORLDS = [{ id: 'forest', name: '숲', icon: '🌲', n: 5 }, { id: 'city', name: '도시', icon: '🏙️', n: 5 }];
+
   const STAGES = [
+    // ── 1테마: 숲 ──
     n => {
       const L = base(46, '어깨 좀 빌려줘', '높은 곳의 열쇠는 친구 머리를 밟고 올라가요. 열쇠를 든 친구가 문에 닿으면 문이 열려요!');
       fill(L, 12, 10, 13, 11, 1);
@@ -42,7 +53,8 @@
       const L = base(62, '밟고 있어 줘!', '발판을 밟고 있는 동안만 문이 열려요. 먼저 건너간 친구가 반대쪽 발판을 밟아 줘요.');
       fill(L, 16, 0, 16, 7, 1); plate(L, 10, 'a'); gate(L, 16, 8, 11, ['a'], ['b']); plate(L, 21, 'b');
       fill(L, 36, 0, 36, 7, 1);
-      if (n >= 3) { plate(L, 28, 'c'); plate(L, 31, 'd'); gate(L, 36, 8, 11, ['c', 'd'], ['e']); }
+      if (n >= 8) { plate(L, 25, 'c'); plate(L, 28, 'd'); plate(L, 31, 'f'); gate(L, 36, 8, 11, ['c', 'd', 'f'], ['e']); }
+      else if (n >= 3) { plate(L, 28, 'c'); plate(L, 31, 'd'); gate(L, 36, 8, 11, ['c', 'd'], ['e']); }
       else { plate(L, 30, 'c'); gate(L, 36, 8, 11, ['c'], ['e']); }
       plate(L, 41, 'e');
       fill(L, 46, 9, 49, 10, 1); key(L, 48, 8);
@@ -53,23 +65,83 @@
       const L = base(72, '다 같이 타야 출발!', '뗏목은 아직 못 건넌 친구가 모두 올라타야 움직여요. 자리가 모자라면 친구 머리 위에 올라타요!');
       fill(L, 15, 12, 50, 13, 0); fill(L, 15, 13, 50, 13, 2);
       fill(L, 31, 12, 34, 13, 1);                 // 가운데 섬
-      lift(L, 15, 12, 6, 25, 12, 'all', 1.6);     // 첫 번째 뗏목 (6칸)
-      lift(L, 35, 12, 5, 46, 12, 'all', 1.6);     // 두 번째 뗏목 (5칸)
+      const w1 = rideW(n, 6), w2 = rideW(n, 5);   // 인원이 많으면 뗏목이 넓어진다 (12명이면 11칸)
+      lift(L, 15, 12, w1, 31 - w1, 12, 'all', 1.6);     // 첫 번째 뗏목
+      lift(L, 35, 12, w2, 51 - w2, 12, 'all', 1.6);     // 두 번째 뗏목
       key(L, 33, 11); door(L, 64); cp(L, 31); cp(L, 52);
       return L;
     },
     n => {
-      const L = base(58, '하늘까지 탑 쌓기', '탑을 쌓아 꼭대기 발판을 밟으면 아래 문이 열려요. 승강기는 둘이 타야 올라가요!');
+      const ew = elevW(n), en = elevNeed(n);
+      const L = base(58, '하늘까지 탑 쌓기', '탑을 쌓아 꼭대기 발판을 밟으면 아래 문이 열려요. 승강기는 ' + (en === 2 ? '둘이' : en + '명이') + ' 타야 올라가요!');
       const ht = n >= 3 ? 4 : 3;
       fill(L, 20, GROUND - ht, 23, 9, 1);
       gate(L, 20, 10, 11, ['a'], ['b']); plate(L, 22, 'a', GROUND - ht); key(L, 21, GROUND - ht - 1); plate(L, 27, 'b');
-      fill(L, 37, 12, 39, 12, 0); lift(L, 37, 12, 3, 37, 6, 2, 1.5);
+      fill(L, 40 - ew, 12, 39, 12, 0); lift(L, 40 - ew, 12, ew, 40 - ew, 6, en, 1.5);
       fill(L, 40, 6, 57, 11, 1);
       door(L, 50, 6); cp(L, 25);
       return L;
     },
+    // ── 2테마: 도시 (옥상) ──
+    n => {
+      const L = base(52, '옥상 건너뛰기', '건물 사이로 떨어지지 않게 폴짝! 전광판 위 열쇠는 친구 머리를 밟고 올라가서 잡아요.');
+      gap(L, 9, 10); gap(L, 17, 19); gap(L, 33, 34);
+      fill(L, 24, 9, 27, 9, 1); key(L, 26, 8);      // 전광판 (밑으로 지나갈 수 있다)
+      door(L, 45); cp(L, 12); cp(L, 21); cp(L, 36);
+      return L;
+    },
+    n => {
+      const L = base(62, '택배 상자 배달', '상자를 버튼 위까지 밀어 두면 셔터가 계속 열려 있어요. 두 번째 상자는 왼쪽으로 밀어서 계단으로 써요!');
+      fill(L, 0, 11, 4, 11, 1); L.spawn.y = 11 * T - PH;   // 출발 단: 상자를 왼쪽 끝까지 밀어도 뒤에 설 자리가 남는다
+      box(L, 8, 'half'); plate(L, 17, 'a');
+      fill(L, 19, 0, 19, 7, 1); gate(L, 19, 8, 10, ['a'], []); fill(L, 19, 11, 19, 11, 1);   // 문턱: 상자는 여기서 멈춘다
+      fill(L, 24, 8, 27, 8, 1); key(L, 25, 7);      // 높이 뜬 간판 위 열쇠 (밑으로 지나갈 수 있다)
+      fill(L, 27, 11, 27, 11, 1);                   // 낮은 턱: 왼쪽으로 민 상자가 간판 바로 옆에서 멈춘다
+      box(L, 34, 'half'); fill(L, 41, 11, 44, 11, 1);   // 넓은 턱: 상자를 오른쪽 끝까지 밀어도 뒤에 설 자리가 남는다
+      door(L, 52); cp(L, 21);
+      return L;
+    },
+    n => {
+      const L = base(58, '위층 아래층', '위층과 아래층으로 나뉘어 서로 셔터를 열어 줘요. 위층은 친구 머리를 밟고 올라가요!');
+      fill(L, 10, 9, 46, 9, 1);                     // 위층 바닥
+      plate(L, 15, 'a'); fill(L, 20, 0, 20, 4, 1); gate(L, 20, 5, 8, ['a'], []);
+      plate(L, 23, 'b', 9); gate(L, 26, 10, 11, ['b'], []);
+      plate(L, 30, 'c'); fill(L, 34, 0, 34, 4, 1); gate(L, 34, 5, 8, ['c'], []);
+      plate(L, 37, 'd', 9); gate(L, 40, 10, 11, ['d'], []);
+      key(L, 28, 8); door(L, 52);
+      return L;
+    },
+    n => {
+      const w1 = rideW(n, 5), w2 = rideW(n, 5), ew = elevW(n), a = w1 - 5, b = a + w2 - 5;   // 넓어진 만큼 뒤쪽 건물을 민다
+      const L = base(66 + b, '곤돌라 환승', '곤돌라는 아직 못 건넌 친구가 모두 타야 움직여요. 높이 뜬 열쇠는 곤돌라 위에서 폴짝 뛰어 잡아요!');
+      gap(L, 13, 24 + a); lift(L, 13, 12, w1, 20, 12, 'all', 1.8);     // 첫 번째 곤돌라
+      fill(L, 34 + a - ew, 12, 33 + a, 12, 0); lift(L, 34 + a - ew, 12, ew, 34 + a - ew, 6, elevNeed(n), 1.5);   // 승강기
+      fill(L, 34 + a, 6, 65 + b, 11, 1);            // 높은 건물
+      gap(L, 41 + a, 50 + b, 6); lift(L, 41 + a, 6, w2, 46 + a, 6, 'all', 1.8);   // 두 번째 곤돌라 (높은 곳)
+      key(L, 48 + a, 4); door(L, 58 + b, 6); cp(L, 26 + a); cp(L, 35 + a, 6);
+      return L;
+    },
+    n => {
+      const ew = Math.max(2, Math.min(4, Math.ceil(n / 2))) + 1, d = ew - 3;   // 승강기 = 타야 하는 인원 + 1칸. 넓어지면 타워를 그만큼 오른쪽으로 민다
+      const L = base(70 + d, '네온 타워 꼭대기', '상자로 구덩이를 메우고, 승강기를 타고, 탑을 쌓아 전광판 위 열쇠까지! 배운 걸 모두 써요.');
+      fill(L, 0, 11, 3, 11, 1); L.spawn.y = 11 * T - PH;
+      box(L, 6, 'half'); fill(L, 13, 12, 17, 13, 0); fill(L, 15, 13, 17, 13, 2);   // 구덩이: 상자가 빠지면 다리가 된다
+      gap(L, 23, 25);
+      fill(L, 30, 12, 29 + ew, 12, 0); lift(L, 30, 12, ew, 30, 7, 'half', 1.5);
+      fill(L, 33 + d, 7, 69 + d, 11, 1);            // 타워
+      plate(L, 37 + d, 'a', 7); fill(L, 41 + d, 0, 41 + d, 2, 1); gate(L, 41 + d, 3, 6, ['a'], ['b']); plate(L, 44 + d, 'b', 7);
+      const ht = n >= 3 ? 4 : 3;
+      fill(L, 50 + d, 7 - ht, 52 + d, 7 - ht, 1); key(L, 51 + d, 7 - ht - 1);     // 전광판 (밑으로 지나갈 수 있다)
+      door(L, 62 + d, 7); cp(L, 19); cp(L, 27); cp(L, 34 + d, 7); cp(L, 46 + d, 7);
+      return L;
+    },
   ];
-  function build(stage, n) { return STAGES[stage](Math.max(1, n | 0)); }
+  function worldOf(stage) { let s = stage; for (let w = 0; w < WORLDS.length; w++) { if (s < WORLDS[w].n) return { w, no: s }; s -= WORLDS[w].n; } return { w: WORLDS.length - 1, no: s }; }
+  function build(stage, n) {
+    const L = STAGES[stage](Math.max(1, n | 0)), at = worldOf(stage);
+    L.world = at.w; L.no = at.no; L.theme = WORLDS[at.w].id;
+    return L;
+  }
 
   // ── 충돌 도우미 ──
   const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -142,8 +214,10 @@
     const act = sim.players.filter(p => !p.in).length;
     // 'all' = 이 뗏목의 도착 지점을 아직 못 넘은 친구 전원 (이미 건너간 친구는 세지 않는다)
     if (need === 'all') return Math.max(1, sim.players.filter(p => !p.in && p.x + p.w / 2 < e.x1 + e.w).length);
-    if (need === 'half') return Math.max(1, Math.min(act, Math.max(2, Math.min(4, Math.ceil(sim.players.length / 2)))));
-    return Math.max(1, Math.min(act, need));
+    // 위로 가는 승강기: 아직 아래에 남은 친구 수보다 많이 요구하지 않는다 (마지막에 한두 명만 남아도 탈 수 있다)
+    const cap = e && e.k === 'lift' && e.y1 < e.y0 ? Math.min(act, sim.players.filter(p => !p.in && p.y + p.h > e.y1 + 2).length) : act;
+    if (need === 'half') return Math.max(1, Math.min(cap, Math.max(2, Math.min(e && e.k === 'box' ? 6 : 4, Math.ceil(sim.players.length / 2)))));
+    return Math.max(1, Math.min(cap, need));
   }
   function pushers(sim, bx, dir) {
     const cand = sim.players.filter(p => alive(p) && (dir > 0 ? p.inp.r && !p.inp.l : p.inp.l && !p.inp.r));
@@ -213,7 +287,9 @@
     for (const e of ents) if (e.k === 'lift') {
       e.cnt = sim.players.filter(p => alive(p) && rides(p, e)).length;
       e.rq = needOf(sim, e.need, e);
-      const fwd = e.cnt >= e.rq, tx = fwd ? e.x1 : e.x0, ty = fwd ? e.y1 : e.y0, sp = fwd ? e.sp : e.sp * 0.6;
+      // 도착한 뒤에는 누가 타고 있는 동안 그 자리에 머문다 (먼저 내린 친구 때문에 남은 친구가 도로 실려 가지 않게)
+      const atEnd = Math.abs(e.x - e.x1) < 0.01 && Math.abs(e.y - e.y1) < 0.01;
+      const fwd = e.cnt >= e.rq || (atEnd && e.cnt > 0), tx = fwd ? e.x1 : e.x0, ty = fwd ? e.y1 : e.y0, sp = fwd ? e.sp : e.sp * 0.6;
       const dx = Math.max(-sp, Math.min(sp, tx - e.x)), dy = Math.max(-sp, Math.min(sp, ty - e.y));
       if (dx) { e.x += dx; carry(sim, e, dx, 0); }
       if (dy < 0) {
@@ -259,7 +335,8 @@
       for (const e of ents) {
         if (e.k === 'key' && !e.used && !e.holder && overlap(p, e)) { e.holder = p.id; sim.ev.push('key'); }
         if (e.k === 'door') {
-          if (!e.open && overlap(p, e) && ents.some(k => k.k === 'key' && k.holder === p.id)) {
+          const atDoor = p.x < e.x + e.w + 24 && p.x + p.w > e.x - 24 && p.y + p.h <= e.y + e.h + 2 && p.y + p.h > e.y - 14 * T;
+          if (!e.open && atDoor && ents.some(k => k.k === 'key' && k.holder === p.id)) {
             e.open = true; sim.ev.push('door');
             for (const k of ents) if (k.k === 'key' && k.holder === p.id) { k.used = true; k.holder = 0; }
           }
@@ -294,5 +371,5 @@
     return { p, e, tk: sim.tick, d: sim.deaths, ev };
   }
 
-  return { T, PW, PH, ROWS, GROUND, JUMP, SPEED, COUNT: STAGES.length, build, createSim, setInput, addPlayer, removePlayer, step, snapshot, tileAt };
+  return { T, PW, PH, ROWS, GROUND, JUMP, SPEED, COUNT: STAGES.length, MAXP: 12, WORLDS, worldOf, build, createSim, setInput, addPlayer, removePlayer, step, snapshot, tileAt };
 });

@@ -203,7 +203,12 @@ const STORES = [
 ].filter(Boolean).map(x => Object.assign(x, { ready: false, busy: false, dirtyRank: false, allP: false, dirtyP: new Set(), bkAt: 0, t: null }));
 const dayKey = back => new Date(Date.now() + 9 * 3600000 - back * 86400000).toISOString().slice(0, 10);   // 한국 날짜
 const hasData = () => Object.keys(rank.solo).length > 0 || rank.coop.length > 0 || Object.keys(players).length > 0;
-const coopRow = r => ({ names: r.names.map(String).slice(0, 12), uids: (r.uids || []).filter(u => UID_RE.test(u)).slice(0, 12), n: r.n | 0, ms: r.ms | 0, deaths: r.deaths | 0, at: +r.at || 0 });
+const coopRow = r => ({ names: r.names.map(String).slice(0, 12), uids: (r.uids || []).filter(u => UID_RE.test(u)).slice(0, 12), n: r.n | 0, ms: r.ms | 0, deaths: r.deaths | 0, at: +r.at || 0, st: stOf(r) });
+// 협동 기록은 스테이지 수가 같은 것끼리만 겨룬다 (5스테이지 시절 기록은 남겨 두되 지금 랭킹에는 올리지 않는다)
+const stOf = r => (r && r.st | 0) || 5;
+const coopCmp = (a, b) => stOf(b) - stOf(a) || a.ms - b.ms || a.at - b.at;
+const coopBetter = (a, b) => stOf(a) > stOf(b) || (stOf(a) === stOf(b) && a.ms < b.ms);
+const coopNow = () => rank.coop.filter(r => stOf(r) === Coop.COUNT);
 function mergeRank(o) { // 양쪽 기록을 합친다: 사람마다 더 높은 점수, 협동 기록은 겹치지 않게
   if (!o || typeof o.solo !== 'object' || !o.solo || !Array.isArray(o.coop)) return;
   const D = daily();
@@ -216,7 +221,7 @@ function mergeRank(o) { // 양쪽 기록을 합친다: 사람마다 더 높은 �
   }
   const seen = new Set(rank.coop.map(r => r.at + ':' + r.ms));
   for (const r of o.coop) if (r && Array.isArray(r.names) && !seen.has(r.at + ':' + r.ms)) rank.coop.push(r);
-  rank.coop.sort((a, b) => a.ms - b.ms || a.at - b.at);
+  rank.coop.sort(coopCmp);
   if (rank.coop.length > 200) rank.coop.length = 200;
 }
 function person(uid) { // 개인 기록 칸 (없으면 만든다)
@@ -231,7 +236,7 @@ function mergePlayers(o) { // 개인 기록을 합친다: 게임마다 더 높�
     if ((+q.at || 0) >= p.at || !p.name) { if (q.name) p.name = cleanName(q.name); p.ci = ((q.ci | 0) % NCHAR + NCHAR) % NCHAR; }
     p.at = Math.max(p.at, +q.at || 0); p.first = Math.min(p.first, +q.first || p.first);
     for (const [g, v] of Object.entries(q.best || {})) { const sc = v | 0; if (okGame(g) && sc > 0 && sc <= 1e7 && sc > (p.best[g] | 0)) { p.best[g] = sc; p.bat[g] = +(q.bat && q.bat[g]) || +q.at || Date.now(); } }
-    if (q.coop && Array.isArray(q.coop.names) && q.coop.ms > 0 && (!p.coop || q.coop.ms < p.coop.ms)) p.coop = coopRow(q.coop);
+    if (q.coop && Array.isArray(q.coop.names) && q.coop.ms > 0 && (!p.coop || coopBetter(q.coop, p.coop))) p.coop = coopRow(q.coop);
     mergeAch(p, q.ach, q.st);
   }
 }
@@ -270,7 +275,7 @@ function reconcile() { // 개인 기록 ↔ 실시간 랭킹을 서로 맞춘다
     }
     if (p.coop && !rank.coop.some(r => r.at === p.coop.at && r.ms === p.coop.ms)) { rank.coop.push(coopRow(p.coop)); toRank++; }
   }
-  if (toRank) { for (const g of Object.keys(rank.solo)) trimSolo(g); rank.coop.sort((a, b) => a.ms - b.ms || a.at - b.at); if (rank.coop.length > 200) rank.coop.length = 200; }
+  if (toRank) { for (const g of Object.keys(rank.solo)) trimSolo(g); rank.coop.sort(coopCmp); if (rank.coop.length > 200) rank.coop.length = 200; }
   for (const [g, tbl] of Object.entries(rank.solo)) for (const [uid, e] of Object.entries(tbl)) {
     if (!UID_RE.test(uid) || !okGame(g)) continue;
     const p = person(uid); if (!p) continue;
@@ -279,7 +284,7 @@ function reconcile() { // 개인 기록 ↔ 실시간 랭킹을 서로 맞춘다
   for (const r of rank.coop) for (const uid of r.uids || []) {
     if (!UID_RE.test(uid)) continue;
     const p = person(uid); if (!p) continue;
-    if (!p.coop || r.ms < p.coop.ms) { p.coop = coopRow(r); if (!p.name) p.name = r.names[(r.uids || []).indexOf(uid)] || ''; markP(uid); toP++; }
+    if (!p.coop || coopBetter(r, p.coop)) { p.coop = coopRow(r); if (!p.name) p.name = r.names[(r.uids || []).indexOf(uid)] || ''; markP(uid); toP++; }
   }
   return { toRank, toP };
 }
@@ -292,7 +297,7 @@ function notePersonal(u, game, sc) { // 개인 최고 기록 갱신 (랭킹판 5
   markP(u.uid);
 }
 function noteCoop(entry) {
-  entry.uids.forEach(uid => { const p = person(uid); if (!p) return; if (!p.coop || entry.ms < p.coop.ms) p.coop = coopRow(entry); p.at = Date.now(); markP(uid); });
+  entry.uids.forEach(uid => { const p = person(uid); if (!p) return; if (!p.coop || coopBetter(entry, p.coop)) p.coop = coopRow(entry); p.at = Date.now(); markP(uid); });
 }
 
 async function storeLoad(st) {
@@ -390,7 +395,7 @@ function boardFor(board, uid) {
     const all = dailyAll(), mine = all.findIndex(r => r.uid === uid);
     return { rows: all.slice(0, 50).map(r => ({ name: r.name, ci: r.ci, score: r.score, me: r.uid === uid })), mine: mine + 1, of: all.length, game: daily().game, day: daily().day };
   }
-  if (board === 'coop') return rank.coop.slice(0, 50).map(r => ({ names: r.names, n: r.n, ms: r.ms, deaths: r.deaths, me: !!uid && (r.uids || []).includes(uid) }));
+  if (board === 'coop') return coopNow().slice(0, 50).map(r => ({ names: r.names, n: r.n, ms: r.ms, deaths: r.deaths, me: !!uid && (r.uids || []).includes(uid) }));
   const all = board === 'total' ? totalAll() : soloAll(board);
   const rows = all.slice(0, 50).map(r => ({ name: r.name, ci: r.ci, score: r.score, n: r.n, me: r.uid === uid }));
   const mine = all.findIndex(r => r.uid === uid);
@@ -549,15 +554,15 @@ function coopClear(room) {
   room.state = last ? 'coopend' : 'coopclear';
   cast(room, { t: 'cclear', stage: room.stage, of: Coop.COUNT, ms, total, last });
   if (!last) { room.timer = setTimeout(() => coopStage(room, room.stage + 1), CLEAR_MS); castRoom(room); return; }
-  const entry = { names: room.players.map(p => p.name), uids: room.players.map(p => p.uid).filter(Boolean), n: room.players.length, ms: total, deaths: room.cdeaths, at: Date.now() };
+  const entry = { names: room.players.map(p => p.name), uids: room.players.map(p => p.uid).filter(Boolean), n: room.players.length, ms: total, deaths: room.cdeaths, at: Date.now(), st: Coop.COUNT };
   rank.coop.push(entry);
-  rank.coop.sort((a, b) => a.ms - b.ms || a.at - b.at);
+  rank.coop.sort(coopCmp);
   if (rank.coop.length > 200) rank.coop.length = 200;
-  const place = rank.coop.indexOf(entry) + 1;
+  const now = coopNow(), place = now.indexOf(entry) + 1;
   noteCoop(entry);
   saveRank();
   castRoom(room);
-  room.lastCend = { t: 'cend', ms: total, deaths: room.cdeaths, place, of: rank.coop.length, n: entry.n };
+  room.lastCend = { t: 'cend', ms: total, deaths: room.cdeaths, place, of: now.length, n: entry.n };
   cast(room, room.lastCend);
   pushBoards(['coop']);
   if (place >= 1 && place <= 10) castAll({ t: 'news', kind: 'coop', name: entry.names.slice(0, 3).join('·') + (entry.n > 3 ? ' 외 ' + (entry.n - 3) + '명' : ''), ms: total, place });
