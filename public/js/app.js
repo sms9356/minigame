@@ -19,7 +19,7 @@
   const NOSERVER = '멀티·랭킹 서버에 연결할 수 없어요. PC에서 "게임 시작.bat"으로 서버를 켠 뒤, 그 주소로 들어와 주세요.';
 
   // ── 버전·패치노트 ──
-  const VERSION = '3.2';
+  const VERSION = '3.3';
   // 오늘의 도전: 날짜(한국 시간)로 정해지는 게임 하나. 서버가 알려 주는 값이 우선, 서버가 없으면 같은 방식으로 계산
   const kday = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   function dailyGameOf(day) {
@@ -33,6 +33,12 @@
   const dailyGame = () => (dailyFromServer && dailyFromServer.day === kday() && GAME_BY_ID[dailyFromServer.game]) || dailyGameOf(kday());
   const seenNow = () => (parseFloat(Save.d.seen) || 0) >= parseFloat(VERSION);   // 이미 본 버전이 더 높아도(예전 2.2) 본 것으로
   const NOTES = [
+    { v: '3.3', date: '2026.12.14', title: '협동 모험 3테마 · 설산', secs: [
+      ['❄️ 3테마 설산', ['협동 모험에 3테마 설산 5개(3-1 ~ 3-5)가 생겨서 모두 15스테이지가 됐어요. 숲 → 도시 → 설산 순서로 이어져요.', '눈 내리는 설산에 얼음 땅, 얼음물, 눈사람과 전나무로 꾸몄어요.', '새 장애물 고드름: 천장에 매달려 있어요. 밑을 걸어서 지나가면 괜찮지만, 뛰어서 머리가 닿으면 아이쿠!', '새 탈것 케이블카: 줄을 따라 비스듬히 오르내려요. 아직 못 건넌 친구가 모두 타야 움직여요.']],
+      ['설산 스테이지', ['3-1 고드름 동굴: 낮은 동굴은 걸어서 지나가고, 열쇠는 고드름이 없는 쪽에서 친구 머리를 밟고 올라가요.', '3-2 얼음배를 타고: 얼음물 위를 얼음배로 건너요. 고드름 밑에서는 뛰지 말고, 섬에서는 고드름 사이로 뛰어 열쇠를 잡아요.', '3-3 얼음 블록 떨어뜨리기: 얼음 블록을 절벽 아래 버튼 위로 떨어뜨리면 얼음 벽이 열려요. 두 번째 블록은 물구덩이를 메워요.', '3-4 케이블카 타고 산 위로: 케이블카로 산에 올라 동굴에서 열쇠를 줍고, 발판으로 얼음 벽을 연 다음 반대쪽 케이블카로 내려가요.', '3-5 얼음 성 꼭대기: 동굴 · 승강기 · 발판 · 탑 쌓기 · 케이블카까지, 배운 걸 모두 써서 성 꼭대기 문으로!']],
+      ['2~12명 모두 즐겁게', ['설산도 인원에 맞춰 커져요. 얼음배와 케이블카는 12명이면 11칸이 되고, 얼음 블록은 인원의 절반(2~6명)이 밀어야 움직여요.', '3명부터는 3-5의 열쇠가 한 칸 더 높아져서 세 명이 탑을 쌓아야 닿아요.', '3-3에서 블록을 밀기 전에 절벽 아래로 먼저 내려가도 얼음 발판을 밟고 다시 올라올 수 있어요.']],
+      ['바뀐 점', ['협동 랭킹은 이제 15스테이지를 모두 깬 기록으로 겨뤄요. 10스테이지 때의 기록은 지우지 않고 보관하지만 새 랭킹에는 나오지 않아요.']],
+    ] },
     { v: '3.2', date: '2026.12.14', title: '협동 모험 10스테이지 · 숲과 도시', secs: [
       ['🤝 협동 모험', ['스테이지가 5개에서 10개로 늘었어요. 1테마 숲 5개(1-1 ~ 1-5)를 깨면 2테마 도시 5개(2-1 ~ 2-5)가 이어져요.', '🌲 숲 테마: 나무와 꽃이 있는 숲길, 강물 위 통나무 뗏목, 덩굴 승강기, 통나무 울타리로 새로 꾸몄어요.', '🏙️ 도시 테마: 해 질 녘 건물 옥상을 건너요. 건물 사이로 떨어지면 아이쿠!']],
       ['도시 스테이지', ['2-1 옥상 건너뛰기: 건물 사이를 폴짝 뛰고, 친구 머리를 밟아 전광판 위 열쇠를 잡아요.', '2-2 택배 상자 배달: 상자를 버튼 위에 밀어 두면 셔터가 계속 열려 있어요. 두 번째 상자는 왼쪽으로 밀어 계단으로!', '2-3 위층 아래층: 위층과 아래층으로 나뉘어 서로 셔터를 열어 줘요.', '2-4 곤돌라 환승: 곤돌라 → 승강기 → 높은 곤돌라로 갈아타고, 높이 뜬 열쇠는 뛰어서 잡아요.', '2-5 네온 타워 꼭대기: 상자로 구덩이를 메우고, 승강기를 타고, 탑을 쌓아 꼭대기까지! 배운 걸 모두 써요.']],
@@ -563,7 +569,7 @@
         html += '<div class="' + cls(i, r.me, key) + '"><span class="rk">' + (i + 1) + '등</span><span class="n">' + esc(r.names.join(' · ')) + '</span><span class="ex">' + r.n + '명 · 아이쿠 ' + r.deaths + '번</span><span class="sc">' + fmtTime(r.ms) + '</span></div>';
         seen.add(key);
       });
-      if (!b.rows.length) html = '<div class="empty">아직 10스테이지 모험을 끝낸 팀이 없어요.<br>친구를 초대해서 첫 기록을 세워 보세요!</div>';
+      if (!b.rows.length) html = '<div class="empty">아직 15스테이지 모험을 끝낸 팀이 없어요.<br>친구를 초대해서 첫 기록을 세워 보세요!</div>';
     } else {
       const unit = rankTab === 'total' ? '점' : dgb ? dgb.unit : GAME_BY_ID[rankTab].unit;
       b.rows.forEach((r, i) => {
@@ -723,7 +729,7 @@
     }
     const who = r.pub ? '공개 방이라 누구나 목록에서 들어올 수 있어요.' : '초대 코드나 링크를 친구에게 보내 주세요.';
     $('#l-hint').textContent = coop
-      ? '🤝 협동 모험: 모두 힘을 합쳐 열쇠를 들고 문까지! 숲 5 + 도시 5 스테이지 (권장 2~12명) ' + who
+      ? '🤝 협동 모험: 모두 힘을 합쳐 열쇠를 들고 문까지! 숲 5 + 도시 5 + 설산 5 스테이지 (권장 2~12명) ' + who
       : '⚔ 대결 파티: 같은 미니게임을 동시에 하고 순위로 승점을 겨뤄요. ' + who;
     const mode = $('#l-mode'); mode.innerHTML = '';
     for (const [id, label] of [['coop', '🤝 협동 모험'], ['party', '⚔ 대결 파티']]) {
@@ -854,11 +860,11 @@
   // ───────── 멀티: 협동 모험 (서버가 보내 주는 상태를 그리고, 내 조작만 보낸다) ─────────
   const T = Coop.T, PW = Coop.PW, PH = Coop.PH;
   const CV = { on: false, L: null, layer: null, stage: 0, of: Coop.COUNT, n: 0, name: '', hint: '', snap: null, vis: {}, ve: [], cam: 0, t: 0, base: 0, clear: null, clearAt: 0, startAt: 0, inp: { l: 0, r: 0, j: 0 }, sent: '' };
-  // 테마별 지형: 숲(흙 + 풀, 강물, 가시덤불) · 도시(건물 옥상, 창문, 쇠 가시)
+  // 테마별 지형: 숲(흙 + 풀, 강물, 가시덤불) · 도시(건물 옥상, 창문, 쇠 가시) · 설산(얼음 + 눈, 얼음물, 고드름)
   const hsh = (a, b) => { let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) >>> 0; h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   function tileLayer(L) {
     const c = document.createElement('canvas'); c.width = L.w * T; c.height = H;
-    const x = c.getContext('2d'), at = (tx, ty) => Coop.tileAt(L, tx, ty), city = L.theme === 'city', GR = Coop.GROUND;
+    const x = c.getContext('2d'), at = (tx, ty) => Coop.tileAt(L, tx, ty), city = L.theme === 'city', snow = L.theme === 'snow', GR = Coop.GROUND;
     x.lineJoin = 'round';
     const busy = new Set();   // 장치가 놓인 칸에는 꾸밈을 그리지 않는다
     for (const e of L.ents) for (let tx = Math.floor(e.x / T); tx <= Math.floor((e.x + e.w - 1) / T); tx++) busy.add(tx + ':' + Math.round((e.y + e.h) / T));
@@ -875,6 +881,19 @@
             x.fillStyle = hsh(tx * 7, ty * 13) < 0.55 ? '#FFE27A' : '#8FA3D1'; x.fillRect(px + 14, py + 12, 20, 24);
             x.fillStyle = '#4E5E8A'; x.fillRect(px + 23, py + 12, 2, 24);
           }
+        } else if (snow) {
+          x.fillStyle = (tx + ty) % 2 ? '#9CC6EC' : '#94BFE8'; x.fillRect(px, py, T, T);
+          if (!top && hsh(tx, ty) < 0.45) {   // 얼음 결
+            x.strokeStyle = 'rgba(255,255,255,.5)'; x.lineWidth = 3; x.lineCap = 'round';
+            const ox = 8 + hsh(ty, tx) * 20, oy = 10 + hsh(tx, ty + 5) * 16;
+            x.beginPath(); x.moveTo(px + ox, py + oy + 12); x.lineTo(px + ox + 12, py + oy); x.moveTo(px + ox + 9, py + oy + 15); x.lineTo(px + ox + 15, py + oy + 9); x.stroke();
+          }
+          if (top && ty > 0 && water(tx, ty - 1)) { x.fillStyle = '#C9E6FA'; x.fillRect(px, py, T, 9); }   // 얼음물 바닥
+          else if (top) {                     // 소복한 눈
+            x.fillStyle = '#FFFFFF'; x.fillRect(px, py, T, 12);
+            x.beginPath(); x.arc(px + 9, py + 12, 7, 0, Math.PI); x.arc(px + 26, py + 12, 8.5, 0, Math.PI); x.arc(px + 41, py + 12, 6, 0, Math.PI); x.fill();
+            x.fillStyle = '#DDEEFB'; x.fillRect(px, py + 9, T, 3);
+          }
         } else {
           x.fillStyle = (tx + ty) % 2 ? '#C98B5E' : '#C4865A'; x.fillRect(px, py, T, T);
           if (!top && hsh(tx, ty) < 0.3) { x.fillStyle = 'rgba(120,70,40,.28)'; x.beginPath(); x.ellipse(px + 10 + hsh(ty, tx) * 26, py + 14 + hsh(tx, ty + 5) * 20, 5, 3.5, 0, 0, TAU); x.fill(); }
@@ -889,16 +908,30 @@
       } else if (water(tx, ty)) {
         // 강물: 윗칸이 비어 있으면 수면을 그 칸 중간까지 올려서 뗏목이 물에 뜬 것처럼 보이게 한다
         const y0 = at(tx, ty - 1) === 0 ? py - T + 16 : py;
-        x.fillStyle = '#5CC6F4'; x.fillRect(px, y0, T, py + T - y0);
-        x.fillStyle = '#3FA9E0'; x.fillRect(px, py + 22, T, T - 22);
-        x.fillStyle = '#C8EEFF'; x.fillRect(px, y0, T, 5);
+        x.fillStyle = snow ? '#57B4EA' : '#5CC6F4'; x.fillRect(px, y0, T, py + T - y0);
+        x.fillStyle = snow ? '#3590D2' : '#3FA9E0'; x.fillRect(px, py + 22, T, T - 22);
+        x.fillStyle = snow ? '#E6F6FF' : '#C8EEFF'; x.fillRect(px, y0, T, 5);
+        if (snow && hsh(tx, 11) < 0.6) {       // 떠다니는 얼음 조각
+          const ix = px + 6 + hsh(tx, 12) * 22, iy = py + 26 + hsh(tx, 14) * 8;
+          x.fillStyle = '#F4FBFF'; x.strokeStyle = OL; x.lineWidth = 2.5;
+          x.beginPath(); x.moveTo(ix, iy + 8); x.lineTo(ix + 4, iy); x.lineTo(ix + 14, iy - 2); x.lineTo(ix + 18, iy + 8); x.closePath(); x.fill(); x.stroke();
+        }
         x.fillStyle = 'rgba(255,255,255,.55)'; x.fillRect(px + 6 + hsh(tx, 3) * 18, y0 + 14, 16, 4); x.fillRect(px + 2 + hsh(tx, 4) * 24, y0 + 34, 12, 4);
       } else if (v === 2) {
         if (city) { for (let i = 0; i < 4; i++) { x.fillStyle = i % 2 ? '#3b2a4a' : '#FFD93B'; x.fillRect(px + i * 12, py + T - 7, 12, 7); } }
         for (let i = 0; i < 3; i++) {
           x.beginPath(); x.moveTo(px + i * 16, py + T - (city ? 6 : 0)); x.lineTo(px + i * 16 + 8, py + 18); x.lineTo(px + i * 16 + 16, py + T - (city ? 6 : 0)); x.closePath();
-          x.fillStyle = city ? '#E9ECF2' : '#58B04A'; x.fill(); x.lineWidth = 3; x.strokeStyle = OL; x.stroke();
-          if (!city) { x.beginPath(); x.moveTo(px + i * 16 + 4.5, py + 27); x.lineTo(px + i * 16 + 8, py + 19.5); x.lineTo(px + i * 16 + 11.5, py + 27); x.closePath(); x.fillStyle = '#FF7B8A'; x.fill(); }
+          x.fillStyle = city ? '#E9ECF2' : snow ? '#C4E8FF' : '#58B04A'; x.fill(); x.lineWidth = 3; x.strokeStyle = OL; x.stroke();
+          if (snow) { x.strokeStyle = '#fff'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(px + i * 16 + 6.5, py + 30); x.lineTo(px + i * 16 + 5, py + 39); x.stroke(); }
+          else if (!city) { x.beginPath(); x.moveTo(px + i * 16 + 4.5, py + 27); x.lineTo(px + i * 16 + 8, py + 19.5); x.lineTo(px + i * 16 + 11.5, py + 27); x.closePath(); x.fillStyle = '#FF7B8A'; x.fill(); }
+        }
+      } else if (v === 3) {
+        // 고드름: 천장에 매달려 있고, 머리가 닿으면 아이쿠
+        for (let i = 0; i < 3; i++) {
+          const len = 30 + hsh(tx * 3 + i, ty) * 8, cx0 = px + i * 16;
+          x.beginPath(); x.moveTo(cx0 + 1, py - 1); x.lineTo(cx0 + 8, py + len); x.lineTo(cx0 + 15, py - 1); x.closePath();
+          x.fillStyle = '#D6F0FF'; x.fill(); x.lineWidth = 3; x.strokeStyle = OL; x.stroke();
+          x.strokeStyle = '#fff'; x.lineWidth = 2.5; x.lineCap = 'round'; x.beginPath(); x.moveTo(cx0 + 5.5, py + 4); x.lineTo(cx0 + 7, py + len * 0.55); x.stroke();
         }
       }
     }
@@ -914,6 +947,21 @@
         } else if (r < 0.2) {   // 옥상 화분
           x.fillStyle = '#6DBE45'; x.beginPath(); x.arc(px - 4, py - 13, 6, 0, TAU); x.arc(px + 4, py - 14, 7, 0, TAU); x.fill(); x.stroke();
           x.fillStyle = '#E58C5A'; x.fillRect(px - 7, py - 9, 14, 9); x.strokeRect(px - 7, py - 9, 14, 9);
+        }
+      } else if (snow) {
+        if (ty >= 2 && L.tiles[ty - 2][tx] !== 0) continue;   // 고드름 굴 안은 비워 둔다
+        if (r < 0.07) {         // 꼬마 눈사람
+          x.fillStyle = '#fff'; x.beginPath(); x.arc(px, py - 9, 10, 0, TAU); x.fill(); x.stroke(); x.beginPath(); x.arc(px, py - 24, 7, 0, TAU); x.fill(); x.stroke();
+          x.fillStyle = OL; x.beginPath(); x.arc(px - 2.5, py - 25.5, 1.4, 0, TAU); x.arc(px + 2.5, py - 25.5, 1.4, 0, TAU); x.fill();
+          x.fillStyle = '#FF9B3D'; x.beginPath(); x.moveTo(px, py - 23.5); x.lineTo(px + 7, py - 22); x.lineTo(px, py - 20.5); x.closePath(); x.fill();
+          x.fillStyle = '#FF6B6B'; x.fillRect(px - 7, py - 19, 14, 3.5);
+        } else if (r < 0.2) {   // 눈 덮인 꼬마 전나무
+          x.fillStyle = '#B58A62'; x.fillRect(px - 2.5, py - 7, 5, 7);
+          for (let j = 0; j < 2; j++) { const ty2 = py - 6 - j * 11, w = 12 - j * 3; x.fillStyle = '#5FB58A'; x.beginPath(); x.moveTo(px - w, ty2); x.lineTo(px, ty2 - 15); x.lineTo(px + w, ty2); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(px - w * 0.45, ty2 - 8); x.lineTo(px, ty2 - 15); x.lineTo(px + w * 0.45, ty2 - 8); x.closePath(); x.fill(); }
+        } else if (r < 0.4) {   // 눈 더미
+          x.fillStyle = '#fff'; x.beginPath(); x.arc(px - 5, py, 7, Math.PI, 0); x.arc(px + 6, py, 9, Math.PI, 0); x.closePath(); x.fill(); x.stroke();
+        } else if (r < 0.47) {  // 얼음 수정
+          x.fillStyle = '#BFE9FF'; x.beginPath(); x.moveTo(px - 6, py); x.lineTo(px - 3, py - 15); x.lineTo(px + 1, py - 5); x.lineTo(px + 5, py - 19); x.lineTo(px + 8, py); x.closePath(); x.fill(); x.stroke();
         }
       } else if (r < 0.2) {     // 꽃
         x.strokeStyle = '#4FA13A'; x.beginPath(); x.moveTo(px, py); x.lineTo(px, py - 12); x.stroke(); x.strokeStyle = OL;
@@ -964,6 +1012,42 @@
     clouds(g, cam * 0.12 + CV.t * 0.15, 60, 0.45);
     skyline(g, cam * 0.2, '#B5ADE8', null, 150, 250, 210, 21);
     skyline(g, cam * 0.45, '#8E8AD2', 'rgba(255,233,160,.85)', 128, 130, 200, 41);
+  }
+  function peaks(g, off, slot, baseY, hMin, hVar, col, cap, seed) {
+    const i0 = Math.floor(off / slot);
+    for (let k = -2; k < W / slot + 2; k++) {
+      const i = i0 + k, x = i * slot - off + hsh(i, seed) * slot * 0.4, h = hMin + hsh(i, seed + 1) * hVar, w = h * (0.75 + hsh(i, seed + 2) * 0.3);
+      g.fillStyle = col; g.beginPath(); g.moveTo(x - w, baseY); g.lineTo(x, baseY - h); g.lineTo(x + w, baseY); g.closePath(); g.fill();
+      const t = 0.3, sx = w * t, sy = baseY - h + h * t;   // 꼭대기 눈
+      g.fillStyle = cap; g.beginPath(); g.moveTo(x, baseY - h); g.lineTo(x + sx, sy); g.lineTo(x + sx * 0.45, sy - 12); g.lineTo(x, sy + 6); g.lineTo(x - sx * 0.5, sy - 10); g.lineTo(x - sx, sy); g.closePath(); g.fill();
+    }
+  }
+  function flakes(g, cam, n, depth, size, alpha, seed) {
+    g.fillStyle = 'rgba(255,255,255,' + alpha + ')';
+    for (let i = 0; i < n; i++) {
+      const sp = 0.6 + hsh(i, seed) * 0.9, y = (hsh(i, seed + 1) * H + CV.t * sp * depth * 1.6) % (H + 20) - 10;
+      const x = ((hsh(i, seed + 2) * (W + 80) - cam * depth * 0.5 + Math.sin(CV.t * 0.02 + i) * 14) % (W + 80) + W + 80) % (W + 80) - 40;
+      g.beginPath(); g.arc(x, y, size * (0.6 + hsh(i, seed + 3) * 0.8), 0, TAU); g.fill();
+    }
+  }
+  function bgSnow(g, cam) {
+    sky(g, '#8FBDF2', '#EAF6FF');
+    g.fillStyle = 'rgba(255,252,235,.95)'; ell(g, 250 - cam * 0.03, 150, 54, 54); g.fill();
+    clouds(g, cam * 0.12 + CV.t * 0.12, 70, 0.7);
+    peaks(g, cam * 0.14, 330, 620, 300, 150, '#B9D3F2', '#FFFFFF', 61);
+    peaks(g, cam * 0.28, 250, 640, 170, 110, '#9DBFE8', '#F3FAFF', 71);
+    flakes(g, cam, 40, 0.5, 2.6, 0.75, 81);
+    const off = cam * 0.45, gap = 150, i0 = Math.floor(off / gap);   // 눈 덮인 전나무
+    for (let k = -1; k < W / gap + 2; k++) {
+      const i = i0 + k, x = i * gap - off + hsh(i, 7) * 70, h = 120 + hsh(i, 9) * 90, by = 610;
+      g.fillStyle = '#A98A72'; g.fillRect(x - 6, by - h * 0.3, 12, h * 0.3);
+      for (let j = 0; j < 3; j++) {
+        const ty = by - h * 0.26 - j * h * 0.22, w = 50 - j * 11;
+        g.fillStyle = '#7FBFA6'; g.beginPath(); g.moveTo(x - w, ty); g.lineTo(x, ty - h * 0.34); g.lineTo(x + w, ty); g.closePath(); g.fill();
+        g.fillStyle = '#F6FBFF'; g.beginPath(); g.moveTo(x - w * 0.5, ty - h * 0.17); g.lineTo(x, ty - h * 0.34); g.lineTo(x + w * 0.5, ty - h * 0.17); g.lineTo(x + w * 0.2, ty - h * 0.2); g.lineTo(x, ty - h * 0.14); g.lineTo(x - w * 0.22, ty - h * 0.2); g.closePath(); g.fill();
+      }
+    }
+    hills(g, cam * 0.55, 540, '#D9E9F9', 26, 190);   // 눈밭은 살짝 푸르게: 낭떠러지가 땅처럼 보이지 않게
   }
   function coopStart(m) {
     clearTimeout(introTimer); clearTimeout(finalTimer);
@@ -1042,15 +1126,24 @@
     const mv = CV.vis[Net.id];
     if (mv) { const tx = clamp(mv.x + PW / 2 - W / 2, 0, L.w * T - W); CV.cam += (tx - CV.cam) * 0.14; }
     const cam = Math.round(CV.cam);
-    const city = L.theme === 'city', WD = Coop.WORLDS[L.world] || Coop.WORLDS[0], tag = (L.world + 1) + '-' + (L.no + 1);
-    if (city) bgCity(g, cam); else bgForest(g, cam);
+    const city = L.theme === 'city', snow = L.theme === 'snow', WD = Coop.WORLDS[L.world] || Coop.WORLDS[0], tag = (L.world + 1) + '-' + (L.no + 1);
+    if (city) bgCity(g, cam); else if (snow) bgSnow(g, cam); else bgForest(g, cam);
     // 승강기 · 곤돌라 줄 (지형 뒤에 그린다)
     if (s) L.ents.forEach((e, i) => {
       const v = CV.ve[i]; if (e.k !== 'lift' || !v) return;
       const x = v.x - cam, vert = e.y0 !== e.y1;
-      if (!city && !vert) return;   // 숲의 뗏목은 물에 떠서 간다
-      g.strokeStyle = city ? '#4A5578' : '#5DAA4A'; g.lineWidth = city ? 4 : 5; g.lineCap = 'round';
-      if (vert) { g.beginPath(); g.moveTo(x + 10, v.y); g.lineTo(x + 10, 0); g.moveTo(x + e.w - 10, v.y); g.lineTo(x + e.w - 10, 0); g.stroke(); }
+      if (!city && !vert) return;   // 숲의 뗏목 · 설산의 얼음배는 물에 떠서 간다
+      g.strokeStyle = city ? '#4A5578' : snow ? '#5E7FA6' : '#5DAA4A'; g.lineWidth = city ? 4 : 5; g.lineCap = 'round';
+      if (snow && e.x0 !== e.x1) {     // 케이블카: 비스듬한 줄을 따라 오르내린다
+        const up = 170, ax = e.x0 + e.w / 2 - cam, ay = e.y0 - up, bx = e.x1 + e.w / 2 - cam, by = e.y1 - up, len = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / len, uy = (by - ay) / len;
+        const px0 = ax - ux * 70, py0 = ay - uy * 70, px1 = bx + ux * 70, py1 = by + uy * 70;
+        g.fillStyle = '#6F93B8'; g.strokeStyle = OL; g.lineWidth = 4;
+        for (const [qx, qy] of [[px0, py0], [px1, py1]]) { g.beginPath(); g.moveTo(qx - 9, H); g.lineTo(qx - 5, qy - 4); g.lineTo(qx + 5, qy - 4); g.lineTo(qx + 9, H); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#FF6B6B'; rr(g, qx - 15, qy - 14, 30, 12, 5); g.fill(); g.stroke(); g.fillStyle = '#6F93B8'; }
+        g.strokeStyle = '#4A6588'; g.lineWidth = 5; g.beginPath(); g.moveTo(px0, py0); g.lineTo(px1, py1); g.stroke();
+        const gx = x + e.w / 2, gy = v.y - up;
+        g.lineWidth = 4; g.beginPath(); g.moveTo(x + 12, v.y); g.lineTo(gx, gy); g.lineTo(x + e.w - 12, v.y); g.stroke();
+        g.fillStyle = '#FFD93B'; g.strokeStyle = OL; g.lineWidth = 3; ell(g, gx, gy, 9, 9); g.fill(); g.stroke();
+      } else if (vert) { g.beginPath(); g.moveTo(x + 10, v.y); g.lineTo(x + 10, 0); g.moveTo(x + e.w - 10, v.y); g.lineTo(x + e.w - 10, 0); g.stroke(); }
       else {
         const ry = e.y0 - 190, rx0 = e.x0 - cam - 30, rx1 = e.x1 + e.w - cam + 30;
         g.lineWidth = 6; g.beginPath(); g.moveTo(rx0, ry); g.lineTo(rx1, ry); g.stroke();
@@ -1067,12 +1160,18 @@
       g.lineWidth = 4; g.strokeStyle = OL; g.lineJoin = 'round';
       if (e.k === 'plate') {
         const x = e.x - cam, y = e.y + 8;
-        g.fillStyle = city ? '#5C6686' : '#8D5A36'; rr(g, x - 2, y - 6, e.w + 4, 8, 3); g.fill(); g.stroke();
+        g.fillStyle = city ? '#5C6686' : snow ? '#6F93B8' : '#8D5A36'; rr(g, x - 2, y - 6, e.w + 4, 8, 3); g.fill(); g.stroke();
         g.fillStyle = d ? '#2fd16b' : '#FF5D5D'; rr(g, x + 5, y - (d ? 9 : 16), e.w - 10, d ? 5 : 12, 4); g.fill(); g.stroke();
       } else if (e.k === 'gate') {
         const x = e.x - cam, h = e.H * (1 - d / 20);
-        g.fillStyle = city ? '#4A5578' : '#8D5A36'; rr(g, x - 4, e.y - 8, e.w + 8, 14, 5); g.fill(); g.stroke();
-        if (h > 2 && city) {          // 셔터
+        g.fillStyle = city ? '#4A5578' : snow ? '#6F93B8' : '#8D5A36'; rr(g, x - 4, e.y - 8, e.w + 8, 14, 5); g.fill(); g.stroke();
+        if (h > 2 && snow) {          // 얼음 벽
+          g.fillStyle = '#BEE6FF'; rr(g, x + 3, e.y, e.w - 6, h, 6); g.fill(); g.stroke();
+          g.save(); g.beginPath(); g.rect(x + 5, e.y + 2, e.w - 10, Math.max(0, h - 4)); g.clip();
+          g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 4; g.lineCap = 'round';
+          for (let yy = e.y + 10; yy < e.y + h + 20; yy += 34) { g.beginPath(); g.moveTo(x + 12, yy + 16); g.lineTo(x + 26, yy); g.moveTo(x + 24, yy + 22); g.lineTo(x + 34, yy + 10); g.stroke(); }
+          g.restore(); g.strokeStyle = OL; g.lineWidth = 4; g.lineCap = 'butt';
+        } else if (h > 2 && city) {   // 셔터
           g.fillStyle = '#BCC5D8'; rr(g, x + 4, e.y, e.w - 8, h, 4); g.fill(); g.stroke();
           g.fillStyle = 'rgba(59,42,74,.26)'; for (let yy = e.y + 9; yy < e.y + h - 12; yy += 12) g.fillRect(x + 7, yy, e.w - 14, 3);
           if (h > 16) { g.fillStyle = '#FFD93B'; g.fillRect(x + 6, e.y + h - 11, e.w - 12, 8); g.fillStyle = OL; for (let xx = x + 8; xx < x + e.w - 12; xx += 12) g.fillRect(xx, e.y + h - 11, 6, 8); }
@@ -1084,7 +1183,13 @@
         }
       } else if (e.k === 'box' && v) {
         const x = v.x - cam, y = v.y;
-        if (city) {                   // 택배 상자
+        if (snow) {                   // 얼음 블록
+          g.fillStyle = '#BFE6FF'; rr(g, x, y, e.w, e.h, 10); g.fill(); g.stroke();
+          g.fillStyle = '#DFF4FF'; rr(g, x + 10, y + 16, e.w - 20, e.h - 28, 6); g.fill();
+          g.strokeStyle = '#fff'; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + 20, y + 52); g.lineTo(x + 42, y + 28); g.moveTo(x + 36, y + 62); g.lineTo(x + 48, y + 49); g.stroke();
+          g.strokeStyle = OL; g.lineWidth = 3; g.lineCap = 'butt'; g.fillStyle = '#fff';
+          g.beginPath(); g.moveTo(x + 2, y + 8); g.lineTo(x + 2, y + 2); g.lineTo(x + e.w - 2, y + 2); g.lineTo(x + e.w - 2, y + 8); g.arc(x + e.w - 16, y + 8, 14, 0, Math.PI); g.arc(x + e.w / 2, y + 8, 18, 0, Math.PI); g.arc(x + 16, y + 8, 14, 0, Math.PI); g.closePath(); g.fill(); g.stroke();
+        } else if (city) {            // 택배 상자
           g.fillStyle = '#E6BC84'; rr(g, x, y, e.w, e.h, 8); g.fill(); g.stroke();
           g.fillStyle = '#F7E6BC'; g.fillRect(x + e.w / 2 - 11, y + 2, 22, e.h - 4); g.fillStyle = 'rgba(59,42,74,.18)'; g.fillRect(x + e.w / 2 - 11, y + 2, 2, e.h - 4); g.fillRect(x + e.w / 2 + 9, y + 2, 2, e.h - 4);
           g.fillStyle = '#fff'; g.lineWidth = 2.5; rr(g, x + e.w - 36, y + e.h - 30, 28, 20, 3); g.fill(); g.stroke();
@@ -1101,7 +1206,18 @@
         txt(g, d[2] + ' / ' + d[3] + '명', x + e.w / 2, y - 23, 20, OL, 'center');
       } else if (e.k === 'lift' && v) {
         const x = v.x - cam, y = v.y, ok = d[2] >= d[3];
-        if (city) {                   // 곤돌라 · 승강기 (철판)
+        if (snow && e.y0 === e.y1) {  // 얼음배 (물에 뜬 얼음판)
+          g.fillStyle = '#A9D6F5'; rr(g, x, y + 2, e.w, e.h, 9); g.fill(); g.stroke();
+          g.fillStyle = '#fff'; rr(g, x, y - 2, e.w, 13, 6); g.fill(); g.stroke();
+          g.fillStyle = 'rgba(255,255,255,.7)'; for (let xx = 22; xx < e.w - 16; xx += 44) g.fillRect(x + xx, y + 14, 14, 3);
+        } else if (snow && e.x0 !== e.x1) {   // 케이블카 바닥
+          g.fillStyle = '#FF7B6B'; rr(g, x, y, e.w, e.h, 8); g.fill(); g.stroke();
+          g.fillStyle = '#fff'; g.fillRect(x + 6, y + 7, e.w - 12, 5);
+          g.fillStyle = '#FFD93B'; ell(g, x + 12, y, 6, 6); g.fill(); g.lineWidth = 3; g.stroke(); ell(g, x + e.w - 12, y, 6, 6); g.fill(); g.stroke(); g.lineWidth = 4;
+        } else if (snow) {            // 얼음 승강기
+          g.fillStyle = '#A9D6F5'; rr(g, x, y, e.w, e.h, 7); g.fill(); g.stroke();
+          g.fillStyle = '#fff'; rr(g, x + 3, y - 3, e.w - 6, 9, 4); g.fill(); g.lineWidth = 3; g.stroke(); g.lineWidth = 4;
+        } else if (city) {            // 곤돌라 · 승강기 (철판)
           g.fillStyle = '#FFD93B'; rr(g, x, y, e.w, e.h, 8); g.fill(); g.stroke();
           g.fillStyle = OL; for (let xx = 14; xx < e.w - 10; xx += 30) { g.beginPath(); g.moveTo(x + xx, y + 3); g.lineTo(x + xx + 10, y + 3); g.lineTo(x + xx + 2, y + e.h - 3); g.lineTo(x + xx - 8, y + e.h - 3); g.closePath(); g.fill(); }
         } else if (e.y0 === e.y1) {   // 통나무 뗏목
@@ -1117,14 +1233,16 @@
         txt(g, d[2] + ' / ' + d[3] + '명', x + e.w / 2, y + e.h + 22, 20, OL, 'center');
       } else if (e.k === 'door') {
         const x = e.x - cam, y = e.y, open = d[0];
-        g.fillStyle = city ? '#4A5578' : '#8D5A36'; rr(g, x - 8, y - 10, e.w + 16, e.h + 10, 12); g.fill(); g.stroke();
-        g.fillStyle = open ? '#2a1f38' : city ? '#8FD0E8' : '#C98B5E'; rr(g, x, y, e.w, e.h, 8); g.fill(); g.stroke();
+        g.fillStyle = city ? '#4A5578' : snow ? '#6F93B8' : '#8D5A36'; rr(g, x - 8, y - 10, e.w + 16, e.h + 10, 12); g.fill(); g.stroke();
+        if (snow) { g.fillStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - 9, y - 6); g.lineTo(x - 9, y - 12); g.arc(x + 4, y - 12, 12, Math.PI, 0); g.arc(x + e.w / 2, y - 14, 14, Math.PI, 0); g.arc(x + e.w - 4, y - 12, 12, Math.PI, 0); g.lineTo(x + e.w + 9, y - 6); g.closePath(); g.fill(); g.stroke(); g.lineWidth = 4; }
+        g.fillStyle = open ? '#2a1f38' : city ? '#8FD0E8' : snow ? '#F0A35E' : '#C98B5E'; rr(g, x, y, e.w, e.h, 8); g.fill(); g.stroke();
         if (city && !open) { g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.moveTo(x + 8, y + 34); g.lineTo(x + 26, y + 10); g.lineTo(x + 34, y + 10); g.lineTo(x + 8, y + 46); g.closePath(); g.fill(); }
         if (open) { g.fillStyle = 'rgba(255,217,59,.35)'; g.fillRect(x + 6, y + 8, e.w - 12, e.h - 10); star(g, x + e.w / 2, y + 30, 10 + Math.sin(CV.t * 0.1) * 2, '#FFD93B', CV.t * 0.03); }
         else { g.fillStyle = '#FFD93B'; ell(g, x + e.w / 2, y + 50, 9, 9); g.fill(); g.lineWidth = 3; g.stroke(); g.fillStyle = OL; ell(g, x + e.w / 2, y + 50, 3, 3); g.fill(); g.fillRect(x + e.w / 2 - 2, y + 50, 4, 9); }
         const act = s.p.length;
-        g.fillStyle = '#fff'; rr(g, x + e.w / 2 - 44, y - 48, 88, 30, 13); g.fill(); g.lineWidth = 3; g.stroke();
-        txt(g, '🚪 ' + d[1] + ' / ' + act, x + e.w / 2, y - 32, 19, OL, 'center');
+        const hi = y - 48 < 70, lx = hi ? x - 58 : x + e.w / 2, ly = hi ? y + 8 : y - 48;   // 문이 화면 맨 위에 있으면 위쪽 버튼에 가리지 않게 문 왼쪽에 적는다
+        g.fillStyle = '#fff'; rr(g, lx - 44, ly, 88, 30, 13); g.fill(); g.lineWidth = 3; g.stroke();
+        txt(g, '🚪 ' + d[1] + ' / ' + act, lx, ly + 16, 19, OL, 'center');
       }
     });
     // 친구들 → 나 (내 캐릭터가 맨 앞)
@@ -1140,6 +1258,7 @@
       }
       L.ents.forEach((e, i) => { if (e.k === 'key' && !s.e[i][3] && CV.ve[i]) drawKey(g, CV.ve[i].x - cam, CV.ve[i].y + (s.e[i][2] ? 0 : Math.sin(CV.t * 0.1) * 4)); });
     }
+    if (snow) flakes(g, cam, 26, 1, 3.2, 0.85, 91);   // 앞에 날리는 눈
     FX.draw(g);
     // 화면 밖 친구 표시
     if (s && mv) for (const q of s.p) {
