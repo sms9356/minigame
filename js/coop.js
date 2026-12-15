@@ -27,6 +27,10 @@
   const stone = (L, tx, wt, ty) => L.ents.push({ k: 'lift', solid: true, x: tx * T, y: (ty == null ? GROUND : ty) * T, w: wt * T, h: 20, x0: tx * T, y0: (ty == null ? GROUND : ty) * T, x1: tx * T, y1: ((ty == null ? GROUND : ty) + 1) * T, need: 'cap', sp: 0.25, cnt: 0, rq: 1 });
   // 용암 못: 땅 높이 바로 아래가 용암이라, 발이 반 칸(24px)만 잠겨도 아이쿠. 돌과 돌배는 용암 위로 살짝 떠 있다
   const lava = (L, x0, x1) => fill(L, x0, GROUND, x1, GROUND, 2);
+  // 사라지는 구름: 누가 밟고 있는 시간이 life틱을 넘으면 사라졌다가 back틱 뒤에 다시 생긴다. 아무도 없으면 금방 원래대로 돌아온다
+  const cloud = (L, tx, ty, wt) => L.ents.push({ k: 'cloud', solid: true, x: tx * T, y: ty * T, w: wt * T, h: 24, H: 24, life: 75, t: 0, gone: 0, back: 150 });
+  // 바람 기둥: 안에 들어가면 둥실 떠오른다 (꼭대기 ty0 높이에서 머문다). need · alt 발판이 있으면 밟는 동안만 분다 (문과 같은 규칙)
+  const wind = (L, tx, ty0, wt, ty1, need, alt) => L.ents.push({ k: 'wind', x: tx * T, y: ty0 * T, w: wt * T, h: (ty1 - ty0) * T, need: need || [], alt: alt || [], on: !(need && need.length) && !(alt && alt.length) });
   const cp = (L, tx, ty) => L.cps.push({ x: tx * T, y: (ty == null ? GROUND : ty) * T - PH });
 
   const gap = (L, x0, x1, y0) => fill(L, x0, y0 == null ? GROUND : y0, x1, ROWS - 1, 0);   // 건물 사이 낭떠러지 (떨어지면 아이쿠)
@@ -38,7 +42,7 @@
   const capOf = n => n <= 3 ? 1 : n <= 6 ? 2 : n <= 9 ? 3 : 4;     // 용암 돌 하나에 탈 수 있는 인원
 
   // 테마: 스테이지를 앞에서부터 n개씩 묶는다
-  const WORLDS = [{ id: 'forest', name: '숲', icon: '🌲', n: 5 }, { id: 'city', name: '도시', icon: '🏙️', n: 5 }, { id: 'snow', name: '설산', icon: '❄️', n: 5 }, { id: 'volcano', name: '화산', icon: '🌋', n: 5 }];
+  const WORLDS = [{ id: 'forest', name: '숲', icon: '🌲', n: 5 }, { id: 'city', name: '도시', icon: '🏙️', n: 5 }, { id: 'snow', name: '설산', icon: '❄️', n: 5 }, { id: 'volcano', name: '화산', icon: '🌋', n: 5 }, { id: 'sky', name: '하늘', icon: '☁️', n: 5 }];
 
   const STAGES = [
     // ── 1테마: 숲 ──
@@ -274,6 +278,57 @@
       door(L, t0 + 7, 4); cp(L, 17); cp(L, q + 1); cp(L, c + 1, 7); cp(L, c + 10, 7); cp(L, t0 + 1, 4);
       return L;
     },
+    // ── 5테마: 하늘 (사라지는 구름 · 바람 기둥 · 열기구) ──
+    n => {
+      const L = base(60, '사라지는 구름', '구름을 밟고 있으면 조금 뒤에 사라져요(잠시 뒤 다시 생겨요). 한 명씩 폴짝폴짝 얼른 건너요!');
+      gap(L, 12, 29); cloud(L, 14, 12, 2); cloud(L, 18, 11, 2); cloud(L, 22, 12, 2); cloud(L, 26, 11, 2);
+      fill(L, 33, 9, 35, 9, 1); key(L, 34, 8);                      // 구름섬 위 열쇠 (친구 머리를 밟고)
+      gap(L, 38, 47); cloud(L, 40, 12, 2); cloud(L, 44, 11, 2);
+      door(L, 54); cp(L, 31); cp(L, 49);
+      return L;
+    },
+    n => {
+      const L = base(56, '바람 타고 위로', '바람 기둥에 들어가면 둥실 떠올라요. 높이 떠오르면 옆으로 걸어서 올라서요!');
+      wind(L, 16, 5, 3, 12); fill(L, 19, 6, 28, 11, 1);            // 바람 타고 구름 언덕으로
+      fill(L, 23, 3, 25, 3, 1); key(L, 24, 2);                      // 열쇠 구름판 (친구 머리를 밟고)
+      gap(L, 34, 35);
+      wind(L, 41, 2, 2, 12); fill(L, 43, 3, 55, 11, 1);             // 높은 바람 기둥 → 높은 구름 언덕
+      door(L, 50, 3); cp(L, 20, 6); cp(L, 30); cp(L, 44, 3);
+      return L;
+    },
+    n => {
+      const L = base(60, '바람개비 스위치', '발판을 밟고 있는 동안만 바람개비가 돌아요. 먼저 올라간 친구가 위쪽 발판을 밟아 주면 마지막 친구도 올라와요!');
+      plate(L, 12, 'a'); wind(L, 16, 4, 3, 12, ['a'], ['b']);
+      fill(L, 19, 5, 32, 11, 1); plate(L, 21, 'b', 5);
+      fill(L, 27, 2, 29, 2, 1); key(L, 28, 1);
+      gap(L, 33, 46); cloud(L, 35, 6, 2); cloud(L, 39, 7, 2); cloud(L, 43, 7, 2);
+      fill(L, 47, 7, 59, 11, 1);
+      door(L, 54, 7); cp(L, 20, 5); cp(L, 48, 7);
+      return L;
+    },
+    n => {
+      const w1 = rideW(n, 5), p1 = 20 + w1;                          // 열기구가 넓어진 만큼 뒤쪽을 민다
+      const L = base(p1 + 42, '열기구 여행', '열기구는 아직 못 탄 친구가 모두 타야 떠올라요. 높은 열쇠는 친구가 발판을 밟아 바람개비를 돌려 줘야 올라갈 수 있어요!');
+      gap(L, 13, p1 - 1); lift(L, 13, 12, w1, 20, 7, 'all', 1.8);   // 비스듬히 떠오르는 열기구
+      fill(L, p1, 7, p1 + 13, 11, 1);                               // 구름섬
+      plate(L, p1 + 2, 'a', 7); wind(L, p1 + 5, 2, 2, 7, ['a'], []); fill(L, p1 + 7, 3, p1 + 8, 3, 1); key(L, p1 + 8, 2);   // 바람으로만 올라가는 높은 열쇠 구름판 (밑으로는 걸어서 지나간다)
+      gap(L, p1 + 14, p1 + 27); cloud(L, p1 + 16, 8, 2); cloud(L, p1 + 20, 9, 2); cloud(L, p1 + 24, 10, 2);   // 내려가는 구름 계단
+      door(L, p1 + 35); cp(L, p1 + 1, 7); cp(L, p1 + 29);
+      return L;
+    },
+    n => {
+      const w = rideW(n, 5), ht = n >= 3 ? 4 : 3, c = 30, t0 = c + 29 + w;
+      const L = base(t0 + 14, '구름 성 꼭대기', '구름 · 바람개비 · 탑 쌓기 · 열기구까지! 배운 걸 모두 써서 구름 성 꼭대기 문으로!');
+      gap(L, 11, 20); cloud(L, 13, 12, 2); cloud(L, 17, 11, 2);
+      plate(L, 24, 'a'); wind(L, 27, 5, 3, 12, ['a'], ['b']);
+      fill(L, c, 6, t0 + 13, 11, 1); plate(L, c + 2, 'b', 6);        // 구름 성
+      fill(L, c + 8, 6 - ht, c + 10, 6 - ht, 1); key(L, c + 9, 5 - ht);   // 열쇠 구름판 (3명부터는 한 칸 더 높다)
+      gap(L, c + 13, c + 22, 6); cloud(L, c + 15, 6, 2); cloud(L, c + 19, 6, 2);   // 성 가운데 낭떠러지
+      fill(L, c + 25, 6, c + 24 + w, 6, 0); lift(L, c + 25, 6, w, c + 29, 4, 'all', 1.8);   // 꼭대기로 가는 열기구
+      fill(L, t0, 4, t0 + 13, 5, 1);                                // 성 꼭대기
+      door(L, t0 + 7, 4); cp(L, 21); cp(L, c + 1, 6); cp(L, c + 24, 6); cp(L, t0 + 1, 4);
+      return L;
+    },
   ];
   function worldOf(stage) { let s = stage; for (let w = 0; w < WORLDS.length; w++) { if (s < WORLDS[w].n) return { w, no: s }; s -= WORLDS[w].n; } return { w: WORLDS.length - 1, no: s }; }
   function build(stage, n) {
@@ -428,6 +483,7 @@
       }
       e.h = e.H * (1 - e.open);
     }
+    for (const e of ents) if (e.k === 'wind' && (e.need.length || e.alt.length)) e.on = (e.need.length && e.need.every(id => on[id])) || e.alt.some(id => on[id]);
     // 승강기 · 뗏목
     for (const e of ents) if (e.k === 'lift') {
       e.cnt = sim.players.filter(p => alive(p) && rides(p, e)).length;
@@ -454,6 +510,18 @@
         const r = { x: e.x, y: e.y + dy, w: e.w, h: e.h };
         if (!sim.players.some(p => alive(p) && overlap(p, r) && p.y + p.h > e.y + e.h)) { e.y += dy; carry(sim, e, 0, dy); }
       }
+    }
+    // 사라지는 구름
+    for (const e of ents) if (e.k === 'cloud') {
+      if (e.gone > 0) {
+        if (--e.gone === 0) {   // 다시 생길 자리에 친구가 있으면 비킬 때까지 기다린다
+          const r = { x: e.x, y: e.y, w: e.w, h: e.H };
+          if (sim.players.some(p => alive(p) && overlap(p, r))) e.gone = 1; else { e.h = e.H; e.t = 0; }
+        }
+        continue;
+      }
+      if (sim.players.some(p => alive(p) && rides(p, e))) { if (++e.t >= e.life) { e.gone = e.back; e.h = 0; sim.ev.push('poof'); } }
+      else e.t = Math.max(0, e.t - 3);
     }
     // 상자
     for (const e of ents) if (e.k === 'box') {
@@ -489,7 +557,9 @@
       p.jprev = p.inp.j;
       if (p.ground) p.coy = 6; else if (p.coy > 0) p.coy--;
       if (p.jbuf > 0 && p.coy > 0) { p.vy = -JUMP; p.jbuf = 0; p.coy = 0; sim.ev.push('jump:' + p.id); }
-      p.vy = Math.min(p.vy + GRAV, MAXFALL);
+      const pc = p.x + p.w / 2, wd = ents.find(e => e.k === 'wind' && e.on && pc > e.x + 4 && pc < e.x + e.w - 4 && p.y + p.h > e.y && p.y < e.y + e.h);
+      // 바람 기둥 안에서는 둥실 떠오른다 (꼭대기에 가까울수록 천천히: 거기서 둥둥 머문다)
+      p.vy = wd ? Math.max(p.vy - 0.9, -Math.min(7, 1.5 + (p.y + p.h - wd.y) / 8)) : Math.min(p.vy + GRAV, MAXFALL);
       if (dir) { const mx = moveX(sim, p, dir * SPEED); if (mx) carry(sim, p, mx, 0); }
       p.ground = null;
       const r = moveY(sim, p, p.vy);
@@ -529,6 +599,8 @@
         case 'key': return [Math.round(o.x), Math.round(o.y), o.holder, o.used ? 1 : 0];
         case 'door': return [o.open ? 1 : 0, o.cnt];
         case 'vent': return o.st;
+        case 'cloud': return o.gone ? 0 : 1 + Math.min(9, Math.floor(o.t * 10 / o.life));
+        case 'wind': return o.on ? 1 : 0;
       }
       return 0;
     });
