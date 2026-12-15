@@ -6,6 +6,9 @@
   'use strict';
   const T = 48, PW = 38, PH = 44, GRAV = 0.7, JUMP = 13.2, SPEED = 4.2, MAXFALL = 15, ROWS = 15, GROUND = 12;
   const LGRAV = 0.3, LJUMP = 10.4, LMAX = 6;   // 저중력: 뛰면 더 높이(약 3.7칸) · 더 멀리(약 6칸) 날고, 천천히 떨어진다
+  const JB = 13.5, JBH = 18.5;                 // 젤리: 그냥 밟으면 점프만큼(약 2.5칸), 점프를 누르고 있으면 약 4.8칸 튀어 오른다
+  const BELT = 5.5, BOXBELT = 2;               // 초콜릿 컨베이어: 걷기(4.2)보다 빨라서 거슬러 못 간다. 타고 뛰면 그 빠르기 그대로 날아간다
+  const GSPEED = 0.45, GJUMP = 9.5;            // 캐러멜 늪: 느릿느릿, 점프는 한 칸 남짓
 
   // ── 스테이지 만들기 ──
   function base(w, name, hint) {
@@ -39,6 +42,14 @@
   const tele = (L, tx, ty, ox, oy, need, alt) => L.ents.push({ k: 'tele', x: tx * T, y: (ty - 2) * T, w: T, h: 2 * T, ox: ox * T, oy: (oy - 2) * T, need: need || [], alt: alt || [], on: !(need && need.length) && !(alt && alt.length) });
   // 왕복 우주선: 누가 타든 말든 (x0,y0) ↔ (x1,y1)을 오가고, 양 끝에서 pause틱 쉰다
   const shuttle = (L, tx, ty, wt, tx1, ty1, sp, pause) => L.ents.push({ k: 'lift', solid: true, x: tx * T, y: ty * T, w: wt * T, h: 20, x0: tx * T, y0: ty * T, x1: tx1 * T, y1: ty1 * T, need: 'auto', sp, cnt: 0, rq: 0, go: false, hw: 0, pause: pause || 100 });
+  // 젤리 트램펄린: (tx ~ tx+wt-1, ty) 칸이 말랑한 젤리. 밟으면 퐁 튀어 오른다 (그 위에 서 있을 수는 없다)
+  const jelly = (L, tx, wt, ty) => { const y = ty == null ? GROUND : ty; fill(L, tx, y, tx + wt - 1, y, 0); L.ents.push({ k: 'jelly', solid: true, x: tx * T, y: y * T, w: wt * T, h: T, sq: 0 }); };
+  // 초콜릿 컨베이어: (tx ~, ty 바닥) 위에 선 친구와 상자를 dir 쪽으로 실어 간다. need · alt 발판을 밟는 동안 반대로 돈다 (문과 같은 규칙)
+  const belt = (L, tx, wt, dir, ty, need, alt) => L.ents.push({ k: 'belt', x: tx * T, y: (ty == null ? GROUND : ty) * T, w: wt * T, h: 0, dir, need: need || [], alt: alt || [], on: false });
+  // 캐러멜 늪: (tx0 ~ tx1, ty 바닥) 위에 서 있으면 느릿느릿, 점프도 낮다
+  const goo = (L, tx0, tx1, ty) => L.ents.push({ k: 'goo', x: tx0 * T, y: (ty == null ? GROUND : ty) * T, w: (tx1 - tx0 + 1) * T, h: 0 });
+  // 받침대 발판: 바닥(ty)보다 두 칸 위 블록에 놓인 발판. 밟고 있는 친구는 위에 서 있고, 다른 친구들은 그 밑으로 지나간다
+  const perch = (L, tx, id, ty) => { const y = ty == null ? GROUND : ty; fill(L, tx, y - 2, tx, y - 2, 1); plate(L, tx, id, y - 2); };
   const cp = (L, tx, ty) => L.cps.push({ x: tx * T, y: (ty == null ? GROUND : ty) * T - PH });
 
   const gap = (L, x0, x1, y0) => fill(L, x0, y0 == null ? GROUND : y0, x1, ROWS - 1, 0);   // 건물 사이 낭떠러지 (떨어지면 아이쿠)
@@ -51,7 +62,7 @@
   const shipW = n => n <= 4 ? 3 : n <= 8 ? 4 : 5;                  // 왕복 우주선 너비(칸)
 
   // 테마: 스테이지를 앞에서부터 n개씩 묶는다
-  const WORLDS = [{ id: 'forest', name: '숲', icon: '🌲', n: 5 }, { id: 'city', name: '도시', icon: '🏙️', n: 5 }, { id: 'snow', name: '설산', icon: '❄️', n: 5 }, { id: 'volcano', name: '화산', icon: '🌋', n: 5 }, { id: 'sky', name: '하늘', icon: '☁️', n: 5 }, { id: 'space', name: '우주', icon: '🚀', n: 5 }];
+  const WORLDS = [{ id: 'forest', name: '숲', icon: '🌲', n: 5 }, { id: 'city', name: '도시', icon: '🏙️', n: 5 }, { id: 'snow', name: '설산', icon: '❄️', n: 5 }, { id: 'volcano', name: '화산', icon: '🌋', n: 5 }, { id: 'sky', name: '하늘', icon: '☁️', n: 5 }, { id: 'space', name: '우주', icon: '🚀', n: 5 }, { id: 'candy', name: '사탕 나라', icon: '🍭', n: 5 }];
 
   const STAGES = [
     // ── 1테마: 숲 ──
@@ -389,6 +400,55 @@
       door(L, t0 + 5, 8); cp(L, 15); cp(L, 32); cp(L, 50); cp(L, t0 + 1, 8);
       return L;
     },
+    // ── 7테마: 사탕 나라 (젤리 트램펄린 · 초콜릿 컨베이어 · 캐러멜 늪) ──
+    n => {
+      const L = base(60, '말랑말랑 젤리', '젤리를 밟으면 퐁 튀어 올라요. 점프를 누르고 있으면 더 높이! 높은 열쇠는 친구 머리를 밟고 닿아요.');
+      jelly(L, 10, 2); fill(L, 12, 8, 13, 11, 1);                   // 젤리로만 넘는 높은 사탕 벽 (4칸, 젤리는 벽 바로 밑)
+      fill(L, 22, 9, 24, 9, 1); key(L, 23, 8);                       // 친구 머리를 밟고 닿는 열쇠
+      jelly(L, 35, 2); fill(L, 37, 8, 59, 11, 1);                    // 젤리로 올라가는 케이크 언덕
+      door(L, 48, 8); cp(L, 16); cp(L, 39, 8);
+      return L;
+    },
+    n => {
+      const L = base(72, '초콜릿 컨베이어', '컨베이어는 너무 빨라서 거꾸로는 못 가요. 발판을 밟고 있으면 반대로 돌아요. 컨베이어를 타고 달리다 뛰면 아주 멀리 날아가요!');
+      perch(L, 7, 'a'); belt(L, 10, 16, -1, null, ['a'], ['b']); perch(L, 28, 'b');   // 왼쪽으로 도는 컨베이어 (받침대 발판을 밟는 동안 오른쪽으로)
+      fill(L, 34, 9, 36, 9, 1); key(L, 35, 8);
+      belt(L, 38, 10, 1); gap(L, 48, 52);                            // 오른쪽으로 도는 컨베이어 끝의 넓은 구덩이 (타고 달리다 뛰어야 건넌다)
+      door(L, 58); cp(L, 29); cp(L, 36); cp(L, 55);
+      return L;
+    },
+    n => {
+      const L = base(60, '캐러멜 늪', '끈적한 캐러멜 위에서는 느리고 점프도 낮아요. 친구 머리를 밟고 올라가서 발판을 밟아 주면 젤리를 막은 사탕 울타리가 열려요!');
+      goo(L, 7, 22);
+      fill(L, 13, 9, 15, 9, 1); key(L, 14, 8);                       // 캐러멜 위 열쇠판
+      jelly(L, 23, 1); gate(L, 23, 10, 11, ['a'], []);                    // 문으로 막힌 젤리 (위에서 발판을 밟는 동안 열린다)
+      fill(L, 24, 10, 59, 11, 1); perch(L, 27, 'a', 10);            // 캐러멜 밖 높은 땅 (2칸) + 받침대 발판
+      door(L, 46, 10); cp(L, 25, 10);
+      return L;
+    },
+    n => {
+      const L = base(70, '사탕 공장', '두 발판을 함께 밟는 동안 컨베이어가 반대로 돌아요. 사탕 상자를 아래 버튼에 떨어뜨리면 사탕 울타리가 열려요!');
+      fill(L, 13, 5, 13, 7, 1); fill(L, 14, 7, 27, 7, 1);            // 높은 공장 선반 (밑으로 걸어 다니고, 떨어진 상자도 뛰어넘는다) + 왼쪽 기둥
+      belt(L, 14, 14, -1, 7, ['a', 'c']); box(L, 14, 'half', 7);     // 왼쪽으로 도는 컨베이어 위 사탕 상자
+      perch(L, 6, 'a'); perch(L, 31, 'c'); plate(L, 28, 'p'); gate(L, 33, 0, 11, ['p'], []);   // 상자가 버튼에 떨어지면 울타리가 열린다
+      fill(L, 38, 9, 40, 9, 1); key(L, 39, 8);
+      jelly(L, 46, 2); fill(L, 48, 8, 69, 11, 1);                    // 젤리로 올라가는 출구
+      door(L, 55, 8); cp(L, 34); cp(L, 49, 8);
+      return L;
+    },
+    n => {
+      const kr = n >= 3 ? 8 : 9, r0 = 36;
+      const L = base(88, '사탕 성 꼭대기', '젤리 · 탑 쌓기 · 캐러멜 · 컨베이어까지! 배운 걸 모두 써서 사탕 성 꼭대기 문으로!');
+      jelly(L, 8, 2); fill(L, 10, 8, 11, 11, 1);                     // 젤리로 넘는 벽
+      fill(L, 18, kr, 20, kr, 1); key(L, 19, kr - 1);                // 아주 높은 열쇠판 (3명부터는 한 칸 더 높다. 벽 위에서 뛰어도 안 닿게 떨어뜨려 둔다)
+      goo(L, 24, r0 - 2); jelly(L, r0 - 1, 1); gate(L, r0 - 1, 10, 11, ['a'], []);   // 캐러멜 늪 끝의 문 달린 젤리
+      fill(L, r0, 10, 87, 11, 1); perch(L, r0 + 2, 'a', 10);         // 높은 땅 (2칸)
+      perch(L, 42, 'b', 10); belt(L, 44, 12, -1, 10, ['b'], ['c']);  // 거꾸로 도는 컨베이어 (받침대 발판을 밟는 동안 오른쪽으로)
+      gap(L, 56, 60, 10); perch(L, 63, 'c', 10);                     // 컨베이어를 타고 달리다 뛰어야 건너는 구덩이
+      jelly(L, 66, 2, 10); fill(L, 68, 6, 87, 9, 1);                 // 젤리로 올라가는 성 꼭대기
+      door(L, 76, 6); cp(L, 13); cp(L, 22); cp(L, r0 + 1, 10); cp(L, 62, 10); cp(L, 69, 6);
+      return L;
+    },
   ];
   function worldOf(stage) { let s = stage; for (let w = 0; w < WORLDS.length; w++) { if (s < WORLDS[w].n) return { w, no: s }; s -= WORLDS[w].n; } return { w: WORLDS.length - 1, no: s }; }
   function build(stage, n) {
@@ -496,7 +556,7 @@
 
   // ── 시뮬레이션 ──
   function mkPlayer(id, L, i) {
-    return { tp: 0, id, isPlayer: true, x: L.spawn.x + (i % 6) * 10, y: L.spawn.y, w: PW, h: PH, vy: 0, ground: null, face: 1, inp: { l: 0, r: 0, j: 0 }, jprev: 0, jbuf: 0, coy: 0, dead: 0, in: false, cp: -1, mv: 0 };
+    return { tp: 0, bx: 0, id, isPlayer: true, x: L.spawn.x + (i % 6) * 10, y: L.spawn.y, w: PW, h: PH, vy: 0, ground: null, face: 1, inp: { l: 0, r: 0, j: 0 }, jprev: 0, jbuf: 0, coy: 0, dead: 0, in: false, cp: -1, mv: 0 };
   }
   function createSim(stage, ids) {
     const L = build(stage, ids.length);
@@ -543,7 +603,7 @@
       }
       e.h = e.H * (1 - e.open);
     }
-    for (const e of ents) if ((e.k === 'wind' || e.k === 'tele') && (e.need.length || e.alt.length)) e.on = (e.need.length && e.need.every(id => on[id])) || e.alt.some(id => on[id]);
+    for (const e of ents) if ((e.k === 'wind' || e.k === 'tele' || e.k === 'belt') && (e.need.length || e.alt.length)) e.on = (e.need.length && e.need.every(id => on[id])) || e.alt.some(id => on[id]);
     // 승강기 · 뗏목
     for (const e of ents) if (e.k === 'lift') {
       e.cnt = sim.players.filter(p => alive(p) && rides(p, e)).length;
@@ -594,6 +654,8 @@
       e.cnt = Math.max(pr, pl); e.rq = rq;
       const dx = pr >= rq && pl < rq ? 2 : pl >= rq && pr < rq ? -2 : 0;
       if (dx) { const mx = moveX(sim, e, dx); if (mx) carry(sim, e, mx, 0); }
+      const bt = ents.find(b => b.k === 'belt' && Math.abs(e.y + e.h - b.y) < 0.5 && e.x < b.x + b.w && e.x + e.w > b.x);
+      if (bt) { const mx = moveX(sim, e, (bt.on ? -bt.dir : bt.dir) * BOXBELT); if (mx) carry(sim, e, mx, 0); }
       e.vy = Math.min(e.vy + GRAV, MAXFALL);
       if (moveY(sim, e, e.vy).hit) e.vy = 0;
     }
@@ -606,12 +668,13 @@
       else if (!e.per) { e.st = 2; e.age++; }
       else { const c = (sim.tick + e.ph) % e.per; e.st = c < e.dur ? 2 : c >= e.per - 45 ? 1 : 0; e.age = e.st === 2 ? e.age + 1 : 0; }
     }
+    for (const e of ents) if (e.k === 'jelly' && e.sq > 0) e.sq--;
     // 플레이어 (아래쪽부터: 밑에 있는 친구가 먼저 움직여야 위에 탄 친구를 태우고 간다)
     const order = sim.players.slice().sort((a, b) => b.y - a.y);
     for (const p of order) {
       if (p.in) continue;
       if (p.dead) {
-        if (--p.dead === 0) { const c = p.cp >= 0 ? L.cps[p.cp] : L.spawn; p.x = c.x; p.y = c.y; p.vy = 0; p.ground = null; sim.ev.push('re:' + p.id); }
+        if (--p.dead === 0) { const c = p.cp >= 0 ? L.cps[p.cp] : L.spawn; p.x = c.x; p.y = c.y; p.vy = 0; p.bx = 0; p.ground = null; sim.ev.push('re:' + p.id); }
         continue;
       }
       const dir = (p.inp.r ? 1 : 0) - (p.inp.l ? 1 : 0);
@@ -622,15 +685,22 @@
       p.jprev = p.inp.j;
       if (p.ground) p.coy = 6; else if (p.coy > 0) p.coy--;
       const pc = p.x + p.w / 2, lg = ents.some(e => e.k === 'lowg' && pc > e.x && pc < e.x + e.w && p.y + p.h > e.y && p.y < e.y + e.h);
-      if (p.jbuf > 0 && p.coy > 0) { p.vy = lg ? -LJUMP : -JUMP; p.jbuf = 0; p.coy = 0; sim.ev.push('jump:' + p.id); }
+      // 땅을 딛고 있으면 발밑이 컨베이어인지 · 캐러멜인지 본다. 컨베이어에서 뛰면 그 빠르기(bx)를 지닌 채 날아간다
+      const onT = (k, f) => p.ground === 'tile' && ents.find(e => e.k === k && Math.abs(p.y + p.h - e.y) < 0.5 && f(e));
+      const bt = onT('belt', e => p.x < e.x + e.w && p.x + p.w > e.x), gu = onT('goo', e => pc > e.x && pc < e.x + e.w);
+      if (p.ground) p.bx = bt ? (bt.on ? -bt.dir : bt.dir) * BELT : 0;
+      if (p.jbuf > 0 && p.coy > 0) { p.vy = lg ? -LJUMP : gu ? -GJUMP : -JUMP; p.jbuf = 0; p.coy = 0; sim.ev.push('jump:' + p.id); }
       const wd = ents.find(e => e.k === 'wind' && e.on && pc > e.x + 4 && pc < e.x + e.w - 4 && p.y + p.h > e.y && p.y < e.y + e.h);
       // 바람 기둥 안에서는 둥실 떠오른다 (꼭대기에 가까울수록 천천히: 거기서 둥둥 머문다). 저중력에서는 천천히 떨어진다
       p.vy = wd ? Math.max(p.vy - 0.9, -Math.min(7, 1.5 + (p.y + p.h - wd.y) / 8))
         : lg ? (p.vy > LMAX ? Math.max(LMAX, p.vy - 1) : Math.min(p.vy + LGRAV, LMAX)) : Math.min(p.vy + GRAV, MAXFALL);
-      if (dir) { const mx = moveX(sim, p, dir * SPEED); if (mx) carry(sim, p, mx, 0); }
+      if (dir) { const mx = moveX(sim, p, dir * SPEED * (gu ? GSPEED : 1)); if (mx) carry(sim, p, mx, 0); }
+      if (p.bx) { const mx = moveX(sim, p, p.bx); if (mx) carry(sim, p, mx, 0); }
       p.ground = null;
       const r = moveY(sim, p, p.vy);
-      if (r.hit) { if (p.vy > 0) p.ground = r.hit; p.vy = 0; }
+      if (r.hit && p.vy > 0 && r.hit.k === 'jelly') {   // 젤리에 내려앉으면 퐁! (점프를 누르고 있으면 더 높이)
+        p.vy = -(p.inp.j ? JBH : JB); p.coy = 0; p.jbuf = 0; r.hit.sq = 10; sim.ev.push('boing:' + p.id);
+      } else if (r.hit) { if (p.vy > 0) p.ground = r.hit; p.vy = 0; }
       if (p.y > ROWS * T + 120 || tileSpike(L, p) || burnt(L, p)) { kill(sim, p); continue; }
       if (p.ground) for (let i = L.cps.length - 1; i > p.cp; i--) if (p.x >= L.cps[i].x) { p.cp = i; break; }
       if (p.tp > 0) p.tp--;
@@ -638,7 +708,7 @@
         const ox = e.ox + (e.w - p.w) / 2, oy = e.oy + e.h - p.h, r = { x: ox, y: oy, w: p.w, h: p.h };
         if (sim.players.some(q => q !== p && alive(q) && overlap(q, r)) || tileSolid(L, ox, oy, p.w, p.h)) break;   // 나가는 자리가 비면 간다
         for (const q of sim.players) if (q.ground === p) q.ground = null;
-        p.x = ox; p.y = oy; p.vy = 0; p.ground = null; p.tp = 30; sim.ev.push('tele:' + p.id);
+        p.x = ox; p.y = oy; p.vy = 0; p.bx = 0; p.ground = null; p.tp = 30; sim.ev.push('tele:' + p.id);
         break;
       }
       for (const e of ents) {
@@ -675,7 +745,8 @@
         case 'door': return [o.open ? 1 : 0, o.cnt];
         case 'vent': return o.st;
         case 'cloud': return o.gone ? 0 : 1 + Math.min(9, Math.floor(o.t * 10 / o.life));
-        case 'wind': case 'tele': return o.on ? 1 : 0;
+        case 'wind': case 'tele': case 'belt': return o.on ? 1 : 0;
+        case 'jelly': return o.sq > 0 ? 1 : 0;
       }
       return 0;
     });
