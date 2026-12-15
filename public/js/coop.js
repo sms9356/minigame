@@ -5,6 +5,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const T = 48, PW = 38, PH = 44, GRAV = 0.7, JUMP = 13.2, SPEED = 4.2, MAXFALL = 15, ROWS = 15, GROUND = 12;
+  const LGRAV = 0.3, LJUMP = 10.4, LMAX = 6;   // 저중력: 뛰면 더 높이(약 3.7칸) · 더 멀리(약 6칸) 날고, 천천히 떨어진다
 
   // ── 스테이지 만들기 ──
   function base(w, name, hint) {
@@ -31,6 +32,13 @@
   const cloud = (L, tx, ty, wt) => L.ents.push({ k: 'cloud', solid: true, x: tx * T, y: ty * T, w: wt * T, h: 24, H: 24, life: 75, t: 0, gone: 0, back: 150 });
   // 바람 기둥: 안에 들어가면 둥실 떠오른다 (꼭대기 ty0 높이에서 머문다). need · alt 발판이 있으면 밟는 동안만 분다 (문과 같은 규칙)
   const wind = (L, tx, ty0, wt, ty1, need, alt) => L.ents.push({ k: 'wind', x: tx * T, y: ty0 * T, w: wt * T, h: (ty1 - ty0) * T, need: need || [], alt: alt || [], on: !(need && need.length) && !(alt && alt.length) });
+  // 저중력 구역 (tx0~tx1, ty0~ty1 칸): 몸 가운데가 안에 있으면 둥실둥실
+  const lowg = (L, tx0, ty0, tx1, ty1) => L.ents.push({ k: 'lowg', x: tx0 * T, y: ty0 * T, w: (tx1 - tx0 + 1) * T, h: (ty1 - ty0 + 1) * T });
+  // 순간이동 포탈: (tx, ty 바닥) 고리에 들어가면 (ox, oy 바닥) 나가는 고리로. 나가는 자리에 친구가 서 있으면 비킬 때까지 기다린다.
+  // need · alt 발판이 있으면 밟는 동안만 켜진다 (문과 같은 규칙)
+  const tele = (L, tx, ty, ox, oy, need, alt) => L.ents.push({ k: 'tele', x: tx * T, y: (ty - 2) * T, w: T, h: 2 * T, ox: ox * T, oy: (oy - 2) * T, need: need || [], alt: alt || [], on: !(need && need.length) && !(alt && alt.length) });
+  // 왕복 우주선: 누가 타든 말든 (x0,y0) ↔ (x1,y1)을 오가고, 양 끝에서 pause틱 쉰다
+  const shuttle = (L, tx, ty, wt, tx1, ty1, sp, pause) => L.ents.push({ k: 'lift', solid: true, x: tx * T, y: ty * T, w: wt * T, h: 20, x0: tx * T, y0: ty * T, x1: tx1 * T, y1: ty1 * T, need: 'auto', sp, cnt: 0, rq: 0, go: false, hw: 0, pause: pause || 100 });
   const cp = (L, tx, ty) => L.cps.push({ x: tx * T, y: (ty == null ? GROUND : ty) * T - PH });
 
   const gap = (L, x0, x1, y0) => fill(L, x0, y0 == null ? GROUND : y0, x1, ROWS - 1, 0);   // 건물 사이 낭떠러지 (떨어지면 아이쿠)
@@ -40,9 +48,10 @@
   const elevW = n => n <= 5 ? 3 : n <= 8 ? 4 : 5;                  // 승강기 너비(칸)
   const elevNeed = n => n <= 5 ? 2 : n <= 8 ? 3 : 4;               // 승강기에 같이 타야 하는 인원
   const capOf = n => n <= 3 ? 1 : n <= 6 ? 2 : n <= 9 ? 3 : 4;     // 용암 돌 하나에 탈 수 있는 인원
+  const shipW = n => n <= 4 ? 3 : n <= 8 ? 4 : 5;                  // 왕복 우주선 너비(칸)
 
   // 테마: 스테이지를 앞에서부터 n개씩 묶는다
-  const WORLDS = [{ id: 'forest', name: '숲', icon: '🌲', n: 5 }, { id: 'city', name: '도시', icon: '🏙️', n: 5 }, { id: 'snow', name: '설산', icon: '❄️', n: 5 }, { id: 'volcano', name: '화산', icon: '🌋', n: 5 }, { id: 'sky', name: '하늘', icon: '☁️', n: 5 }];
+  const WORLDS = [{ id: 'forest', name: '숲', icon: '🌲', n: 5 }, { id: 'city', name: '도시', icon: '🏙️', n: 5 }, { id: 'snow', name: '설산', icon: '❄️', n: 5 }, { id: 'volcano', name: '화산', icon: '🌋', n: 5 }, { id: 'sky', name: '하늘', icon: '☁️', n: 5 }, { id: 'space', name: '우주', icon: '🚀', n: 5 }];
 
   const STAGES = [
     // ── 1테마: 숲 ──
@@ -329,6 +338,57 @@
       door(L, t0 + 7, 4); cp(L, 21); cp(L, c + 1, 6); cp(L, c + 24, 6); cp(L, t0 + 1, 4);
       return L;
     },
+    // ── 6테마: 우주 (저중력 구역 · 순간이동 포탈 · 왕복 우주선) ──
+    n => {
+      const L = base(60, '둥실둥실 저중력', '보라색 저중력 구역에서는 높이, 멀리 뛸 수 있어요. 넓은 구덩이와 높은 벽도 폴짝!');
+      lowg(L, 8, 0, 27, 11);
+      gap(L, 13, 16);                                               // 저중력이 아니면 못 건너는 구덩이
+      fill(L, 23, 9, 24, 11, 1);                                    // 저중력이 아니면 못 넘는 벽
+      fill(L, 33, 9, 35, 9, 1); key(L, 34, 8);                      // 저중력 밖 열쇠 (친구 머리를 밟고)
+      door(L, 52); cp(L, 18); cp(L, 29);
+      return L;
+    },
+    n => {
+      const L = base(70, '순간이동 포탈', '발판을 밟고 있는 동안 포탈이 켜져요. 먼저 건너간 친구가 건너편 발판을 밟아 주면 마지막 친구도 건너와요!');
+      tele(L, 6, 12, 24, 12, ['a'], ['b']); plate(L, 12, 'a');
+      fill(L, 17, 0, 19, 11, 1); plate(L, 21, 'b');                // 우주 정거장 벽
+      fill(L, 31, 9, 33, 9, 1); key(L, 32, 8);
+      tele(L, 40, 12, 50, 7);                                       // 절벽 위로 가는 포탈 (늘 켜져 있다)
+      fill(L, 44, 7, 69, 11, 1);
+      door(L, 53, 7); cp(L, 22); cp(L, 46, 7);
+      return L;
+    },
+    n => {
+      const sw = shipW(n), L = base(70, '우주 왕복선', '왕복 우주선은 혼자서 오가요. 우주선이 오면 얼른 타고, 끝에 닿으면 얼른 내려요!');
+      gap(L, 11, 24); shuttle(L, 11, 12, sw, 25 - sw, 12, 3, 100);
+      fill(L, 29, 9, 31, 9, 1); key(L, 30, 8);                      // 운석섬 위 열쇠
+      gap(L, 35, 50); shuttle(L, 35, 12, sw, 51 - sw, 8, 3, 100); // 비스듬히 올라가는 우주선
+      fill(L, 51, 8, 69, 11, 1);
+      door(L, 56, 8); cp(L, 26); cp(L, 52, 8);
+      return L;
+    },
+    n => {
+      const sw = shipW(n), kr = n >= 3 ? 7 : 8;
+      const L = base(70, '저중력 탑 쌓기', '저중력에서 탑을 쌓으면 아주 높이 닿아요. 벽 위 발판을 밟고 있으면 아래 문이 열려요!');
+      lowg(L, 11, 0, 33, 11);
+      fill(L, 17, 8, 17, 9, 1); gate(L, 17, 10, 11, ['a'], ['b']); plate(L, 17, 'a', 8); plate(L, 20, 'b');   // 벽 위 발판(또는 건너편 발판) + 밑의 문
+      fill(L, 26, kr, 28, kr, 1); key(L, 27, kr - 1);               // 아주 높은 열쇠판 (3명부터는 한 칸 더 높다)
+      gap(L, 37, 46); shuttle(L, 37, 12, sw, 47 - sw, 12, 3, 100);
+      door(L, 52); cp(L, 21); cp(L, 35); cp(L, 48);
+      return L;
+    },
+    n => {
+      const sw = shipW(n), kr = n >= 3 ? 7 : 8, s0 = 52, t0 = s0 + 12;
+      const L = base(t0 + 22, '우주 정거장', '저중력 · 포탈 · 탑 쌓기 · 왕복 우주선까지! 배운 걸 모두 써서 우주 정거장 문으로!');
+      lowg(L, 5, 0, 16, 11); gap(L, 10, 13);                        // 저중력 구덩이
+      tele(L, 20, 12, 33, 12, ['a'], ['b']); plate(L, 23, 'a');
+      fill(L, 27, 0, 29, 11, 1); plate(L, 31, 'b');                // 포탈로 넘는 벽
+      lowg(L, 36, 0, 48, 11); fill(L, 41, kr, 43, kr, 1); key(L, 42, kr - 1);   // 저중력 탑 쌓기 열쇠
+      gap(L, s0, t0 - 1); shuttle(L, s0, 12, sw, t0 - sw, 8, 3, 100);   // 정거장으로 올라가는 우주선
+      fill(L, t0, 8, t0 + 21, 11, 1);
+      door(L, t0 + 5, 8); cp(L, 15); cp(L, 32); cp(L, 50); cp(L, t0 + 1, 8);
+      return L;
+    },
   ];
   function worldOf(stage) { let s = stage; for (let w = 0; w < WORLDS.length; w++) { if (s < WORLDS[w].n) return { w, no: s }; s -= WORLDS[w].n; } return { w: WORLDS.length - 1, no: s }; }
   function build(stage, n) {
@@ -436,7 +496,7 @@
 
   // ── 시뮬레이션 ──
   function mkPlayer(id, L, i) {
-    return { id, isPlayer: true, x: L.spawn.x + (i % 6) * 10, y: L.spawn.y, w: PW, h: PH, vy: 0, ground: null, face: 1, inp: { l: 0, r: 0, j: 0 }, jprev: 0, jbuf: 0, coy: 0, dead: 0, in: false, cp: -1, mv: 0 };
+    return { tp: 0, id, isPlayer: true, x: L.spawn.x + (i % 6) * 10, y: L.spawn.y, w: PW, h: PH, vy: 0, ground: null, face: 1, inp: { l: 0, r: 0, j: 0 }, jprev: 0, jbuf: 0, coy: 0, dead: 0, in: false, cp: -1, mv: 0 };
   }
   function createSim(stage, ids) {
     const L = build(stage, ids.length);
@@ -483,12 +543,17 @@
       }
       e.h = e.H * (1 - e.open);
     }
-    for (const e of ents) if (e.k === 'wind' && (e.need.length || e.alt.length)) e.on = (e.need.length && e.need.every(id => on[id])) || e.alt.some(id => on[id]);
+    for (const e of ents) if ((e.k === 'wind' || e.k === 'tele') && (e.need.length || e.alt.length)) e.on = (e.need.length && e.need.every(id => on[id])) || e.alt.some(id => on[id]);
     // 승강기 · 뗏목
     for (const e of ents) if (e.k === 'lift') {
       e.cnt = sim.players.filter(p => alive(p) && rides(p, e)).length;
       let fwd, sp;
-      if (e.need === 'cap') {
+      if (e.need === 'auto') {
+        // 왕복 우주선: 끝에 닿으면 pause틱 쉬었다가 돌아간다
+        const at = Math.abs(e.x - (e.go ? e.x1 : e.x0)) < 0.01 && Math.abs(e.y - (e.go ? e.y1 : e.y0)) < 0.01;
+        if (at && ++e.hw >= e.pause) { e.go = !e.go; e.hw = 0; }
+        fwd = e.go; sp = e.sp; e.rq = 0;
+      } else if (e.need === 'cap') {
         // 용암 돌: 정원을 넘으면 넘은 만큼 빨리 가라앉고, 내리면 다시 떠오른다
         e.rq = capOf(sim.players.length);
         const over = Math.min(4, e.cnt - e.rq);
@@ -556,16 +621,26 @@
       if (p.inp.j && !p.jprev) p.jbuf = 7;
       p.jprev = p.inp.j;
       if (p.ground) p.coy = 6; else if (p.coy > 0) p.coy--;
-      if (p.jbuf > 0 && p.coy > 0) { p.vy = -JUMP; p.jbuf = 0; p.coy = 0; sim.ev.push('jump:' + p.id); }
-      const pc = p.x + p.w / 2, wd = ents.find(e => e.k === 'wind' && e.on && pc > e.x + 4 && pc < e.x + e.w - 4 && p.y + p.h > e.y && p.y < e.y + e.h);
-      // 바람 기둥 안에서는 둥실 떠오른다 (꼭대기에 가까울수록 천천히: 거기서 둥둥 머문다)
-      p.vy = wd ? Math.max(p.vy - 0.9, -Math.min(7, 1.5 + (p.y + p.h - wd.y) / 8)) : Math.min(p.vy + GRAV, MAXFALL);
+      const pc = p.x + p.w / 2, lg = ents.some(e => e.k === 'lowg' && pc > e.x && pc < e.x + e.w && p.y + p.h > e.y && p.y < e.y + e.h);
+      if (p.jbuf > 0 && p.coy > 0) { p.vy = lg ? -LJUMP : -JUMP; p.jbuf = 0; p.coy = 0; sim.ev.push('jump:' + p.id); }
+      const wd = ents.find(e => e.k === 'wind' && e.on && pc > e.x + 4 && pc < e.x + e.w - 4 && p.y + p.h > e.y && p.y < e.y + e.h);
+      // 바람 기둥 안에서는 둥실 떠오른다 (꼭대기에 가까울수록 천천히: 거기서 둥둥 머문다). 저중력에서는 천천히 떨어진다
+      p.vy = wd ? Math.max(p.vy - 0.9, -Math.min(7, 1.5 + (p.y + p.h - wd.y) / 8))
+        : lg ? (p.vy > LMAX ? Math.max(LMAX, p.vy - 1) : Math.min(p.vy + LGRAV, LMAX)) : Math.min(p.vy + GRAV, MAXFALL);
       if (dir) { const mx = moveX(sim, p, dir * SPEED); if (mx) carry(sim, p, mx, 0); }
       p.ground = null;
       const r = moveY(sim, p, p.vy);
       if (r.hit) { if (p.vy > 0) p.ground = r.hit; p.vy = 0; }
       if (p.y > ROWS * T + 120 || tileSpike(L, p) || burnt(L, p)) { kill(sim, p); continue; }
       if (p.ground) for (let i = L.cps.length - 1; i > p.cp; i--) if (p.x >= L.cps[i].x) { p.cp = i; break; }
+      if (p.tp > 0) p.tp--;
+      else for (const e of ents) if (e.k === 'tele' && e.on && Math.abs(p.x + p.w / 2 - (e.x + e.w / 2)) < 14 && p.y + p.h > e.y + 8 && p.y < e.y + e.h) {
+        const ox = e.ox + (e.w - p.w) / 2, oy = e.oy + e.h - p.h, r = { x: ox, y: oy, w: p.w, h: p.h };
+        if (sim.players.some(q => q !== p && alive(q) && overlap(q, r)) || tileSolid(L, ox, oy, p.w, p.h)) break;   // 나가는 자리가 비면 간다
+        for (const q of sim.players) if (q.ground === p) q.ground = null;
+        p.x = ox; p.y = oy; p.vy = 0; p.ground = null; p.tp = 30; sim.ev.push('tele:' + p.id);
+        break;
+      }
       for (const e of ents) {
         if (e.k === 'key' && !e.used && !e.holder && overlap(p, e)) { e.holder = p.id; sim.ev.push('key'); }
         if (e.k === 'door') {
@@ -600,7 +675,7 @@
         case 'door': return [o.open ? 1 : 0, o.cnt];
         case 'vent': return o.st;
         case 'cloud': return o.gone ? 0 : 1 + Math.min(9, Math.floor(o.t * 10 / o.life));
-        case 'wind': return o.on ? 1 : 0;
+        case 'wind': case 'tele': return o.on ? 1 : 0;
       }
       return 0;
     });
