@@ -50,9 +50,33 @@
   const goo = (L, tx0, tx1, ty) => L.ents.push({ k: 'goo', x: tx0 * T, y: (ty == null ? GROUND : ty) * T, w: (tx1 - tx0 + 1) * T, h: 0 });
   // 받침대 발판: 바닥(ty)보다 두 칸 위 블록에 놓인 발판. 밟고 있는 친구는 위에 서 있고, 다른 친구들은 그 밑으로 지나간다
   const perch = (L, tx, id, ty) => { const y = ty == null ? GROUND : ty; fill(L, tx, y - 2, tx, y - 2, 1); plate(L, tx, id, y - 2); };
+  // 유령: (tx,ty) ↔ (tx1,ty1) 칸 사이를 둥실둥실 오간다 (가장 빠를 때 sp px/틱, ph = 박자 어긋남). 닿으면 아이쿠.
+  // off = 이 발판 · 전등이 켜져 있는 동안 숨는다 ('!id' 는 꺼져 있는 동안). big = 두 칸짜리 큰 유령 (낮은 복도를 꽉 막는다)
+  const ghost = (L, tx, ty, tx1, ty1, sp, ph, off, big) => {
+    const s = big ? 88 : 40, e = { k: 'ghost', x: 0, y: 0, w: s, h: s, x0: tx * T + 4, y0: ty * T + 4, x1: tx1 * T + 4, y1: ty1 * T + 4, sp, ph: ph || 0, off: off || [], big: !!big, show: 40 };
+    [e.x, e.y] = ghostAt(e, 0); L.ents.push(e);
+  };
+  // 전등 줄 스위치: 천장에서 늘어진 줄 끝(tx, ty 칸)을 뛰어서 머리로 툭 치면 불이 켜졌다 꺼졌다 한다. 같은 id 스위치는 같은 전등
+  const pull = (L, tx, ty, id) => L.ents.push({ k: 'pull', x: tx * T + 12, y: ty * T + 10, w: 24, h: 28, id, cd: 0, was: false });
+  // 유령 계단: need 가 켜지면 사라지는 반투명 발판 (문과 같은 규칙: ['!L'] 이면 전등이 켜져 있을 때만 나타난다)
+  const phantom = (L, tx, ty, wt, need) => { const o = need.every(id => id[0] === '!') ? 1 : 0; L.ents.push({ k: 'gate', ph: 1, solid: true, x: tx * T, y: ty * T, w: wt * T, H: T, h: T * (1 - o), open: o, need, alt: [] }); };
+  // 흔들리는 샹들리에: 낭떠러지(gx0~gx1 칸) 위에서 흔들흔들. 양 끝에서는 발판 윗면이 ye(px) 높이이고 양쪽 땅 끝에 바짝 붙는다. per틱에 한 번 왕복
+  const chand = (L, gx0, gx1, ye, wt, per, ph) => {
+    const w = wt * T, xa = gx0 * T + 2 + w / 2, xb = (gx1 + 1) * T - 2 - w / 2, off = (xb - xa) / 2, py = T, hh = ye - py;
+    const e = { k: 'lift', solid: true, need: 'swing', x: 0, y: 0, w, h: 20, x0: xa - w / 2, y0: ye, x1: xb - w / 2, y1: ye, px: (xa + xb) / 2, py, len: Math.hypot(off, hh), amp: Math.atan(off / hh), per, ph: ph || 0, sp: 0, cnt: 0, rq: 0 };
+    [e.x, e.y] = swingAt(e, 0); L.ents.push(e);
+  };
   const cp = (L, tx, ty) => L.cps.push({ x: tx * T, y: (ty == null ? GROUND : ty) * T - PH });
 
   const gap = (L, x0, x1, y0) => fill(L, x0, y0 == null ? GROUND : y0, x1, ROWS - 1, 0);   // 건물 사이 낭떠러지 (떨어지면 아이쿠)
+  // 유령 · 샹들리에 자리는 틱으로 정해진다 (서버 · 화면 · 봇이 똑같이 계산한다)
+  function ghostAt(e, tick) {
+    const d = Math.hypot(e.x1 - e.x0, e.y1 - e.y0); if (d < 0.5) return [e.x0, e.y0];
+    const f = (1 - Math.cos(2 * (tick + e.ph) * e.sp / d)) / 2;   // 한 번 왕복 = π·d/sp 틱 (가운데에서 가장 빠르다)
+    return [e.x0 + (e.x1 - e.x0) * f, e.y0 + (e.y1 - e.y0) * f];
+  }
+  function swingAt(e, tick) { const a = -e.amp * Math.cos(2 * Math.PI * (tick + e.ph) / e.per); return [e.px + e.len * Math.sin(a) - e.w / 2, e.py + e.len * Math.cos(a)]; }
+  const lit = (on, id) => id[0] === '!' ? !on[id.slice(1)] : !!on[id];
 
   // 인원수에 맞춰 커지는 것들 (2~12명)
   const rideW = (n, w) => Math.max(w, Math.ceil(n * 0.9));         // 다 같이 타는 뗏목 · 곤돌라 너비(칸)
@@ -62,7 +86,7 @@
   const shipW = n => n <= 4 ? 3 : n <= 8 ? 4 : 5;                  // 왕복 우주선 너비(칸)
 
   // 테마: 스테이지를 앞에서부터 n개씩 묶는다
-  const WORLDS = [{ id: 'forest', name: '숲', icon: '🌲', n: 5 }, { id: 'city', name: '도시', icon: '🏙️', n: 5 }, { id: 'snow', name: '설산', icon: '❄️', n: 5 }, { id: 'volcano', name: '화산', icon: '🌋', n: 5 }, { id: 'sky', name: '하늘', icon: '☁️', n: 5 }, { id: 'space', name: '우주', icon: '🚀', n: 5 }, { id: 'candy', name: '사탕 나라', icon: '🍭', n: 5 }];
+  const WORLDS = [{ id: 'forest', name: '숲', icon: '🌲', n: 5 }, { id: 'city', name: '도시', icon: '🏙️', n: 5 }, { id: 'snow', name: '설산', icon: '❄️', n: 5 }, { id: 'volcano', name: '화산', icon: '🌋', n: 5 }, { id: 'sky', name: '하늘', icon: '☁️', n: 5 }, { id: 'space', name: '우주', icon: '🚀', n: 5 }, { id: 'candy', name: '사탕 나라', icon: '🍭', n: 5 }, { id: 'haunt', name: '유령 저택', icon: '👻', n: 5 }];
 
   const STAGES = [
     // ── 1테마: 숲 ──
@@ -449,6 +473,62 @@
       door(L, 76, 6); cp(L, 13); cp(L, 22); cp(L, r0 + 1, 10); cp(L, 62, 10); cp(L, 69, 6);
       return L;
     },
+    // ── 8테마: 유령 저택 (유령 · 등불 발판 · 전등 스위치와 유령 계단 · 흔들리는 샹들리에) ──
+    n => {
+      const L = base(60, '유령이 둥실둥실', '유령에 닿으면 아이쿠! 유령이 위로 올라갔을 때 얼른 지나가요. 높은 열쇠는 친구 머리를 밟고 닿아요.');
+      ghost(L, 10, 5, 10, 11, 2.2, 0); ghost(L, 15, 5, 15, 11, 2.2, 230);   // 오르내리는 유령 둘 (박자가 어긋난다)
+      fill(L, 22, 9, 24, 9, 1); key(L, 23, 8);
+      ghost(L, 33, 5, 33, 11, 2.2, 100);
+      door(L, 46); cp(L, 18); cp(L, 36);
+      return L;
+    },
+    n => {
+      const L = base(68, '등불을 켜 줘', '등불 발판을 밟는 동안 유령이 숨어요. 큰 유령 복도는 등불을 켜야 지나가요. 건너간 친구가 건너편 등불을 밟아 줘요!');
+      perch(L, 8, 'a');                                               // 등불 받침대 (다른 친구들은 밑으로 지나간다)
+      fill(L, 12, 0, 28, 9, 1);                                       // 천장이 낮은 복도
+      ghost(L, 12, 10, 27, 10, 3, 0, ['a', 'b'], 1); ghost(L, 27, 10, 12, 10, 2.2, 0, ['a', 'b'], 1);   // 복도를 꽉 막는 큰 유령 둘
+      perch(L, 31, 'b');
+      fill(L, 36, 9, 38, 9, 1); key(L, 37, 8);
+      door(L, 52); cp(L, 10); cp(L, 30);
+      return L;
+    },
+    n => {
+      const L = base(82, '전등 스위치', '전등 줄을 머리로 툭 치면 불이 켜지고 꺼져요. 켜면 유령 계단이 나타나고, 끄면 2층 유령이 숨어요. 다 올라간 뒤 불을 꺼요!');
+      pull(L, 5, 10, 'L');                                            // 1층 스위치
+      phantom(L, 9, 10, 2, ['!L']); phantom(L, 12, 8, 2, ['!L']);     // 불이 켜져 있을 때만 보이는 유령 계단
+      fill(L, 15, 6, 50, 11, 1);                                      // 2층 (다 같이 기다릴 만큼 넓다)
+      pull(L, 17, 3, 'L');                                            // 2층 스위치 (계단 바로 위)
+      fill(L, 29, 0, 45, 3, 1); ghost(L, 29, 4, 43, 4, 3, 0, ['!L'], 1);   // 2층 복도의 큰 유령 (불이 꺼져 있으면 숨는다)
+      fill(L, 58, 9, 60, 9, 1); key(L, 59, 8);
+      door(L, 68); cp(L, 16, 6); cp(L, 52);
+      return L;
+    },
+    n => {
+      const sw = shipW(n);
+      const L = base(70, '흔들흔들 샹들리에', '샹들리에가 가까이 왔을 때 뛰어내려 올라타고, 건너편에 닿으면 내려요. 열쇠는 가운데 섬에서 친구 머리를 밟고 닿아요!');
+      fill(L, 0, 8, 9, 11, 1); L.spawn.y = 8 * T - PH;               // 높은 출발 단
+      gap(L, 10, 19); chand(L, 10, 19, 9 * T, sw, 330, 0);            // 첫 번째 샹들리에 (양 끝에서 출발 단보다 한 칸 낮다)
+      fill(L, 20, 10, 31, 11, 1);                                     // 가운데 섬
+      fill(L, 26, 7, 28, 7, 1); key(L, 27, 6);                        // 섬 위 높은 열쇠판
+      gap(L, 32, 41); chand(L, 32, 41, 11 * T, sw, 330, 165);
+      ghost(L, 48, 5, 48, 11, 2.2, 0);
+      door(L, 56); cp(L, 21, 10); cp(L, 43);
+      return L;
+    },
+    n => {
+      const kr = n >= 3 ? 8 : 9, sw = shipW(n);
+      const L = base(110, '유령 저택 꼭대기', '유령 · 등불 · 전등 스위치 · 샹들리에까지! 배운 걸 모두 써서 유령 저택 꼭대기 문으로!');
+      ghost(L, 8, 5, 8, 11, 2.2, 0);
+      fill(L, 13, kr, 15, kr, 1); key(L, 14, kr - 1);                 // 아주 높은 열쇠판 (3명부터는 한 칸 더 높다)
+      perch(L, 19, 'a'); fill(L, 22, 0, 34, 9, 1); ghost(L, 22, 10, 33, 10, 3, 0, ['a', 'b'], 1); perch(L, 37, 'b');   // 등불 받침대 + 복도
+      pull(L, 44, 10, 'L'); phantom(L, 47, 10, 2, ['!L']); phantom(L, 50, 8, 2, ['!L']);   // 스위치 + 유령 계단
+      fill(L, 53, 6, 66, 11, 1); pull(L, 54, 3, 'L');                 // 2층 + 2층 스위치 (계단 바로 위)
+      gap(L, 67, 76); chand(L, 67, 76, 7 * T, sw, 330, 0);            // 2층에서 탑으로 건너가는 샹들리에
+      fill(L, 77, 8, 109, 11, 1);                                     // 탑
+      fill(L, 80, 0, 92, 5, 1); ghost(L, 80, 6, 91, 6, 3, 0, ['!L'], 1);   // 탑 복도의 큰 유령 (불을 끄면 숨는다)
+      door(L, 97, 8); cp(L, 17); cp(L, 39); cp(L, 54, 6); cp(L, 78, 8);
+      return L;
+    },
   ];
   function worldOf(stage) { let s = stage; for (let w = 0; w < WORLDS.length; w++) { if (s < WORLDS[w].n) return { w, no: s }; s -= WORLDS[w].n; } return { w: WORLDS.length - 1, no: s }; }
   function build(stage, n) {
@@ -477,6 +557,14 @@
   // 뿜는 불기둥에 닿았는지 (막 뿜기 시작한 몇 틱은 봐준다: 화면이 조금 늦게 보여도 억울하지 않게)
   function burnt(L, b) {
     for (const e of L.ents) if (e.k === 'vent' && e.st === 2 && e.age > 8 && b.x < e.x + e.w - 9 && b.x + b.w > e.x + 9 && b.y < e.y + e.h && b.y + b.h > e.y) return true;
+    return false;
+  }
+  // 또렷한 유령에 닿았는지 (유령 그림 가장자리는 봐준다)
+  function haunted(L, b) {
+    for (const e of L.ents) if (e.k === 'ghost' && e.show >= 40) {
+      const m = e.big ? 10 : 6;
+      if (b.x < e.x + e.w - m && b.x + b.w > e.x + m && b.y < e.y + e.h - m && b.y + b.h > e.y + m) return true;
+    }
     return false;
   }
   const alive = p => !p.dead && !p.in;
@@ -594,8 +682,17 @@
       if (e.on && !was) sim.ev.push('plate');
       if (e.on) on[e.id] = true;
     }
+    // 전등 줄 스위치: 새로 툭 칠 때마다 전등이 켜졌다 꺼졌다 (계속 닿아 있으면 한 번만)
+    const sw = L.sw || (L.sw = {});
+    for (const e of ents) if (e.k === 'pull') {
+      const t = sim.players.some(p => alive(p) && overlap(p, e));
+      if (e.cd > 0) e.cd--;
+      if (t && !e.was && e.cd === 0) { sw[e.id] = !sw[e.id]; e.cd = 30; sim.ev.push('click'); }
+      e.was = t;
+    }
+    for (const id in sw) if (sw[id]) on[id] = true;
     for (const e of ents) if (e.k === 'gate') {
-      const want = (e.need.length && e.need.every(id => on[id])) || e.alt.some(id => on[id]);
+      const want = (e.need.length && e.need.every(id => lit(on, id))) || e.alt.some(id => lit(on, id));
       if (want) e.open = Math.min(1, e.open + 0.07);
       else if (e.open > 0) {
         const nh = e.H * (1 - Math.max(0, e.open - 0.04)), r = { x: e.x, y: e.y, w: e.w, h: nh };
@@ -607,8 +704,11 @@
     // 승강기 · 뗏목
     for (const e of ents) if (e.k === 'lift') {
       e.cnt = sim.players.filter(p => alive(p) && rides(p, e)).length;
-      let fwd, sp;
-      if (e.need === 'auto') {
+      let fwd, sp, gx = null, gy = null;
+      if (e.need === 'swing') {
+        // 흔들리는 샹들리에: 틱으로 정해진 자리로 (밑에 친구가 끼어 있으면 그동안 내려가지 못하고, 비키면 따라잡는다)
+        [gx, gy] = swingAt(e, sim.tick); sp = 40; e.rq = 0;
+      } else if (e.need === 'auto') {
         // 왕복 우주선: 끝에 닿으면 pause틱 쉬었다가 돌아간다
         const at = Math.abs(e.x - (e.go ? e.x1 : e.x0)) < 0.01 && Math.abs(e.y - (e.go ? e.y1 : e.y0)) < 0.01;
         if (at && ++e.hw >= e.pause) { e.go = !e.go; e.hw = 0; }
@@ -624,7 +724,7 @@
         const atEnd = Math.abs(e.x - e.x1) < 0.01 && Math.abs(e.y - e.y1) < 0.01;
         fwd = e.cnt >= e.rq || (atEnd && e.cnt > 0); sp = fwd ? e.sp : e.sp * 0.6;
       }
-      const tx = fwd ? e.x1 : e.x0, ty = fwd ? e.y1 : e.y0;
+      const tx = gx != null ? gx : fwd ? e.x1 : e.x0, ty = gy != null ? gy : fwd ? e.y1 : e.y0;
       const rx = tx - e.x, ry = ty - e.y, dist = Math.hypot(rx, ry), kk = dist > sp ? sp / dist : 1;   // 비스듬한 길도 곧게 간다
       const dx = rx * kk, dy = ry * kk;
       if (dx) { e.x += dx; carry(sim, e, dx, 0); }
@@ -669,6 +769,11 @@
       else { const c = (sim.tick + e.ph) % e.per; e.st = c < e.dur ? 2 : c >= e.per - 45 ? 1 : 0; e.age = e.st === 2 ? e.age + 1 : 0; }
     }
     for (const e of ents) if (e.k === 'jelly' && e.sq > 0) e.sq--;
+    // 유령: 정해진 길을 둥실둥실. 등불 · 전등에 숨었다가 다시 나타날 때는 40틱 동안 흐릿해서 닿아도 괜찮다
+    for (const e of ents) if (e.k === 'ghost') {
+      [e.x, e.y] = ghostAt(e, sim.tick);
+      if (e.off.some(id => lit(on, id))) e.show = 0; else if (e.show < 40) e.show++;
+    }
     // 플레이어 (아래쪽부터: 밑에 있는 친구가 먼저 움직여야 위에 탄 친구를 태우고 간다)
     const order = sim.players.slice().sort((a, b) => b.y - a.y);
     for (const p of order) {
@@ -701,7 +806,7 @@
       if (r.hit && p.vy > 0 && r.hit.k === 'jelly') {   // 젤리에 내려앉으면 퐁! (점프를 누르고 있으면 더 높이)
         p.vy = -(p.inp.j ? JBH : JB); p.coy = 0; p.jbuf = 0; r.hit.sq = 10; sim.ev.push('boing:' + p.id);
       } else if (r.hit) { if (p.vy > 0) p.ground = r.hit; p.vy = 0; }
-      if (p.y > ROWS * T + 120 || tileSpike(L, p) || burnt(L, p)) { kill(sim, p); continue; }
+      if (p.y > ROWS * T + 120 || tileSpike(L, p) || burnt(L, p) || haunted(L, p)) { kill(sim, p); continue; }
       if (p.ground) for (let i = L.cps.length - 1; i > p.cp; i--) if (p.x >= L.cps[i].x) { p.cp = i; break; }
       if (p.tp > 0) p.tp--;
       else for (const e of ents) if (e.k === 'tele' && e.on && Math.abs(p.x + p.w / 2 - (e.x + e.w / 2)) < 14 && p.y + p.h > e.y + 8 && p.y < e.y + e.h) {
@@ -747,6 +852,8 @@
         case 'cloud': return o.gone ? 0 : 1 + Math.min(9, Math.floor(o.t * 10 / o.life));
         case 'wind': case 'tele': case 'belt': return o.on ? 1 : 0;
         case 'jelly': return o.sq > 0 ? 1 : 0;
+        case 'ghost': return [Math.round(o.x), Math.round(o.y), o.show >= 40 ? 2 : o.show > 0 ? 1 : 0];
+        case 'pull': return (sim.L.sw && sim.L.sw[o.id] ? 1 : 0) | (o.cd > 18 ? 2 : 0);
       }
       return 0;
     });
@@ -754,5 +861,5 @@
     return { p, e, tk: sim.tick, d: sim.deaths, ev };
   }
 
-  return { T, PW, PH, ROWS, GROUND, JUMP, SPEED, COUNT: STAGES.length, MAXP: 12, WORLDS, capOf, worldOf, build, createSim, setInput, addPlayer, removePlayer, step, snapshot, tileAt };
+  return { T, PW, PH, ROWS, GROUND, JUMP, SPEED, COUNT: STAGES.length, MAXP: 12, WORLDS, capOf, worldOf, ghostAt, swingAt, build, createSim, setInput, addPlayer, removePlayer, step, snapshot, tileAt };
 });
