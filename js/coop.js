@@ -10,6 +10,9 @@
   const BELT = 5.5, BOXBELT = 2;               // 초콜릿 컨베이어: 걷기(4.2)보다 빨라서 거슬러 못 간다. 타고 뛰면 그 빠르기 그대로 날아간다
   const GSPEED = 0.45, GJUMP = 9.5;            // 캐러멜 늪: 느릿느릿, 점프는 한 칸 남짓
   const SINK = 1.6, SWIM = 4.6, SGRAV = 0.22, SWX = 0.7, SURF = 30;   // 바닷물: 천천히 가라앉고, 점프마다 헤엄쳐 오른다(약 1칸). 물 위 가까이(SURF)에서 뛰면 물 밖으로 펄쩍
+  const QSINK = 0.9, QSX = 0.5, QJUMP = 9.6, QDEC = 2.5;    // 모래늪: 천천히 빠지고 느릿느릿. 점프할 때마다 톡 튀어 오른다(약 1.4칸)
+  const STORM = 6.5, SHL = 96, WARN = 75;     // 모래바람: 걷기(4.2)보다 훨씬 세게 왼쪽으로 민다. 바람 쪽(오른쪽) SHL px 안에 바위 · 친구가 있으면 안 밀린다. 불기 전 WARN틱은 예고
+  const RS = 64, RSINKT = 50;                  // 굴러오는 바위 크기 · 돌턱에 부딪혀 부서지는 시간
   const FLOW = 4.6, TIDE = 1.2;               // 물살(헤엄 2.94 · 걷기 4.2보다 빨라서 거슬러 못 간다. 펄쩍 뛰어도 물살 빠르기를 지닌 채 날아간다) · 밀물이 차오르고 빠지는 빠르기
 
   // ── 스테이지 만들기 ──
@@ -78,6 +81,12 @@
   const jfish = (L, tx, ty0, ty1, sp, ph) => { ghost(L, tx, ty0, tx, ty1, sp, ph); L.ents[L.ents.length - 1].fish = 1; };
   // 바닷물 웅덩이 파기: (tx0~tx1) 칸, ty0~ty1 줄을 비운다
   const dig = (L, tx0, tx1, ty0, ty1) => fill(L, tx0, ty0, tx1, ty1, 0);
+  // 모래늪: (tx0~tx1) 칸, 겉면은 ty 칸 윗선 (땅과 같은 높이). 밑바닥이 없어서 톡톡 튀며 건너야 한다
+  const qs = (L, tx0, tx1, ty) => { const y = ty == null ? GROUND : ty; fill(L, tx0, y, tx1, ROWS - 1, 0); L.ents.push({ k: 'qs', x: tx0 * T, y: y * T, w: (tx1 - tx0 + 1) * T, h: (ROWS - y) * T }); };
+  // 모래바람: (tx0~tx1) 칸에서 per틱마다 마지막 dur틱 동안 왼쪽으로 세게 분다 (ph = 박자 어긋남)
+  const storm = (L, tx0, tx1, per, dur, ph) => L.ents.push({ k: 'storm', x: tx0 * T, y: 0, w: (tx1 - tx0 + 1) * T, h: 0, per, dur, ph: ph || 0, st: 0 });
+  // 굴러오는 바위: tx 칸 왼쪽 선(굴 입구)에서 나와 왼쪽으로 굴러가다가 to 칸 돌턱에 부딪혀 부서진다. per틱마다 하나, ty = 굴러가는 바닥
+  const rock = (L, tx, to, ty, sp, per, ph) => { fill(L, to, (ty == null ? GROUND : ty) - 1, to, (ty == null ? GROUND : ty) - 1, 1); const y = (ty == null ? GROUND : ty) * T - RS, e = { k: 'rock', x: 0, y, w: RS, h: RS, x0: (to + 1) * T, x1: tx * T, y0: y, sp, per, ph: ph || 0, st: 0 }; [e.x, e.y, e.st] = rockAt(e, 0); L.ents.push(e); };
   const cp = (L, tx, ty) => L.cps.push({ x: tx * T, y: (ty == null ? GROUND : ty) * T - PH });
 
   const gap = (L, x0, x1, y0) => fill(L, x0, y0 == null ? GROUND : y0, x1, ROWS - 1, 0);   // 건물 사이 낭떠러지 (떨어지면 아이쿠)
@@ -86,6 +95,13 @@
     const d = Math.hypot(e.x1 - e.x0, e.y1 - e.y0); if (d < 0.5) return [e.x0, e.y0];
     const f = (1 - Math.cos(2 * (tick + e.ph) * e.sp / d)) / 2;   // 한 번 왕복 = π·d/sp 틱 (가운데에서 가장 빠르다)
     return [e.x0 + (e.x1 - e.x0) * f, e.y0 + (e.y1 - e.y0) * f];
+  }
+  // 굴러오는 바위 자리: [x, y, 0 = 없음 · 1 = 굴러감 · 2 = 부서짐]
+  function rockAt(e, tick) {
+    const t = (tick + e.ph) % e.per, d = t * e.sp, tr = e.x1 - e.x0;
+    if (d <= tr) return [e.x1 - d, e.y0, 1];
+    const s = (d - tr) / e.sp;
+    return s < RSINKT ? [e.x0, e.y0, 2] : [e.x0, e.y0, 0];
   }
   function swingAt(e, tick) { const a = -e.amp * Math.cos(2 * Math.PI * (tick + e.ph) / e.per); return [e.px + e.len * Math.sin(a) - e.w / 2, e.py + e.len * Math.cos(a)]; }
   const lit = (on, id) => id[0] === '!' ? !on[id.slice(1)] : !!on[id];
@@ -98,7 +114,7 @@
   const shipW = n => n <= 4 ? 3 : n <= 8 ? 4 : 5;                  // 왕복 우주선 너비(칸)
 
   // 테마: 스테이지를 앞에서부터 n개씩 묶는다
-  const WORLDS = [{ id: 'forest', name: '숲', icon: '🌲', n: 5 }, { id: 'city', name: '도시', icon: '🏙️', n: 5 }, { id: 'snow', name: '설산', icon: '❄️', n: 5 }, { id: 'volcano', name: '화산', icon: '🌋', n: 5 }, { id: 'sky', name: '하늘', icon: '☁️', n: 5 }, { id: 'space', name: '우주', icon: '🚀', n: 5 }, { id: 'candy', name: '사탕 나라', icon: '🍭', n: 5 }, { id: 'haunt', name: '유령 저택', icon: '👻', n: 5 }, { id: 'sea', name: '바닷가', icon: '🏖️', n: 5 }];
+  const WORLDS = [{ id: 'forest', name: '숲', icon: '🌲', n: 5 }, { id: 'city', name: '도시', icon: '🏙️', n: 5 }, { id: 'snow', name: '설산', icon: '❄️', n: 5 }, { id: 'volcano', name: '화산', icon: '🌋', n: 5 }, { id: 'sky', name: '하늘', icon: '☁️', n: 5 }, { id: 'space', name: '우주', icon: '🚀', n: 5 }, { id: 'candy', name: '사탕 나라', icon: '🍭', n: 5 }, { id: 'haunt', name: '유령 저택', icon: '👻', n: 5 }, { id: 'sea', name: '바닷가', icon: '🏖️', n: 5 }, { id: 'desert', name: '사막', icon: '🏜️', n: 5 }];
 
   const STAGES = [
     // ── 1테마: 숲 ──
@@ -599,6 +615,58 @@
       door(L, 84, 7); cp(L, 12); cp(L, 27, 7); cp(L, 47, 7); cp(L, 63, 7);
       return L;
     },
+    // ── 10테마: 사막 (모래늪 · 모래바람 · 굴러오는 바위 · 선인장) ──
+    n => {
+      const L = base(66, '꿀렁꿀렁 모래늪', '모래늪에서는 점프를 톡톡 눌러 튀어 올라요. 가만히 있으면 쑥 빠져요! 선인장은 뛰어넘어요.');
+      qs(L, 9, 15);                                                   // 일곱 칸 모래늪
+      fill(L, 22, 11, 22, 11, 2);                                     // 선인장
+      fill(L, 30, 9, 32, 9, 1); key(L, 31, 8);                        // 높은 열쇠판
+      qs(L, 38, 45);
+      door(L, 52); cp(L, 18); cp(L, 34); cp(L, 48);
+      return L;
+    },
+    n => {
+      const L = base(80, '휘잉 모래바람', '모래바람이 불면 뒤로 밀려요. 바위나 친구 뒤에 숨었다가 바람이 멎으면 달려요!');
+      fill(L, 7, 11, 7, 11, 2); storm(L, 12, 58, 420, 170);           // 선인장 + 모래바람
+      fill(L, 20, 10, 21, 11, 1); fill(L, 31, 10, 32, 11, 1); key(L, 31, 9); fill(L, 42, 10, 43, 11, 1);   // 바람을 막아 주는 바위들
+      plate(L, 41, 'a'); fill(L, 50, 0, 50, 6, 1); gate(L, 50, 7, 11, ['a'], ['b']);   // 바위 뒤에 숨은 발판 + 돌기둥 · 돌문
+      plate(L, 53, 'b'); fill(L, 54, 10, 55, 11, 1);                  // 건너편 발판 (바위 뒤)
+      door(L, 64); cp(L, 10); cp(L, 22); cp(L, 44); cp(L, 56);
+      return L;
+    },
+    n => {
+      const L = base(84, '데굴데굴 바위', '굴러오는 바위는 마주 보고 뛰어넘어요. 높은 열쇠는 친구 머리를 밟고 닿아요.');
+      qs(L, 9, 13);
+      fill(L, 44, 10, 47, 11, 1); fill(L, 48, 8, 83, 11, 1);          // 바위 굴이 있는 언덕 (두 칸씩 오른다)
+      rock(L, 44, 24, 12, 4, 420, 0); rock(L, 44, 24, 12, 4, 420, 210);   // 24칸 돌턱에서 부서진다
+      fill(L, 55, 5, 57, 5, 1); key(L, 56, 4);                        // 언덕 위 높은 열쇠판
+      door(L, 68, 8); cp(L, 7); cp(L, 16); cp(L, 45, 10); cp(L, 49, 8);
+      return L;
+    },
+    n => {
+      const L = base(96, '피라미드 함정', '받침대 발판을 밟으면 돌문이 열려요. 건너간 친구가 발판을 밟아 주고, 바위를 피해 위로!');
+      qs(L, 7, 12);
+      perch(L, 16, 'a'); fill(L, 20, 0, 20, 6, 1); gate(L, 20, 7, 11, ['a'], ['b']); plate(L, 23, 'b');   // 받침대 발판 + 돌문 + 건너편 발판
+      qs(L, 26, 29);
+      fill(L, 53, 10, 95, 11, 1);                                     // 피라미드 첫 단 (바위 굴)
+      rock(L, 53, 39, 12, 4, 420, 0); rock(L, 53, 39, 12, 4, 420, 210);
+      fill(L, 61, 7, 63, 7, 1); key(L, 62, 6);                        // 높은 열쇠판
+      door(L, 80, 10); cp(L, 14); cp(L, 24); cp(L, 31); cp(L, 54, 10);
+      return L;
+    },
+    n => {
+      const kr = n >= 3 ? 6 : 7;
+      const L = base(116, '피라미드 꼭대기', '모래바람 · 모래늪 · 굴러오는 바위까지! 배운 걸 모두 써서 피라미드 꼭대기 문으로!');
+      storm(L, 8, 34, 420, 170);
+      fill(L, 15, 10, 16, 11, 1); fill(L, 25, 10, 26, 11, 1);         // 바람을 막아 주는 바위들
+      plate(L, 24, 'a'); fill(L, 32, 0, 32, 6, 1); gate(L, 32, 7, 11, ['a'], ['b']); plate(L, 35, 'b');
+      qs(L, 39, 45);
+      fill(L, 77, 10, 115, 11, 1);                                    // 피라미드 첫 단 (바위 굴)
+      rock(L, 77, 56, 12, 4, 420, 0); rock(L, 77, 56, 12, 4, 420, 210);
+      fill(L, 84, kr, 86, kr, 1); key(L, 85, kr - 1);                 // 아주 높은 열쇠판 (3명부터는 한 칸 더 높다)
+      door(L, 100, 10); cp(L, 6); cp(L, 27); cp(L, 37); cp(L, 47); cp(L, 78, 10);
+      return L;
+    },
   ];
   function worldOf(stage) { let s = stage; for (let w = 0; w < WORLDS.length; w++) { if (s < WORLDS[w].n) return { w, no: s }; s -= WORLDS[w].n; } return { w: WORLDS.length - 1, no: s }; }
   function build(stage, n) {
@@ -637,7 +705,26 @@
     }
     return false;
   }
+  // 모래늪에 머리까지 잠겼는지
+  function sunk(L, b) {
+    const c = b.x + b.w / 2;
+    for (const e of L.ents) if (e.k === 'qs' && c > e.x && c < e.x + e.w && b.y > e.y + 8) return true;
+    return false;
+  }
+  // 굴러오는 바위에 닿았는지 (둥근 바위라 가장자리는 봐준다)
+  function crushed(L, b) {
+    for (const e of L.ents) if (e.k === 'rock' && e.st === 1 && b.x < e.x + e.w - 12 && b.x + b.w > e.x + 12 && b.y < e.y + e.h - 12 && b.y + b.h > e.y + 12) return true;
+    return false;
+  }
   const alive = p => !p.dead && !p.in;
+  // 모래바람을 막아 주는 것: 몸 가운데 높이에서 바람 쪽(오른쪽) SHL px 안에 있는 벽 · 바위 · 문 · 친구
+  function shelter(sim, p) {
+    const y = p.y + p.h / 2, x0 = p.x + p.w, x1 = x0 + SHL, ty = Math.floor(y / T);
+    for (let tx = Math.floor((x0 + 0.5) / T); tx <= Math.floor(x1 / T); tx++) if (tileAt(sim.L, tx, ty) === 1) return true;
+    for (const e of sim.L.ents) if (e.solid && e.h > 0 && e.x < x1 && e.x + e.w > x0 - 2 && e.y < y && e.y + e.h > y) return true;
+    for (const q of sim.players) if (q !== p && alive(q) && q.x < x1 && q.x + q.w > x0 - 2 && q.y < y && q.y + q.h > y) return true;
+    return false;
+  }
   // b와 부딪힐 수 있는 것들 (이미 겹쳐 있는 것은 통과 — 같은 자리에서 다시 태어나도 끼지 않는다)
   function solids(sim, b) {
     const out = [];
@@ -846,6 +933,9 @@
       [e.x, e.y] = ghostAt(e, sim.tick);
       if (e.off.some(id => lit(on, id))) e.show = 0; else if (e.show < 40) e.show++;
     }
+    // 모래바람: 0 = 잠잠, 1 = 곧 분다, 2 = 부는 중 · 굴러오는 바위
+    for (const e of ents) if (e.k === 'storm') { const c = (sim.tick + e.ph) % e.per; e.st = c >= e.per - e.dur ? 2 : c >= e.per - e.dur - WARN ? 1 : 0; }
+    for (const e of ents) if (e.k === 'rock') [e.x, e.y, e.st] = rockAt(e, sim.tick);
     // 플레이어 (아래쪽부터: 밑에 있는 친구가 먼저 움직여야 위에 탄 친구를 태우고 간다)
     const order = sim.players.slice().sort((a, b) => b.y - a.y);
     for (const p of order) {
@@ -869,23 +959,29 @@
       // 바닷물 속(몸 가운데가 물 아래): 점프할 때마다 헤엄쳐 오르고, 물 위 가까이에서 뛰면 물 밖으로 펄쩍
       const pw = ents.find(e => e.k === 'pool' && pc > e.x && pc < e.x + e.w && p.y + p.h / 2 > e.top);
       if (p.sc > 0) p.sc--;
+      // 모래늪 속(발이 겉면 아래): 느릿느릿 빠지고, 점프할 때마다 톡 튀어 오른다
+      const qz = !pw && ents.find(e => e.k === 'qs' && pc > e.x && pc < e.x + e.w && p.y + p.h > e.y + 2);
+      if (p.qc > 0) p.qc--;
       if (pw) { if (p.vy >= -SWIM) p.bx = 0; if (p.jbuf > 0 && !(p.sc > 0)) { const out = p.y + p.h / 2 - pw.top < SURF, f0 = out && ents.find(e => e.k === 'flow' && pc > e.x && pc < e.x + e.w); if (f0) p.bx = (f0.on ? -f0.dir : f0.dir) * FLOW; p.vy = out ? -JUMP : -SWIM; p.jbuf = 0; p.coy = 0; p.sc = 12; sim.ev.push((out ? 'jump:' : 'swim:') + p.id); } }
+      else if (qz && p.jbuf > 0 && !(p.qc > 0)) { p.vy = -QJUMP; p.jbuf = 0; p.coy = 0; p.qc = 14; sim.ev.push('sand:' + p.id); }
       else if (p.jbuf > 0 && p.coy > 0) { p.vy = lg ? -LJUMP : gu ? -GJUMP : -JUMP; p.jbuf = 0; p.coy = 0; sim.ev.push('jump:' + p.id); }
       const wd = ents.find(e => e.k === 'wind' && e.on && pc > e.x + 4 && pc < e.x + e.w - 4 && p.y + p.h > e.y && p.y < e.y + e.h);
       // 바람 기둥 안에서는 둥실 떠오른다 (꼭대기에 가까울수록 천천히: 거기서 둥둥 머문다). 저중력에서는 천천히 떨어진다
       p.vy = wd ? Math.max(p.vy - 0.9, -Math.min(7, 1.5 + (p.y + p.h - wd.y) / 8))
         : pw ? (p.vy < -SWIM ? p.vy + GRAV : p.vy > SINK ? Math.max(SINK, p.vy - 1.5) : Math.min(p.vy + SGRAV, SINK))   // 펄쩍 뛰어오를 때는 물 밖과 같은 중력
+        : qz ? (p.vy < 0 ? p.vy + GRAV : p.vy > QSINK ? Math.max(QSINK, p.vy - QDEC) : Math.min(p.vy + GRAV, QSINK))
         : lg ? (p.vy > LMAX ? Math.max(LMAX, p.vy - 1) : Math.min(p.vy + LGRAV, LMAX)) : Math.min(p.vy + GRAV, MAXFALL);
-      if (dir) { const mx = moveX(sim, p, dir * SPEED * (pw ? SWX : gu ? GSPEED : 1)); if (mx) carry(sim, p, mx, 0); }
+      if (dir) { const mx = moveX(sim, p, dir * SPEED * (pw ? SWX : qz ? QSX : gu ? GSPEED : 1)); if (mx) carry(sim, p, mx, 0); }
       const fl = pw && !p.bx && ents.find(e => e.k === 'flow' && pc > e.x && pc < e.x + e.w);
       if (fl) { const mx = moveX(sim, p, (fl.on ? -fl.dir : fl.dir) * FLOW); if (mx) carry(sim, p, mx, 0); }
       if (p.bx) { const mx = moveX(sim, p, p.bx); if (mx) carry(sim, p, mx, 0); }
+      if (ents.some(e => e.k === 'storm' && e.st === 2 && pc > e.x && pc < e.x + e.w) && !shelter(sim, p)) { const mx = moveX(sim, p, -STORM); if (mx) carry(sim, p, mx, 0); }
       p.ground = null;
       const r = moveY(sim, p, p.vy);
       if (r.hit && p.vy > 0 && r.hit.k === 'jelly') {   // 젤리에 내려앉으면 퐁! (점프를 누르고 있으면 더 높이)
         p.vy = -(p.inp.j ? JBH : JB); p.coy = 0; p.jbuf = 0; r.hit.sq = 10; sim.ev.push('boing:' + p.id);
       } else if (r.hit) { if (p.vy > 0) p.ground = r.hit; p.vy = 0; }
-      if (p.y > ROWS * T + 120 || tileSpike(L, p) || burnt(L, p) || haunted(L, p)) { kill(sim, p); continue; }
+      if (p.y > ROWS * T + 120 || tileSpike(L, p) || burnt(L, p) || haunted(L, p) || sunk(L, p) || crushed(L, p)) { kill(sim, p); continue; }
       if (p.ground) for (let i = L.cps.length - 1; i > p.cp; i--) if (p.x >= L.cps[i].x) { p.cp = i; break; }
       if (p.tp > 0) p.tp--;
       else for (const e of ents) if (e.k === 'tele' && e.on && Math.abs(p.x + p.w / 2 - (e.x + e.w / 2)) < 14 && p.y + p.h > e.y + 8 && p.y < e.y + e.h) {
@@ -931,6 +1027,8 @@
         case 'cloud': return o.gone ? 0 : 1 + Math.min(9, Math.floor(o.t * 10 / o.life));
         case 'wind': case 'tele': case 'belt': case 'flow': return o.on ? 1 : 0;
         case 'pool': return Math.round(o.top);
+        case 'storm': return o.st;
+        case 'rock': return [Math.round(o.x), Math.round(o.y), o.st];
         case 'jelly': return o.sq > 0 ? 1 : 0;
         case 'ghost': return [Math.round(o.x), Math.round(o.y), o.show >= 40 ? 2 : o.show > 0 ? 1 : 0];
         case 'pull': return (sim.L.sw && sim.L.sw[o.id] ? 1 : 0) | (o.cd > 18 ? 2 : 0);
@@ -941,5 +1039,5 @@
     return { p, e, tk: sim.tick, d: sim.deaths, ev };
   }
 
-  return { T, PW, PH, ROWS, GROUND, JUMP, SPEED, COUNT: STAGES.length, MAXP: 12, WORLDS, capOf, worldOf, ghostAt, swingAt, build, createSim, setInput, addPlayer, removePlayer, step, snapshot, tileAt };
+  return { T, PW, PH, ROWS, GROUND, JUMP, SPEED, COUNT: STAGES.length, MAXP: 12, WORLDS, capOf, worldOf, ghostAt, swingAt, rockAt, build, createSim, setInput, addPlayer, removePlayer, step, snapshot, tileAt };
 });
