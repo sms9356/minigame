@@ -19,7 +19,7 @@
   const NOSERVER = '멀티·랭킹 서버에 연결할 수 없어요. PC에서 "게임 시작.bat"으로 서버를 켠 뒤, 그 주소로 들어와 주세요.';
 
   // ── 버전·패치노트 ──
-  const VERSION = '4.2';
+  const VERSION = '4.3';
   // 오늘의 도전: 날짜(한국 시간)로 정해지는 게임 하나. 서버가 알려 주는 값이 우선, 서버가 없으면 같은 방식으로 계산
   const kday = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   function dailyGameOf(day) {
@@ -33,6 +33,10 @@
   const dailyGame = () => (dailyFromServer && dailyFromServer.day === kday() && GAME_BY_ID[dailyFromServer.game]) || dailyGameOf(kday());
   const seenNow = () => (parseFloat(Save.d.seen) || 0) >= parseFloat(VERSION);   // 이미 본 버전이 더 높아도(예전 2.2) 본 것으로
   const NOTES = [
+    { v: '4.3', date: '2026.12.16', title: '설정 · 앱으로 설치 · 색약 모드', secs: [
+      ['⚙️ 설정', ['오른쪽 아래 ⚙️ 버튼: 효과음 · 배경 음악 크기를 따로 맞추고, 진동 · 화면 흔들림을 켜고 끌 수 있어요.','🎨 색약 모드: 초록 신호를 파랑으로 바꾸고, 색으로만 알려 주던 곳에 무늬를 더해요.']],
+      ['📲 앱으로 설치', ['첫 화면의 📲 버튼으로 홈 화면에 설치하면 전체 화면으로 열리고, 인터넷이 없어도 혼자 하기를 할 수 있어요.','혼자 하기 점수를 이름 없이 모아 너무 어려운 게임의 별 기준을 낮추는 데 써요.']],
+    ] },
     { v: '4.2', date: '2026.12.15', title: '캐주얼 · 챌린지 모드 · 새 미니게임 5종', secs: [
       ['🌱🔥 두 가지 모드', ['게임 고르기에서 캐주얼 모드와 챌린지 모드를 고를 수 있어요.','캐주얼: 0.8배 속도 · 목숨 3개(쓰러져도 점수를 이어서 더해요) · 별과 랭킹 없이 편하게. 챌린지: 지금처럼 별 · 실시간 랭킹 · 오늘의 도전.']],
       ['🎮 새 미니게임 5종', ['🎣 뽀글 낚시 · 🫧 비눗방울 불기 · 🐝 꿀벌 지그재그 · 🤸 외줄 타기 · 🔢 순서대로 콕콕. 모두 30종, 별은 90개까지!','대결 파티에도 나오고, 오늘의 도전에는 12월 16일부터 들어가요.']]] },
@@ -150,6 +154,7 @@
       } catch (e) { }
       if (!this.d.best || typeof this.d.best !== 'object') this.d.best = {};
       if (!this.d.cbest || typeof this.d.cbest !== 'object') this.d.cbest = {};
+      if (!this.d.pc || typeof this.d.pc !== 'object') this.d.pc = {};   // 게임별로 해 본 판 수 (처음 해 본 판인지 알려고)
       if (this.d.mode !== 'casual') this.d.mode = 'challenge';
       this.d.ci = (((this.d.ci | 0) % NC) + NC) % NC;
       if (!/^[a-z0-9]{8,32}$/.test(this.d.uid || '')) {
@@ -167,6 +172,13 @@
   };
   Save.load();
   AU.on = Save.d.snd !== false; AU.bgmOn = Save.d.bgm !== false;
+  // 설정: 소리 크기(0~10) · 진동 · 화면 흔들림 · 색약 모드
+  const lv = (v, d) => v == null || isNaN(v) ? d : Math.max(0, Math.min(10, v | 0));
+  function applyOpt() {
+    AU.sfxV = lv(Save.d.sfxV, 10) / 10; AU.bgmV = lv(Save.d.bgmV, 10) / 10; AU.setVol();
+    OPT.vib = Save.d.vib !== false; OPT.shake = Save.d.shake !== false; OPT.cb = !!Save.d.cb;
+  }
+  applyOpt();
   const bestOf = m => Save.d.best[m.id] | 0;
   const cbestOf = m => Save.d.cbest[m.id] | 0;   // 캐주얼 모드 최고 기록 (랭킹·별 없음)
   const casual = () => Save.d.mode === 'casual';
@@ -284,6 +296,8 @@
     screen = id;
     $$('.scr').forEach(e => e.classList.toggle('on', e.id === 's-' + id));
     $('#quit').classList.toggle('on', id === 'play' && !Play.multi);
+    $('#b-set').classList.toggle('hide', id === 'play'); if (id === 'play') closeSet();
+    if (id === 'title') syncInstall();
     $('#snd').style.display = (id === 'play' && Play.multi) || id === 'coop' ? 'none' : 'flex';
     $('#cbar').classList.toggle('on', id === 'coop');
     $('#pad').classList.toggle('on', id === 'coop' && touchDev);
@@ -576,7 +590,13 @@
     Play.start(cur, (Math.random() * 2147483647) | 0, { ci: Save.d.ci, cap: cur.soloCap || 0, delay: 1800, best: ca ? cbestOf(cur) : bestOf(cur), casual: ca, onEnd: ca ? casualResult : soloResult });
     show('play');
   }
+  function playStat(score, ca) { // 난이도 점검용: 점수만 서버 통계로 (이름 없이). 처음 해 본 판인지도 함께.
+    const n = Save.d.pc[cur.id] | 0, first = n === 0 && !bestOf(cur) && !cbestOf(cur);
+    Save.d.pc[cur.id] = Math.min(9999, n + 1); Save.store();
+    if (Net.ok) send({ t: 'play', game: cur.id, score: Math.max(0, score | 0), casual: !!ca, k: first ? 1 : n + 1 });
+  }
   function soloResult(score) {
+    playStat(score, false);
     const prev = bestOf(cur), before = totalStars();
     if (score > prev) { Save.d.best[cur.id] = score; Save.store(); }
     const after = totalStars();
@@ -597,6 +617,7 @@
     show('result');
   }
   function casualResult(score) {   // 캐주얼: 별 · 랭킹 · 오늘의 도전 없이 내 기록만
+    playStat(score, true);
     const prev = cbestOf(cur);
     if (score > prev) { Save.d.cbest[cur.id] = score; Save.store(); }
     $('#r-name').textContent = '🌱 ' + cur.icon + ' ' + cur.name;
@@ -1926,7 +1947,7 @@
       g.lineWidth = 4; g.strokeStyle = d ? c1 : '#8C86B8'; if (out) g.setLineDash([9, 7]); ell(g, mx, my, 24, 46); g.stroke(); g.setLineDash([]);
       if (out && d) for (let j = 0; j < 3; j++) { const a = CV.t * 0.05 + j * 2.1; star(g, mx + Math.cos(a) * 30, my + Math.sin(a) * 52, 5, c1, a); }
       g.lineWidth = 3; g.strokeStyle = OL; g.fillStyle = '#5E5A8C'; rr(g, x - 6, py0 + e.h - 6, e.w + 12, 9, 4); g.fill(); g.stroke();
-      if (!out) { g.fillStyle = d ? '#2fd16b' : '#FF5D5D'; ell(g, mx, py0 - 10, 6, 6); g.fill(); g.stroke(); }   // 켜짐 · 꺼짐 불빛
+      if (!out) { g.fillStyle = d ? cbG('#2fd16b') : '#FF5D5D'; ell(g, mx, py0 - 10, 6, 6); g.fill(); g.stroke(); }   // 켜짐 · 꺼짐 불빛
     }
   }
   // 사라지는 구름 (d: 0 = 사라짐, 1~10 = 밟은 만큼 흐려지고 떨린다)
@@ -2161,7 +2182,7 @@
         const x = e.x - cam, y = e.y + 8;
         if (haunt) drawLamp(g, e, d, cam);
         g.fillStyle = desert ? '#9C6A3A' : sea ? '#3E8FB0' : haunt ? '#7A5A9E' : candy ? '#C0567F' : space ? '#5E5A8C' : sky ? '#8E9BD8' : city ? '#5C6686' : snow ? '#6F93B8' : volc ? '#6A5560' : '#8D5A36'; rr(g, x - 2, y - 6, e.w + 4, 8, 3); g.fill(); g.stroke();
-        g.fillStyle = d ? '#2fd16b' : '#FF5D5D'; rr(g, x + 5, y - (d ? 9 : 16), e.w - 10, d ? 5 : 12, 4); g.fill(); g.stroke();
+        g.fillStyle = d ? cbG('#2fd16b') : '#FF5D5D'; rr(g, x + 5, y - (d ? 9 : 16), e.w - 10, d ? 5 : 12, 4); g.fill(); g.stroke();
       } else if (e.k === 'tele') {
         drawPortal(g, e, d, L.ents.filter(o => o.k === 'tele').indexOf(e), cam);
       } else if (e.k === 'gate' && e.ph) {
@@ -2236,7 +2257,7 @@
         g.lineWidth = 4;
         const ok = d[2] >= d[3];
         if (!candy) {   // 사탕 상자는 컨베이어가 옮겨서 미는 인원을 적지 않는다
-        g.fillStyle = ok ? '#2fd16b' : '#fff'; rr(g, x + e.w / 2 - 46, y - 40, 92, 32, 14); g.fill(); g.lineWidth = 3; g.stroke();
+        g.fillStyle = ok ? cbG('#2fd16b') : '#fff'; rr(g, x + e.w / 2 - 46, y - 40, 92, 32, 14); g.fill(); g.lineWidth = 3; g.stroke();
         txt(g, d[2] + ' / ' + d[3] + '명', x + e.w / 2, y - 23, 20, OL, 'center');
         }
       } else if (e.k === 'lift' && v) {
@@ -2288,7 +2309,7 @@
         }
         const lyy = y + e.h + (volc && (cap || e.y0 === e.y1) ? 18 : sky ? 22 : 6);   // 돌은 두꺼워서 조금 더 아래에 적는다
         if (e.need !== 'auto' && e.need !== 'swing') {      // 왕복 우주선 · 샹들리에는 혼자 오가서 인원을 적지 않는다
-          g.fillStyle = cap ? (ok ? '#FF6B6B' : d[2] === d[3] ? '#FFD93B' : '#fff') : ok ? '#2fd16b' : '#fff'; rr(g, x + e.w / 2 - 48, lyy, 96, 30, 13); g.fill(); g.lineWidth = 3; g.stroke();
+          g.fillStyle = cap ? (ok ? '#FF6B6B' : d[2] === d[3] ? '#FFD93B' : '#fff') : ok ? cbG('#2fd16b') : '#fff'; rr(g, x + e.w / 2 - 48, lyy, 96, 30, 13); g.fill(); g.lineWidth = 3; g.stroke();
           txt(g, d[2] + ' / ' + d[3] + '명', x + e.w / 2, lyy + 16, 20, cap && ok ? '#fff' : OL, 'center');
         }
       } else if (e.k === 'door') {
@@ -2572,9 +2593,62 @@
     $('#b-sfx').classList.toggle('off', !AU.on); $('#b-bgm').classList.toggle('off', !AU.bgmOn);
     $('#b-sfx').textContent = AU.on ? '🔊' : '🔇';
   }
-  $('#b-sfx').onclick = () => { AU.on = !AU.on; Save.d.snd = AU.on; Save.store(); syncSnd(); };
-  $('#b-bgm').onclick = () => { AU.bgmOn = !AU.bgmOn; Save.d.bgm = AU.bgmOn; Save.store(); syncSnd(); };
+  $('#b-sfx').onclick = () => { AU.on = !AU.on; Save.d.snd = AU.on; if (AU.on && !lv(Save.d.sfxV, 10)) Save.d.sfxV = 10; applyOpt(); Save.store(); syncSnd(); syncSet(); };
+  $('#b-bgm').onclick = () => { AU.bgmOn = !AU.bgmOn; Save.d.bgm = AU.bgmOn; if (AU.bgmOn && !lv(Save.d.bgmV, 10)) Save.d.bgmV = 10; applyOpt(); Save.store(); syncSnd(); syncSet(); };
   syncSnd();
+
+  // ── 설정 창 ──
+  const canVib = typeof navigator.vibrate === 'function' && touchDev;   // 컴퓨터 크롬에도 함수는 있지만 떨 장치가 없다
+  const tg = (sel, on) => { const b = $(sel); b.classList.toggle('on', on); b.textContent = on ? '켜짐' : '꺼짐'; };
+  function syncSet() {
+    const sv = AU.on ? lv(Save.d.sfxV, 10) : 0, bv = AU.bgmOn ? lv(Save.d.bgmV, 10) : 0;
+    $('#v-sfx').value = sv; $('#v-sfx-n').textContent = sv * 10 + '%';
+    $('#v-bgm').value = bv; $('#v-bgm-n').textContent = bv * 10 + '%';
+    tg('#o-vib', canVib && OPT.vib); $('#o-vib').disabled = !canVib;
+    if (!canVib) $('#vib-note').textContent = '이 기기에서는 진동을 쓸 수 없어요 (아이폰 · 컴퓨터)';
+    tg('#o-shake', OPT.shake); tg('#o-cb', OPT.cb);
+    syncInstall();
+  }
+  const setOpen = () => $('#setpop').classList.contains('on');
+  function closeSet() { $('#setpop').classList.remove('on'); }
+  $('#b-set').onclick = () => { syncSet(); $('#setpop').classList.add('on'); };
+  $('#set-close').onclick = closeSet;
+  $('#setpop').addEventListener('click', e => { if (e.target.id === 'setpop') closeSet(); });
+  function volIn(kind) { // 0 으로 내리면 끄기, 올리면 켜기
+    const v = +$('#v-' + kind).value;
+    if (kind === 'sfx') { AU.on = v > 0; Save.d.snd = AU.on; if (v) Save.d.sfxV = v; }
+    else { AU.bgmOn = v > 0; Save.d.bgm = AU.bgmOn; if (v) Save.d.bgmV = v; }
+    applyOpt(); Save.store(); syncSnd(); syncSet();
+  }
+  $('#v-sfx').oninput = () => volIn('sfx'); $('#v-bgm').oninput = () => volIn('bgm');
+  $('#v-sfx').onchange = () => { AU.init(); S.coin(); };
+  $('#o-vib').onclick = () => { Save.d.vib = !OPT.vib; applyOpt(); Save.store(); syncSet(); buzz(80); };
+  $('#o-shake').onclick = () => { Save.d.shake = !OPT.shake; applyOpt(); Save.store(); syncSet(); };
+  $('#o-cb').onclick = () => { Save.d.cb = !OPT.cb; applyOpt(); Save.store(); syncSet(); };
+
+  // ── 앱으로 설치 (홈 화면 아이콘 · 전체 화면 · 인터넷 없이 혼자 하기) ──
+  let instEv = null;
+  const httpSite = /^https?:$/.test(location.protocol);
+  const standalone = () => (window.matchMedia && matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches) || navigator.standalone === true;
+  const iOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); instEv = e; syncInstall(); });
+  addEventListener('appinstalled', () => { instEv = null; toast('📲 설치됐어요! 홈 화면에서 바로 열 수 있어요'); syncInstall(); });
+  function syncInstall() {
+    const done = standalone(), can = !done && httpSite && !!(instEv || iOS);
+    $('#b-install').classList.toggle('on', can);
+    $('#b-inst2').style.display = can ? '' : 'none';
+    $('#inst-note').textContent = done ? '지금 앱으로 실행 중이에요 👍' : !httpSite ? '인터넷 주소로 들어온 사이트에서 설치할 수 있어요'
+      : instEv ? '홈 화면 아이콘 · 전체 화면 · 인터넷 없이도 혼자 하기' : iOS ? 'Safari 공유 버튼(□↑) → "홈 화면에 추가"' : '크롬 · 엣지 · 삼성 인터넷에서 열면 설치할 수 있어요';
+  }
+  function install() {
+    if (instEv) { const ev = instEv; ev.prompt(); ev.userChoice.then(() => { instEv = null; syncInstall(); }, () => { }); }
+    else if (iOS) toast('Safari 공유 버튼(□↑) → "홈 화면에 추가"를 눌러요');
+  }
+  $('#b-install').onclick = install; $('#b-inst2').onclick = install;
+  if (httpSite && 'serviceWorker' in navigator) {
+    const reg = () => navigator.serviceWorker.register('sw.js').catch(() => { });
+    if (document.readyState === 'complete') reg(); else addEventListener('load', reg);
+  }
 
   // ── 입력 ──
   const KEYS = new Set(['Space', 'Enter', 'ArrowUp', 'KeyZ', 'KeyX', 'NumpadEnter']);
@@ -2583,6 +2657,7 @@
   const syncHeld = () => setInp(held.l.size, held.r.size, held.j.size);
   addEventListener('keydown', e => {
     AU.init();
+    if (setOpen()) { if (e.code === 'Escape') closeSet(); if (e.target.tagName !== 'INPUT') e.preventDefault(); return; }
     if (e.target && e.target.tagName === 'INPUT') {
       if (e.isComposing || e.keyCode === 229) return;   // 한글 조합 중
       if (e.target.id === 'chat-in') { if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); sendChat(); } else if (e.code === 'Escape') closeChat(); return; }

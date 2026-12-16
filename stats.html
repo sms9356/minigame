@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icons/icon-192.png">
+<title>뿅뿅 미니게임 파티 · 난이도 통계</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-0: #f6f6f4; --surface-1: #ffffff; --line: #e3e3e0; --grid: #ececea;
+  --text-primary: #191919; --text-secondary: #666666;
+  --series-1: #257de0; --series-2: #f47230;
+  --st0: #84b9f3; --st1: #338ced; --st2: #1b64be; --st3: #0e3d7e;
+  --good: #0aac23; --warning: #fbb315; --critical: #dc3c3d;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-0: #111111; --surface-1: #191919; --line: #333333; --grid: #2a2a2a;
+    --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --series-1: #338ced; --series-2: #e76624;
+    --st0: #9dc8f7; --st1: #519ced; --st2: #2370cd; --st3: #1757ac;
+  }
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--surface-0); color: var(--text-primary); font: 15px/1.5 "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
+h1 { font-size: 24px; }
+h2 { font-size: 18px; margin: 32px 0 4px; }
+.sub { color: var(--text-secondary); font-size: 14px; }
+.card { background: var(--surface-1); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; margin-top: 12px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 16px; }
+.tile { background: var(--surface-1); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; }
+.tile b { display: block; font-size: 30px; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.tile span { color: var(--text-secondary); font-size: 13px; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--text-secondary); margin: 6px 0 10px; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
+/* 날짜별 판 수 */
+.days { display: flex; align-items: flex-end; gap: 6px; height: 180px; border-bottom: 1px solid var(--text-secondary); padding-top: 18px; }
+.day { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; height: 100%; position: relative; cursor: default; min-width: 0; }
+.day .seg { border-radius: 0; }
+.day .seg + .seg { margin-top: 2px; }
+.day .seg:first-child { border-radius: 4px 4px 0 0; }
+.day .tot { position: absolute; left: 0; right: 0; text-align: center; font-size: 11px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.dlab { display: flex; gap: 6px; font-size: 11px; color: var(--text-secondary); margin-top: 4px; }
+.dlab span { flex: 1; text-align: center; min-width: 0; overflow: hidden; white-space: nowrap; }
+/* 게임 표 */
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; font-weight: 600; color: var(--text-secondary); font-size: 12px; padding: 8px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 9px 8px; border-bottom: 1px solid var(--grid); vertical-align: middle; font-variant-numeric: tabular-nums; }
+td.num, th.num { text-align: right; white-space: nowrap; }
+.tw { overflow-x: auto; }
+tr.few td { color: var(--text-secondary); }
+.gname { white-space: nowrap; }
+.bar { display: flex; gap: 2px; height: 16px; width: 220px; }
+.bar div { height: 100%; min-width: 0; }
+.bar div:first-child { border-radius: 4px 0 0 4px; }
+.bar div:last-child { border-radius: 0 4px 4px 0; }
+.bar.empty { background: var(--grid); border-radius: 4px; }
+.thr { white-space: nowrap; }
+.thr s { color: var(--text-secondary); }
+.thr b { font-weight: 600; }
+.tag { white-space: nowrap; font-size: 13px; }
+.tag i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+#tip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 13px; box-shadow: 0 4px 16px rgba(0,0,0,.15); display: none; white-space: nowrap; z-index: 9; }
+details { margin-top: 10px; font-size: 13px; color: var(--text-secondary); }
+details table { margin-top: 8px; max-width: 420px; }
+.note { font-size: 13px; color: var(--text-secondary); margin-top: 10px; }
+.err { color: var(--critical); margin-top: 20px; }
+@media (max-width: 760px) { .bar { width: 120px; } .hide-sm { display: none; } }
+</style>
+</head>
+<body class="viz-root">
+<div class="wrap">
+  <h1>🎮 뿅뿅 미니게임 파티 · 난이도 통계</h1>
+  <p class="sub">혼자 하기 한 판이 끝날 때마다 점수만 모아요 (누가 했는지는 남기지 않아요). 별 기준을 낮출지 정하는 데 써요.</p>
+  <div id="out"><p class="sub" style="margin-top:20px">불러오는 중…</p></div>
+</div>
+<div id="tip"></div>
+<script src="js/config.js"></script>
+<script src="js/core.js"></script>
+<script src="js/games.js"></script>
+<script src="js/games2.js"></script>
+<script src="js/games3.js"></script>
+<script src="js/games4.js"></script>
+<script src="js/games5.js"></script>
+<script>
+(function () {
+  'use strict';
+  // 판정 목표: 1★ 이상 70%, 2★ 이상 40%, 3★ 12% 정도. 별 기준은 낮추기만 한다.
+  const AIM = [0.70, 0.40, 0.12], MIN_N = 30;
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const pct = x => Math.round(x * 100) + '%';
+  const fmt = n => n.toLocaleString('ko-KR');
+  const q = (a, p) => a.length ? a[Math.min(a.length - 1, Math.max(0, Math.floor(p * a.length)))] : 0;   // 오름차순 배열의 p 분위
+  function dist(sc, st) { const d = [0, 0, 0, 0]; for (const v of sc) d[st.filter(x => v >= x).length]++; return d; }
+  function suggest(sorted, st) { // 목표 비율이 나오도록 하는 기준 (지금보다 낮을 때만)
+    const out = st.slice();
+    for (let i = 0; i < 3; i++) { const v = q(sorted, 1 - AIM[i]); if (v > 0 && v < st[i]) out[i] = v; }
+    for (let i = 1; i < 3; i++) if (out[i] <= out[i - 1]) out[i] = Math.min(st[i], out[i - 1] + 1);
+    return out;
+  }
+  const BASE = (window.PYONG_SERVER || '').replace(/\/+$/, '');
+  fetch(BASE + '/api/stats', { cache: 'no-store' }).then(r => r.json()).then(render).catch(e => {
+    document.getElementById('out').innerHTML = '<p class="err">통계를 불러오지 못했어요. 서버가 깨어나는 중일 수 있으니 잠시 뒤 새로고침해 주세요.</p>';
+  });
+  function render(S) {
+    const rows = GAMES.map(m => {
+      const g = (S.games || {})[m.id] || {}, c = g.c || { n: 0, sc: [] }, z = g.z || { n: 0, sc: [] }, f = g.f || { n: 0, sc: [] };
+      const sorted = c.sc.slice().sort((a, b) => a - b), d = dist(c.sc, m.stars), n = c.sc.length || 1;
+      const p1 = (d[1] + d[2] + d[3]) / n, p2 = (d[2] + d[3]) / n, p3 = d[3] / n;
+      const fd = dist(f.sc, m.stars), fp1 = f.sc.length ? (fd[1] + fd[2] + fd[3]) / f.sc.length : null;
+      const enough = c.sc.length >= MIN_N;
+      const verdict = !enough ? 'few' : p1 < 0.5 || p3 < 0.04 ? 'hard' : p3 > 0.45 ? 'easy' : 'ok';
+      return { m, c, z, f, d, p1, p2, p3, fp1, med: q(sorted, 0.5), sug: enough ? suggest(sorted, m.stars) : null, verdict };
+    });
+    const ORDER = { hard: 0, ok: 1, easy: 2, few: 3 };
+    rows.sort((a, b) => ORDER[a.verdict] - ORDER[b.verdict] || (a.verdict === 'few' ? b.c.n - a.c.n : a.p1 - b.p1));
+    const totC = rows.reduce((a, r) => a + r.c.n, 0), totZ = rows.reduce((a, r) => a + r.z.n, 0);
+    const kd = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10), today = (S.days || {})[kd] || { c: 0, z: 0 };
+    const hard = rows.filter(r => r.verdict === 'hard').length;
+    let h = '<div class="tiles">' +
+      tile(fmt(totC + totZ), '모은 판 수 (챌린지 ' + fmt(totC) + ' · 캐주얼 ' + fmt(totZ) + ')') +
+      tile(fmt(today.c + today.z), '오늘 판 수') +
+      tile(hard ? hard + '개' : '없음', '어려워 보이는 게임 (표본 ' + MIN_N + '판 이상)') +
+      tile(new Date(S.since).toLocaleDateString('ko-KR'), '모으기 시작한 날') + '</div>';
+    // 날짜별
+    const days = []; for (let i = 13; i >= 0; i--) { const k = new Date(Date.now() + 9 * 3600000 - i * 86400000).toISOString().slice(0, 10); days.push([k, (S.days || {})[k] || { c: 0, z: 0 }]); }
+    const mx = Math.max(1, ...days.map(([, v]) => v.c + v.z));
+    h += '<h2>최근 14일 판 수</h2><div class="card"><div class="legend"><span><i style="background:var(--series-1)"></i>챌린지</span><span><i style="background:var(--series-2)"></i>캐주얼</span></div><div class="days">' +
+      days.map(([k, v]) => { const t = v.c + v.z, hp = t / mx * 100;
+        return '<div class="day" data-tip="' + esc(k.slice(5).replace('-', '/') + ' · 챌린지 ' + fmt(v.c) + ' · 캐주얼 ' + fmt(v.z)) + '">' +
+          (t ? '<span class="tot" style="bottom:calc(' + hp + '% + 2px)">' + fmt(t) + '</span>' : '') +
+          (v.z ? '<div class="seg" style="height:' + (v.z / mx * 100) + '%;background:var(--series-2)"></div>' : '') +
+          (v.c ? '<div class="seg" style="height:' + (v.c / mx * 100) + '%;background:var(--series-1)"></div>' : '') + '</div>'; }).join('') +
+      '</div><div class="dlab">' + days.map(([k]) => '<span>' + +k.slice(5, 7) + '/' + +k.slice(8) + '</span>').join('') + '</div>' +
+      '<details><summary>표로 보기</summary><table><tr><th>날짜</th><th class="num">챌린지</th><th class="num">캐주얼</th></tr>' +
+      days.map(([k, v]) => '<tr><td>' + k + '</td><td class="num">' + fmt(v.c) + '</td><td class="num">' + fmt(v.z) + '</td></tr>').join('') + '</table></details></div>';
+    // 게임별
+    const TAG = { hard: ['var(--critical)', '어려움'], ok: ['var(--good)', '적당함'], easy: ['var(--warning)', '쉬운 편'], few: ['var(--line)', '표본 부족'] };
+    h += '<h2>게임별 별 받는 비율 (챌린지)</h2><p class="sub">어려운 게임이 위에 와요. 목표: 1★ 이상 70% · 2★ 이상 40% · 3★ 12% 안팎. 제안 기준은 지금보다 낮출 때만 보여요.</p>' +
+      '<div class="card"><div class="legend">' + ['0★', '1★', '2★', '3★'].map((s, i) => '<span><i style="background:var(--st' + i + ')"></i>' + s + '</span>').join('') + '</div>' +
+      '<div class="tw"><table><tr><th>게임</th><th class="num">챌린지</th><th class="num hide-sm">캐주얼</th><th>별 분포</th><th class="num">1★ 이상</th><th class="num hide-sm">처음 판 1★ 이상</th><th class="num hide-sm">중앙값</th><th>별 기준 (제안)</th><th>판정</th></tr>' +
+      rows.map(r => {
+        const n = r.c.sc.length, few = r.verdict === 'few';
+        const bar = n ? '<div class="bar">' + r.d.map((v, i) => v ? '<div style="flex:' + v + ';background:var(--st' + i + ')" data-tip="' + esc(r.m.name + ' · ' + i + '★ ' + pct(v / n) + ' (' + fmt(v) + '판)') + '"></div>' : '').join('') + '</div>' : '<div class="bar empty"></div>';
+        const thr = r.m.stars.map((v, i) => r.sug && r.sug[i] < v ? '<s>' + v + '</s>→<b>' + r.sug[i] + '</b>' : String(v)).join(' · ');
+        return '<tr class="' + (few ? 'few' : '') + '"><td class="gname">' + r.m.icon + ' ' + esc(r.m.name) + '</td>' +
+          '<td class="num">' + fmt(r.c.n) + '</td><td class="num hide-sm">' + fmt(r.z.n) + '</td><td>' + bar + '</td>' +
+          '<td class="num">' + (n ? pct(r.p1) : '–') + '</td><td class="num hide-sm">' + (r.fp1 == null ? '–' : pct(r.fp1) + ' <span class="sub">(' + r.f.sc.length + ')</span>') + '</td>' +
+          '<td class="num hide-sm">' + (n ? fmt(r.med) + r.m.unit : '–') + '</td><td class="thr">' + thr + ' <span class="sub">' + esc(r.m.unit) + '</span></td>' +
+          '<td class="tag"><i style="background:' + TAG[r.verdict][0] + '"></i>' + TAG[r.verdict][1] + '</td></tr>';
+      }).join('') + '</table></div>' +
+      '<p class="note">빨간 점(어려움)인 게임은 줄 그은 숫자 대신 굵은 숫자로 별 기준을 낮추는 것을 추천해요. 비율은 게임마다 최근 600판으로 계산해요. 같은 사람이 여러 번 한 판도 모두 들어가요. "처음 판"은 그 게임을 처음 해 본 판만 모은 것이에요 (괄호 안은 판 수).</p></div>' +
+      '<p class="note">마지막 갱신 ' + new Date(S.at).toLocaleString('ko-KR') + ' · 새로고침하면 최신 통계를 불러와요.</p>';
+    document.getElementById('out').innerHTML = h;
+  }
+  function tile(v, label) { return '<div class="tile"><b>' + esc(v) + '</b><span>' + esc(label) + '</span></div>'; }
+  // 마우스를 올리면 값 보기
+  const tip = document.getElementById('tip');
+  document.addEventListener('mousemove', e => {
+    const t = e.target.closest && e.target.closest('[data-tip]');
+    if (!t) { tip.style.display = 'none'; return; }
+    tip.textContent = t.dataset.tip; tip.style.display = 'block';
+    const w = tip.offsetWidth; tip.style.left = Math.min(innerWidth - w - 8, e.clientX + 14) + 'px'; tip.style.top = (e.clientY + 16) + 'px';
+  });
+})();
+</script>
+</body>
+</html>

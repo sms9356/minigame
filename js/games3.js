@@ -282,6 +282,7 @@ GAMES.push({
           const bx = 860, by = 300, bh = 240;
           g.fillStyle = '#fff'; g.lineWidth = 4; g.strokeStyle = OL; rr(g, bx, by, 40, bh, 12); g.fill(); g.stroke();
           g.fillStyle = '#69DB7C'; g.fillRect(bx + 4, by + bh - (Lv.pc + Lv.pw / 2) * bh, 32, Lv.pw * bh);
+          if (OPT.cb) { const zy = by + bh - (Lv.pc + Lv.pw / 2) * bh, zh = Lv.pw * bh; g.save(); g.beginPath(); g.rect(bx + 4, zy, 32, zh); g.clip(); g.strokeStyle = 'rgba(59,42,74,.55)'; g.lineWidth = 3; for (let k = -40; k < zh + 40; k += 10) { g.beginPath(); g.moveTo(bx + 4, zy + k); g.lineTo(bx + 36, zy + k - 32); g.stroke(); } g.restore(); g.lineWidth = 4; g.strokeStyle = OL; g.strokeRect(bx + 4, zy, 32, zh); }
           const v = ph === 1 ? gv : pow, yy = by + bh - v * bh;
           g.fillStyle = '#FF6B6B'; tri(g, bx - 4, yy, bx - 24, yy - 12, bx - 24, yy + 12); g.fill(); g.stroke();
           txt(g, '힘', bx + 20, by - 22, 26, '#fff', 'center', OL, 6);
@@ -362,7 +363,7 @@ GAMES.push({
       },
       draw(g, others) {
         g.save();
-        if (shake > 0.5) g.translate(Math.sin(t * 1.9) * shake, Math.cos(t * 2.3) * shake * 0.6);
+        if (shake > 0.5 && OPT.shake) g.translate(Math.sin(t * 1.9) * shake, Math.cos(t * 2.3) * shake * 0.6);
         sky(g, '#86CCFF', '#E2F5FF'); clouds(g, cam * 0.1 + t * 0.2, 40);
         // 관중석 (던지면 들썩)
         const so = cam * 0.4, cheer = ph >= 4 ? (ph === 5 && pt < 60 ? 12 : 5) : 2;

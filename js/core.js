@@ -310,15 +310,28 @@ function ghostChar(g, o, x, y, opt) {
   if (!opt.noTag) { g.save(); g.globalAlpha = 0.85; nameTag(g, x, y - (opt.tagUp || 86) * (opt.s || 0.82), o.name, charOf(o.ci).col); g.restore(); }
 }
 
+// ───────── 설정 (app.js 가 저장된 값으로 채운다) ─────────
+//   vib: 진동 · shake: 화면 흔들림 · cb: 색약 모드(초록 신호를 파랑으로, 구분 표시 더하기)
+const OPT = { vib: true, shake: true, cb: false };
+const cbG = c => OPT.cb ? '#4DABF7' : c;   // 켜짐 · 안전 · 정답처럼 '좋음'을 뜻하는 초록 → 색약 모드에서는 파랑
+function buzz(ms) { if (OPT.vib && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) { } }
+
 // ───────── 소리 ─────────
 const AU = {
-  ctx: null, on: true, bgmOn: true, master: null,
+  ctx: null, on: true, bgmOn: true, master: null, sfxG: null, bgmG: null, sfxV: 1, bgmV: 1,
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     try {
       this.ctx = new (window.AudioContext || window.webkitAudioContext)();
       this.master = this.ctx.createGain(); this.master.gain.value = 0.55; this.master.connect(this.ctx.destination);
+      this.sfxG = this.ctx.createGain(); this.sfxG.connect(this.master);
+      this.bgmG = this.ctx.createGain(); this.bgmG.connect(this.master);
+      this.setVol();
     } catch (e) { this.ctx = null; }
+  },
+  setVol() { // 크기 0~1 (귀에 고르게 들리게 제곱으로)
+    if (this.sfxG) this.sfxG.gain.value = this.sfxV * this.sfxV;
+    if (this.bgmG) this.bgmG.gain.value = this.bgmV * this.bgmV;
   },
   tone(f, d, type, v, f2, delay, isBgm) {
     if (!this.ctx || (isBgm ? !this.bgmOn : !this.on)) return;
@@ -327,7 +340,7 @@ const AU = {
     o.type = type || 'square'; o.frequency.setValueAtTime(f, t);
     if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
     gn.gain.setValueAtTime(v || 0.1, t); gn.gain.exponentialRampToValueAtTime(0.001, t + d);
-    o.connect(gn); gn.connect(this.master); o.start(t); o.stop(t + d + 0.03);
+    o.connect(gn); gn.connect(isBgm ? this.bgmG : this.sfxG); o.start(t); o.stop(t + d + 0.03);
   },
   noise(d, v, delay, isBgm) {
     if (!this.ctx || (isBgm ? !this.bgmOn : !this.on)) return;
@@ -335,7 +348,7 @@ const AU = {
     const buf = this.ctx.createBuffer(1, n, this.ctx.sampleRate), ch = buf.getChannelData(0);
     for (let i = 0; i < n; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / n);
     const src = this.ctx.createBufferSource(), gn = this.ctx.createGain();
-    src.buffer = buf; gn.gain.value = v || 0.1; src.connect(gn); gn.connect(this.master); src.start(t);
+    src.buffer = buf; gn.gain.value = v || 0.1; src.connect(gn); gn.connect(isBgm ? this.bgmG : this.sfxG); src.start(t);
   },
 };
 const S = {
@@ -343,7 +356,7 @@ const S = {
   coin() { AU.tone(988, 0.07, 'square', 0.07); AU.tone(1319, 0.16, 'square', 0.07, 0, 0.07); },
   good() { AU.tone(660, 0.08, 'triangle', 0.14); AU.tone(880, 0.12, 'triangle', 0.14, 0, 0.07); },
   perfect() { [784, 988, 1175, 1568].forEach((f, i) => AU.tone(f, 0.12, 'square', 0.06, 0, i * 0.06)); },
-  hit() { AU.tone(240, 0.35, 'sawtooth', 0.12, 50); AU.noise(0.22, 0.16); },
+  hit() { AU.tone(240, 0.35, 'sawtooth', 0.12, 50); AU.noise(0.22, 0.16); buzz(70); },
   tick() { AU.tone(700, 0.06, 'square', 0.06); },
   step() { AU.tone(300, 0.04, 'triangle', 0.1, 200); },
   go() { AU.tone(1047, 0.35, 'square', 0.08); },

@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>뿅뿅 미니게임 파티</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#7FD4FF">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="뿅뿅 파티">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="claude:search" content="뿅뿅 미니게임 파티는 버튼 하나(스페이스·클릭·터치)로 즐기는 원버튼 미니게임 30종 모음입니다. 닉네임을 만들고 줄넘기, 달리기, 풍선, 떡 쌓기, 벽 타기, 덩굴 그네, 홈런, 징검다리, 박자 맞추기, 종이비행기, 딱지치기, 창던지기, 두더지 잡기, 가위바위보, 낚시, 비눗방울, 외줄 타기 등에서 캐주얼 모드로 편하게, 챌린지 모드로 최고 점수와 별을 모아 귀여운 동물 캐릭터 22종을 엽니다. 서버를 켜면 초대 코드로 최대 12명이 모여 힘을 합쳐 열쇠를 들고 문까지 가는 협동 모험과 대결 파티를 할 수 있고, 실시간 랭킹이 갱신됩니다. 밝은 파스텔 색의 캐주얼 아케이드·협동 파티 게임입니다.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='10' width='52' height='50' rx='22' fill='%238BE04E' stroke='%233b2a4a' stroke-width='5'/%3E%3Ccircle cx='24' cy='32' r='4' fill='%233b2a4a'/%3E%3Ccircle cx='40' cy='32' r='4' fill='%233b2a4a'/%3E%3C/svg%3E">
 <style>
@@ -48,6 +55,7 @@ h2 { font-size: 44px; font-weight: normal; }
 #snd { position: absolute; right: 20px; bottom: 18px; display: flex; gap: 10px; z-index: 30; }
 #snd .btn { width: 56px; height: 56px; padding: 0; font-size: 26px; border-radius: 50%; box-shadow: 0 4px 0 var(--ink); background: #fff; }
 #snd .btn.off { background: #bbb; opacity: .7; }
+#snd .btn.hide { display: none; }
 #quit { position: absolute; left: 20px; bottom: 18px; z-index: 30; display: none; }
 #quit.on { display: block; }
 
@@ -206,6 +214,23 @@ input.inp:focus { border-color: var(--pink); }
 
 #toast { position: absolute; left: 50%; top: 40px; transform: translateX(-50%); background: var(--ink); color: #fff; font-size: 26px; padding: 12px 28px; border-radius: 20px; display: none; z-index: 50; white-space: nowrap; }
 #toast.on { display: block; }
+/* 설정 · 앱 설치 */
+#b-install { position: absolute; right: 22px; top: 74px; display: none; font-size: 22px; }
+#b-install.on { display: block; }
+#setpop { position: absolute; inset: 0; background: rgba(59, 42, 74, .55); display: none; align-items: center; justify-content: center; z-index: 45; }
+#setpop.on { display: flex; }
+#setpanel { width: 760px; gap: 6px; padding: 22px 34px 24px; }
+#setpanel h2 { margin-bottom: 4px; }
+.set-row { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 62px; border-bottom: 3px dashed rgba(59, 42, 74, .18); }
+.set-row:last-of-type { border-bottom: 0; }
+.set-row .lbl { flex: 1; font-size: 26px; line-height: 1.15; }
+.set-row .lbl small { display: block; font-size: 17px; opacity: .7; }
+.set-row input[type=range] { width: 300px; height: 36px; accent-color: #9B7BFF; cursor: pointer; }
+.set-row .vn { width: 64px; text-align: right; font-size: 24px; }
+.opttg { width: 110px; height: 46px; border: 4px solid var(--ink); border-radius: 23px; background: #ccc; font-size: 22px; cursor: pointer; box-shadow: 0 4px 0 var(--ink); }
+.opttg.on { background: var(--mint); }
+.opttg:disabled { opacity: .45; cursor: default; }
+#setpanel .btn.sm { min-width: 110px; }
 #news { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: rgba(255, 255, 255, .95); border: 4px solid var(--ink); font-size: 22px; padding: 6px 22px; border-radius: 20px; display: none; z-index: 40; white-space: nowrap; pointer-events: none; }
 #news.on { display: block; animation: newsin .35s; }
 @keyframes newsin { from { transform: translate(-50%, 60px); } to { transform: translate(-50%, 0); } }
@@ -328,6 +353,7 @@ input.inp:focus { border-color: var(--pink); }
     <div class="row"><button class="btn purple" data-act="rank">🏆 실시간 랭킹</button><button class="btn sky" data-act="chars">캐릭터 고르기</button><button class="btn mint" data-act="ach" id="b-ach">🏅 업적</button><button class="btn white" data-act="notes" id="b-notes">📋 패치노트</button></div>
     <div id="ver"></div>
     <button class="btn sm" id="b-daily" data-act="daily"></button>
+    <button class="btn sm white" id="b-install">📲 앱으로 설치</button>
   </section>
 
   <section id="s-select" class="scr">
@@ -475,7 +501,19 @@ input.inp:focus { border-color: var(--pink); }
   <div id="cbar"><button class="btn sm white" id="c-restart" data-act="crestart">↻ 이 스테이지 다시</button><button class="btn sm white" data-act="leave">✕ 나가기</button></div>
   <div id="pad"><div class="pb" data-k="l">◀</div><div class="pb" data-k="r">▶</div><div class="pb" data-k="j">⬆</div></div>
   <button class="btn sm white" id="quit" data-act="quit">✕ 그만하기</button>
-  <div id="snd"><button class="btn" id="b-sfx" title="효과음">🔊</button><button class="btn" id="b-bgm" title="음악">🎵</button></div>
+  <div id="snd"><button class="btn" id="b-sfx" title="효과음">🔊</button><button class="btn" id="b-bgm" title="음악">🎵</button><button class="btn" id="b-set" title="설정">⚙️</button></div>
+  <div id="setpop">
+    <div class="panel" id="setpanel">
+      <h2>⚙️ 설정</h2>
+      <div class="set-row"><span class="lbl">🔊 효과음 크기</span><input type="range" id="v-sfx" min="0" max="10" step="1"><b class="vn" id="v-sfx-n"></b></div>
+      <div class="set-row"><span class="lbl">🎵 배경 음악 크기</span><input type="range" id="v-bgm" min="0" max="10" step="1"><b class="vn" id="v-bgm-n"></b></div>
+      <div class="set-row"><span class="lbl">📳 진동<small id="vib-note">부딪히거나 하트를 잃을 때 휴대폰이 부르르</small></span><button class="opttg" id="o-vib"></button></div>
+      <div class="set-row"><span class="lbl">🌀 화면 흔들림<small>세게 맞거나 틀렸을 때 화면이 흔들리는 효과</small></span><button class="opttg" id="o-shake"></button></div>
+      <div class="set-row"><span class="lbl">🎨 색약 모드<small>초록 신호를 파랑으로 바꾸고, 색으로만 알려 주던 곳에 무늬를 더해요</small></span><button class="opttg" id="o-cb"></button></div>
+      <div class="set-row"><span class="lbl">📲 앱으로 설치<small id="inst-note"></small></span><button class="btn sm" id="b-inst2">설치</button></div>
+      <button class="btn" id="set-close">닫기</button>
+    </div>
+  </div>
   <div id="comm"><button class="btn" id="b-chat" data-act="chat" title="채팅 (Enter)">💬</button><button class="btn" id="b-mic" data-act="mic" title="음성 채팅">🎤</button><button class="btn" id="b-vx" data-act="micoff" title="음성 채팅 끄기">✕</button><span class="vn" id="vn"></span></div>
   <div id="chatlog"></div>
   <div id="chatpop">
