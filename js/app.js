@@ -19,7 +19,7 @@
   const NOSERVER = '멀티·랭킹 서버에 연결할 수 없어요. PC에서 "게임 시작.bat"으로 서버를 켠 뒤, 그 주소로 들어와 주세요.';
 
   // ── 버전·패치노트 ──
-  const VERSION = '3.8';
+  const VERSION = '3.9';
   // 오늘의 도전: 날짜(한국 시간)로 정해지는 게임 하나. 서버가 알려 주는 값이 우선, 서버가 없으면 같은 방식으로 계산
   const kday = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   function dailyGameOf(day) {
@@ -33,6 +33,9 @@
   const dailyGame = () => (dailyFromServer && dailyFromServer.day === kday() && GAME_BY_ID[dailyFromServer.game]) || dailyGameOf(kday());
   const seenNow = () => (parseFloat(Save.d.seen) || 0) >= parseFloat(VERSION);   // 이미 본 버전이 더 높아도(예전 2.2) 본 것으로
   const NOTES = [
+    { v: '3.9', date: '2026.12.15', title: '협동 모험 9테마 · 바닷가', secs: [
+      ['🏖️ 9테마 바닷가', ['협동 모험에 바닷가 5개(9-1 ~ 9-5)가 생겨서 모두 45스테이지가 됐어요.','새 장치: 헤엄치기, 밀물 수문, 거센 물살, 게와 해파리. 2~12명 모두 즐길 수 있어요.']],
+      ['바뀐 점', ['협동 랭킹은 이제 45스테이지 기록으로 겨뤄요. 40스테이지 기록은 보관해요.']]] },
     { v: '3.8', date: '2026.12.15', title: '협동 모험 8테마 · 유령 저택', secs: [
       ['👻 8테마 유령 저택', ['협동 모험에 유령 저택 5개(8-1 ~ 8-5)가 생겨서 모두 40스테이지가 됐어요.','새 장치: 둥실둥실 유령, 밟으면 유령이 숨는 등불 받침대, 불을 켜고 끄는 전등 줄 스위치와 유령 계단, 흔들리는 샹들리에.','2~12명 모두 즐길 수 있게 맞췄어요.']],
       ['바뀐 점', ['협동 랭킹은 이제 40스테이지 기록으로 겨뤄요. 35스테이지 기록은 지우지 않고 보관해요.']],
@@ -597,7 +600,7 @@
         html += '<div class="' + cls(i, r.me, key) + '"><span class="rk">' + (i + 1) + '등</span><span class="n">' + esc(r.names.join(' · ')) + '</span><span class="ex">' + r.n + '명 · 아이쿠 ' + r.deaths + '번</span><span class="sc">' + fmtTime(r.ms) + '</span></div>';
         seen.add(key);
       });
-      if (!b.rows.length) html = '<div class="empty">아직 40스테이지 모험을 끝낸 팀이 없어요.<br>친구를 초대해서 첫 기록을 세워 보세요!</div>';
+      if (!b.rows.length) html = '<div class="empty">아직 45스테이지 모험을 끝낸 팀이 없어요.<br>친구를 초대해서 첫 기록을 세워 보세요!</div>';
     } else {
       const unit = rankTab === 'total' ? '점' : dgb ? dgb.unit : GAME_BY_ID[rankTab].unit;
       b.rows.forEach((r, i) => {
@@ -757,7 +760,7 @@
     }
     const who = r.pub ? '공개 방이라 누구나 목록에서 들어올 수 있어요.' : '초대 코드나 링크를 친구에게 보내 주세요.';
     $('#l-hint').textContent = coop
-      ? '🤝 협동 모험: 모두 힘을 합쳐 열쇠를 들고 문까지! 숲 · 도시 · 설산 · 화산 · 하늘 · 우주 · 사탕 나라 · 유령 저택 40스테이지 (권장 2~12명) ' + who
+      ? '🤝 협동 모험: 모두 힘을 합쳐 열쇠를 들고 문까지! 숲 · 도시 · 설산 · 화산 · 하늘 · 우주 · 사탕 나라 · 유령 저택 · 바닷가 45스테이지 (권장 2~12명) ' + who
       : '⚔ 대결 파티: 같은 미니게임을 동시에 하고 순위로 승점을 겨뤄요. ' + who;
     const mode = $('#l-mode'); mode.innerHTML = '';
     for (const [id, label] of [['coop', '🤝 협동 모험'], ['party', '⚔ 대결 파티']]) {
@@ -892,7 +895,7 @@
   const hsh = (a, b) => { let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) >>> 0; h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   function tileLayer(L) {
     const c = document.createElement('canvas'); c.width = L.w * T; c.height = H;
-    const x = c.getContext('2d'), at = (tx, ty) => Coop.tileAt(L, tx, ty), city = L.theme === 'city', snow = L.theme === 'snow', volc = L.theme === 'volcano', sky = L.theme === 'sky', space = L.theme === 'space', candy = L.theme === 'candy', haunt = L.theme === 'haunt', GR = Coop.GROUND;
+    const x = c.getContext('2d'), at = (tx, ty) => Coop.tileAt(L, tx, ty), city = L.theme === 'city', snow = L.theme === 'snow', volc = L.theme === 'volcano', sky = L.theme === 'sky', space = L.theme === 'space', candy = L.theme === 'candy', haunt = L.theme === 'haunt', sea = L.theme === 'sea', GR = Coop.GROUND;
     x.lineJoin = 'round';
     const busy = new Set();   // 장치가 놓인 칸에는 꾸밈을 그리지 않는다
     for (const e of L.ents) {
@@ -956,6 +959,14 @@
           if (top) {
             x.fillStyle = '#D7D3EE'; x.fillRect(px, py, T, 12); x.fillStyle = '#B4AEDB'; x.fillRect(px, py + 9, T, 3);
             if (hsh(tx, ty + 9) < 0.45) { x.fillStyle = '#B4AEDB'; x.beginPath(); x.ellipse(px + 10 + hsh(tx, 21) * 28, py + 5, 5, 2.2, 0, 0, TAU); x.fill(); }
+          }
+        } else if (sea) {                     // 바닷가: 고운 모래 + 조개 부스러기, 밝은 모래 윗면
+          x.fillStyle = (tx + ty) % 2 ? '#EBC98C' : '#E7C487'; x.fillRect(px, py, T, T);
+          if (!top && hsh(tx, ty) < 0.5) for (let k = 0; k < 3; k++) { x.fillStyle = k % 2 ? 'rgba(180,130,70,.28)' : 'rgba(255,255,255,.4)'; x.fillRect(px + 5 + hsh(tx * 3 + k, ty) * 36, py + 6 + hsh(tx, ty * 3 + k) * 34, 3, 3); }
+          if (!top && hsh(tx, ty + 3) < 0.1) { x.fillStyle = '#FFB7A8'; x.beginPath(); x.arc(px + 14 + hsh(ty, tx) * 20, py + 30, 5, Math.PI, 0); x.closePath(); x.fill(); }
+          if (top) {
+            x.fillStyle = '#FBE7B8'; x.fillRect(px, py, T, 12); x.fillStyle = '#E2BD7E'; x.fillRect(px, py + 10, T, 3);
+            if (hsh(tx, ty + 9) < 0.5) { x.fillStyle = '#E2BD7E'; x.beginPath(); x.ellipse(px + 10 + hsh(tx, 21) * 28, py + 5, 5, 1.8, 0, 0, TAU); x.fill(); }
           }
         } else if (haunt) {                   // 유령 저택: 보랏빛 돌벽돌 + 삐걱이는 나무 마루, 천장 밑에는 거미줄
           x.fillStyle = (tx + ty) % 2 ? '#5E4B7E' : '#594779'; x.fillRect(px, py, T, T);
@@ -1026,6 +1037,17 @@
         }
       }
     }
+    if (sea && L.no === 4) {   // 9-5: 문 뒤 등대 (빨강 · 하양 줄무늬, 꼭대기 불빛)
+      const dr = L.ents.find(e => e.k === 'door'), bx = dr.x + dr.w + 120, by = dr.y + dr.h, h = 210;
+      x.lineWidth = 4; x.strokeStyle = OL; x.lineJoin = 'round';
+      x.beginPath(); x.moveTo(bx - 40, by); x.lineTo(bx - 26, by - h); x.lineTo(bx + 26, by - h); x.lineTo(bx + 40, by); x.closePath(); x.fillStyle = '#FFFFFF'; x.fill();
+      x.save(); x.clip(); x.fillStyle = '#FF6B5E'; for (let k = 0; k < 3; k++) x.fillRect(bx - 50, by - 40 - k * 64, 100, 30); x.restore(); x.stroke();
+      x.fillStyle = '#5B4A6A'; x.fillRect(bx - 34, by - h - 8, 68, 10); x.strokeRect(bx - 34, by - h - 8, 68, 10);
+      x.fillStyle = '#FFE47A'; x.fillRect(bx - 20, by - h - 46, 40, 38); x.strokeRect(bx - 20, by - h - 46, 40, 38);
+      x.fillStyle = '#FF6B5E'; x.beginPath(); x.moveTo(bx - 28, by - h - 46); x.lineTo(bx, by - h - 76); x.lineTo(bx + 28, by - h - 46); x.closePath(); x.fill(); x.stroke();
+      x.fillStyle = '#5B4A6A'; x.beginPath(); x.arc(bx, by - 26, 12, Math.PI, 0); x.lineTo(bx + 12, by); x.lineTo(bx - 12, by); x.closePath(); x.fill(); x.stroke();
+      x.fillStyle = '#8FD0E8'; x.fillRect(bx - 8, by - 120, 16, 20); x.strokeRect(bx - 8, by - 120, 16, 20);
+    }
     // 꾸밈 (맨 위 바닥에만, 밟는 데는 상관없는 작은 그림)
     for (let ty = 1; ty < Coop.ROWS; ty++) for (let tx = 0; tx < L.w; tx++) {
       if (ty > GR || L.tiles[ty][tx] !== 1 || L.tiles[ty - 1][tx] !== 0 || busy.has(tx + ':' + ty)) continue;
@@ -1090,6 +1112,23 @@
           x.strokeStyle = OL; x.lineWidth = 2.5; x.fillStyle = '#C9F27A'; x.beginPath(); x.arc(px, py - 17, 4.5, 0, TAU); x.fill(); x.stroke();
         } else if (r < 0.42) {  // 작은 돌
           x.fillStyle = '#B4AEDB'; x.beginPath(); x.arc(px - 4, py, 6, Math.PI, 0); x.arc(px + 6, py, 4.5, Math.PI, 0); x.closePath(); x.fill(); x.stroke();
+        }
+      } else if (sea) {
+        if (ty >= 2 && L.tiles[ty - 2][tx] !== 0) continue;   // 받침대 밑은 비워 둔다
+        if (L.ents.some(e => e.k === 'pool' && tx * T >= e.x && tx * T < e.x + e.w)) { if (r < 0.3) { x.fillStyle = '#FFB7A8'; x.beginPath(); x.arc(px, py, 6, Math.PI, 0); x.closePath(); x.fill(); x.stroke(); } continue; }   // 물속 바닥은 조개만
+        if (r < 0.08) {         // 모래성
+          x.fillStyle = '#F2CF8E'; x.fillRect(px - 13, py - 14, 26, 14); x.strokeRect(px - 13, py - 14, 26, 14);
+          x.fillRect(px - 5, py - 26, 10, 12); x.strokeRect(px - 5, py - 26, 10, 12);
+          x.fillStyle = OL; x.fillRect(px - 2, py - 8, 4, 8);
+          x.strokeStyle = OL; x.beginPath(); x.moveTo(px, py - 26); x.lineTo(px, py - 36); x.stroke(); x.fillStyle = '#FF6B6B'; x.beginPath(); x.moveTo(px, py - 36); x.lineTo(px + 9, py - 33); x.lineTo(px, py - 30); x.closePath(); x.fill();
+        } else if (r < 0.17) {  // 부채 조개
+          x.fillStyle = ['#FFB7A8', '#FFE1B0', '#F7C6E8'][Math.floor(hsh(tx, 61) * 3)]; x.beginPath(); x.moveTo(px, py); x.arc(px, py, 10, Math.PI * 1.05, Math.PI * 1.95); x.closePath(); x.fill(); x.stroke();
+          x.lineWidth = 1.5; x.beginPath(); for (let k = 1; k < 5; k++) { const a = Math.PI * (1.05 + k * 0.18); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * 9, py + Math.sin(a) * 9); } x.stroke(); x.lineWidth = 2.5;
+        } else if (r < 0.26) {  // 불가사리
+          x.save(); x.translate(px, py - 6); x.rotate(hsh(tx, 67) * 1.2); x.fillStyle = '#FF9A5C'; x.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, q = k % 2 ? 3.5 : 9; x.lineTo(Math.cos(a) * q, Math.sin(a) * q); } x.closePath(); x.fill(); x.stroke();
+          x.fillStyle = 'rgba(255,255,255,.7)'; x.fillRect(-1, -1, 2, 2); x.restore();
+        } else if (r < 0.36) {  // 바닷풀
+          x.strokeStyle = '#7FB85A'; x.lineWidth = 3; x.beginPath(); x.moveTo(px - 5, py); x.quadraticCurveTo(px - 9, py - 8, px - 7, py - 14); x.moveTo(px, py); x.lineTo(px + 1, py - 17); x.moveTo(px + 5, py); x.quadraticCurveTo(px + 10, py - 7, px + 9, py - 12); x.stroke(); x.strokeStyle = OL; x.lineWidth = 2.5;
         }
       } else if (haunt) {
         if (ty >= 2 && L.tiles[ty - 2][tx] !== 0) continue;   // 받침대 · 낮은 복도 밑은 비워 둔다
@@ -1350,6 +1389,111 @@
     g.lineCap = 'butt';
     for (let k = 0; k < 3; k++) { const o = (cam * (0.4 + k * 0.1) + CV.t * (0.3 + k * 0.15)) % 400; g.fillStyle = 'rgba(190,170,230,' + (0.07 + k * 0.03).toFixed(2) + ')'; for (let x = -400 - o; x < W + 400; x += 400) { ell(g, x + 200, 560 + k * 30, 260, 34); g.fill(); } }
     hills(g, cam * 0.55, 560, '#2A1C42', 22, 200);
+  }
+  // 바닷가 한낮: 해 · 구름 · 수평선 바다(반짝이는 물결 · 돛단배 · 먼 섬) · 갈매기 · 가까운 모래 언덕
+  function bgSea(g, cam) {
+    sky(g, '#6FCBFF', '#FFF1D2');
+    const sx = 1010 - cam * 0.03;
+    g.fillStyle = 'rgba(255,236,160,.3)'; ell(g, sx, 130, 96, 96); g.fill(); g.fillStyle = '#FFE47A'; ell(g, sx, 130, 56, 56); g.fill();
+    clouds(g, cam * 0.15 + CV.t * 0.2, 60);
+    const hy = 420, gr = g.createLinearGradient(0, hy, 0, H); gr.addColorStop(0, '#46BDEB'); gr.addColorStop(1, '#2387C6'); g.fillStyle = gr; g.fillRect(0, hy, W, H - hy);
+    const off = cam * 0.06, slot = 700, i0 = Math.floor(off / slot);
+    for (let k = -1; k < W / slot + 2; k++) {   // 먼 섬과 야자수
+      const i = i0 + k, x = i * slot - off + hsh(i, 401) * 300, w = 90 + hsh(i, 402) * 90;
+      g.fillStyle = '#5FAE8C'; g.beginPath(); g.ellipse(x, hy + 2, w, 26 + hsh(i, 403) * 16, 0, Math.PI, 0); g.fill();
+      g.strokeStyle = '#4C8F72'; g.lineWidth = 4; g.beginPath(); g.moveTo(x + 10, hy - 20); g.quadraticCurveTo(x + 18, hy - 46, x + 12, hy - 66); g.stroke();
+      g.fillStyle = '#4C8F72'; for (let a = 0; a < 5; a++) { g.save(); g.translate(x + 12, hy - 66); g.rotate(-2.6 + a * 0.55); ell(g, 14, 0, 16, 4.5); g.fill(); g.restore(); }
+    }
+    g.fillStyle = 'rgba(255,255,255,.55)';   // 해에 반짝이는 물결
+    for (let k = 0; k < 14; k++) { const y = hy + 10 + k * 13, w = 60 - k * 3 + Math.sin(CV.t * 0.05 + k) * 10; g.fillRect(sx - w / 2 + Math.sin(CV.t * 0.03 + k * 2) * 12, y, w, 3); }
+    for (let k = 0; k < 4; k++) {            // 일렁이는 물결 줄
+      const y = hy + 30 + k * 52, o = (CV.t * (0.3 + k * 0.15) + cam * (0.1 + k * 0.05)) % 90;
+      g.strokeStyle = 'rgba(255,255,255,' + (0.22 + k * 0.06).toFixed(2) + ')'; g.lineWidth = 3; g.beginPath();
+      for (let x = -90 - o; x < W + 90; x += 90) { g.moveTo(x, y); g.quadraticCurveTo(x + 22, y - 7, x + 45, y); }
+      g.stroke();
+    }
+    const o2 = cam * 0.1, gap = 520, j0 = Math.floor(o2 / gap);
+    for (let k = -1; k < W / gap + 2; k++) {   // 돛단배
+      const i = j0 + k, x = i * gap - o2 + hsh(i, 411) * 260, y = hy + 26 + hsh(i, 412) * 40 + Math.sin(CV.t * 0.04 + i) * 3;
+      g.fillStyle = '#C46A4A'; g.beginPath(); g.moveTo(x - 30, y); g.lineTo(x + 30, y); g.lineTo(x + 20, y + 12); g.lineTo(x - 20, y + 12); g.closePath(); g.fill();
+      g.fillStyle = '#5B4A6A'; g.fillRect(x - 1.5, y - 54, 3, 54);
+      g.fillStyle = hsh(i, 413) < 0.5 ? '#FFFFFF' : '#FFE08A'; g.beginPath(); g.moveTo(x + 2, y - 52); g.lineTo(x + 28, y - 6); g.lineTo(x + 2, y - 6); g.closePath(); g.fill();
+      g.fillStyle = '#FF8FA8'; g.beginPath(); g.moveTo(x - 2, y - 40); g.lineTo(x - 20, y - 6); g.lineTo(x - 2, y - 6); g.closePath(); g.fill();
+    }
+    g.strokeStyle = '#4B4F6B'; g.lineWidth = 3; g.lineCap = 'round';
+    for (let k = 0; k < 4; k++) {   // 갈매기
+      const bx = W + 160 - (CV.t * (0.5 + k * 0.12) + k * 340) % (W + 320), by = 90 + k * 52 + Math.sin(CV.t * 0.03 + k) * 14, fl = Math.sin(CV.t * 0.2 + k * 2) * 5;
+      g.beginPath(); g.moveTo(bx - 14, by - 2 + fl * 0.6); g.quadraticCurveTo(bx - 7, by - 9 - fl, bx, by); g.quadraticCurveTo(bx + 7, by - 9 - fl, bx + 14, by - 2 + fl * 0.6); g.stroke();
+    }
+    g.lineCap = 'butt';
+    hills(g, cam * 0.55, 600, '#F3D9A2', 16, 220);
+  }
+  // 바닷물 한 웅덩이 (윗면 top): 칸마다 수면부터 밑의 땅까지 반투명하게 덮고, 일렁이는 수면을 그린다
+  const WT = {};
+  function drawSea(g, L, e, i, top, fl, cam, front) {   // front 0: 친구들 뒤 짙은 물 · 1: 친구들 위로 옅게 덮는 물과 수면
+    const k = 'w' + i; if (!front) WT[k] = WT[k] == null || Math.abs(WT[k] - top) > 60 ? top : WT[k] + (top - WT[k]) * 0.25; const y0 = WT[k];
+    const t0 = Math.max(Math.floor(e.x / T), Math.floor(cam / T)), t1 = Math.min(Math.floor((e.x + e.w - 1) / T), Math.floor((cam + W) / T));
+    const cols = [];
+    for (let tx = t0; tx <= t1; tx++) {
+      let ty = Math.floor(y0 / T); if (Coop.tileAt(L, tx, ty) === 1) continue;
+      while (ty < Coop.ROWS && Coop.tileAt(L, tx, ty) !== 1) ty++;
+      cols.push([tx, ty * T]);
+    }
+    if (!cols.length) return;
+    g.save();
+    const yb = Math.max(...cols.map(c => c[1])), gr = g.createLinearGradient(0, y0, 0, Math.max(y0 + 60, yb));
+    if (front) { gr.addColorStop(0, 'rgba(120,215,250,.28)'); gr.addColorStop(1, 'rgba(30,110,190,.42)'); } else { gr.addColorStop(0, '#5CC8F2'); gr.addColorStop(1, '#1F78BE'); }
+    for (const [tx, by] of cols) {
+      const px = tx * T - cam;
+      g.fillStyle = gr; g.fillRect(px, y0, T, by - y0);
+      if (!front) { g.fillStyle = 'rgba(255,255,255,.14)';   /* 바닥에서 떠오르는 물방울 */ for (let q = 0; q < 2; q++) { const yy = by - 8 - ((CV.t * 0.5 + hsh(tx, q) * 200) % Math.max(1, by - y0 - 30)); ell(g, px + 10 + hsh(tx, q + 5) * 28, yy, 3, 3); g.fill(); } }
+    }
+    if (!front) { g.restore(); return; }
+    // 물살: 흐르는 쪽으로 미끄러지는 흰 줄
+    if (fl) {
+      const dir = fl.on ? -fl.dir : fl.dir; g.fillStyle = 'rgba(255,255,255,.5)';
+      for (const [tx, by] of cols) for (let j = 0; j < 3; j++) {
+        const ly = y0 + 18 + j * 30; if (ly > by - 8) break;
+        const ph = ((CV.t * 4.6 * dir + hsh(tx, j) * T) % T + T) % T;
+        g.fillRect(tx * T - cam + ph - 10, ly, 20, 3);
+      }
+      const ax = (dir > 0 ? cols[cols.length - 1][0] * T - 40 : cols[0][0] * T + 88) - cam;
+      for (let j = 0; j < 3; j++) { const xx = ax - dir * (j * 18 + (CV.t * 0.8) % 18); txt(g, dir > 0 ? '›' : '‹', xx, y0 + 22, 30, 'rgba(255,255,255,' + (0.85 - j * 0.25).toFixed(2) + ')', 'center'); }
+    }
+    // 수면
+    g.fillStyle = 'rgba(230,250,255,.9)';
+    for (const [tx] of cols) for (let q = 0; q < 4; q++) { const xx = tx * T - cam + q * 12, yy = y0 - 2 + Math.sin(CV.t * 0.08 + (tx * 4 + q) * 0.7) * 2; g.fillRect(xx, yy, 12, 4); }
+    g.restore();
+  }
+  // 게(옆으로 종종) · 해파리(둥실 오르내림). d = [x, y, 보임]
+  function drawSeaGhost(g, e, i, cam) {
+    const v = CV.ve[i]; if (!v) return;
+    const x = v.x - cam; if (x > W + 80 || x + e.w < -80) return;
+    const cx0 = x + e.w / 2, dx = v.x - (v.px == null ? v.x : v.px); v.px = v.x; if (Math.abs(dx) > 0.05) v.mv = CV.t;
+    g.save(); g.lineJoin = 'round'; g.strokeStyle = OL;
+    if (e.crab) {
+      const y = v.y, walk = CV.t - (v.mv || -99) < 6 ? Math.sin(CV.t * 0.9) : 0, by = y + 18;
+      g.lineWidth = 3; for (const q of [-1, 1]) for (let k = 0; k < 3; k++) { const lx = cx0 + q * (8 + k * 5); g.beginPath(); g.moveTo(lx, by + 4); g.lineTo(lx + q * 7, by + 9 + (k % 2 ? walk : -walk) * 2); g.lineTo(lx + q * 9, y + e.h); g.stroke(); }
+      for (const q of [-1, 1]) {   // 집게
+        g.lineWidth = 3; g.beginPath(); g.moveTo(cx0 + q * 14, by - 2); g.lineTo(cx0 + q * 22, by - 10); g.stroke();
+        const ox = cx0 + q * 24, oy = by - 14, op = 0.35 + 0.25 * Math.sin(CV.t * 0.2 + q);
+        g.fillStyle = '#FF5A4E'; g.beginPath(); g.arc(ox, oy, 7, q > 0 ? -Math.PI / 2 - op : -Math.PI / 2 + op, q > 0 ? Math.PI * 1.5 - 0.9 : -Math.PI / 2 + op + 2 * Math.PI - 0.9 - op * 2); g.lineTo(ox, oy); g.closePath(); g.fill(); g.stroke();
+      }
+      g.fillStyle = '#FF6B5E'; g.lineWidth = 3.5; ell(g, cx0, by, 18, 11); g.fill(); g.stroke();
+      g.fillStyle = 'rgba(255,255,255,.45)'; ell(g, cx0 - 6, by - 5, 6, 2.5); g.fill();
+      for (const q of [-1, 1]) { g.lineWidth = 2.5; g.beginPath(); g.moveTo(cx0 + q * 5, by - 9); g.lineTo(cx0 + q * 6, by - 17); g.stroke(); g.fillStyle = '#fff'; ell(g, cx0 + q * 6, by - 19, 4, 4); g.fill(); g.stroke(); g.fillStyle = OL; ell(g, cx0 + q * 6.5, by - 19, 1.8, 1.8); g.fill(); }
+      g.lineWidth = 2; g.beginPath(); g.arc(cx0, by + 1, 4, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
+    } else {
+      const y = v.y, sq = Math.sin(CV.t * 0.12 + i) * 2;
+      g.strokeStyle = '#F25BA8'; g.lineWidth = 3; g.lineCap = 'round';
+      for (let k = 0; k < 4; k++) { const tx0 = cx0 - 12 + k * 8; g.beginPath(); g.moveTo(tx0, y + 22); for (let j = 1; j <= 4; j++) g.lineTo(tx0 + Math.sin(CV.t * 0.15 + k + j) * 3, y + 22 + j * 6); g.stroke(); }
+      g.strokeStyle = OL; g.lineWidth = 3; g.fillStyle = '#FF8CCB';
+      g.beginPath(); g.moveTo(x + 1 - sq, y + 24); g.quadraticCurveTo(x + 1 - sq, y + 1 + sq, cx0, y + 1 + sq); g.quadraticCurveTo(x + e.w - 1 + sq, y + 1 + sq, x + e.w - 1 + sq, y + 24);
+      for (let k = 4; k >= 0; k--) g.lineTo(x + e.w * k / 4, y + 24 + (k % 2 ? 4 : 0)); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = 'rgba(255,255,255,.55)'; ell(g, cx0 - 8, y + 9 + sq, 5, 3); g.fill();
+      g.fillStyle = OL; ell(g, cx0 - 6, y + 16, 2, 2.6); g.fill(); ell(g, cx0 + 6, y + 16, 2, 2.6); g.fill();
+    }
+    g.restore();
   }
   // 유령 (d = [x, y, 0 숨음 · 1 나타나는 중 · 2 또렷함]). 숨은 유령은 눈을 감고 흐릿하게, 또렷한 유령은 보랏빛으로 빛난다
   function drawGhost(g, e, d, i, cam) {
@@ -1643,6 +1787,7 @@
       else if (k === 'plate') S.tick();
       else if (k === 'poof') S.pop();
       else if (k === 'click') S.tick();
+      else if (k === 'swim') { if (mine) S.tick(); if (v) FX.burst(v.x + PW / 2 - CV.cam, v.y + PH / 2, '#CFF3FF', 5, 3); }
       else if (k === 'boing') { if (mine) S.jump(); if (v) FX.burst(v.x + PW / 2 - CV.cam, v.y + PH, '#FF9EC4', 8, 4); }
       else if (k === 'tele') { S.pop(); if (v) FX.burst(v.x + PW / 2 - CV.cam, v.y + PH / 2, '#C38BFF', 12); const q = m.p.find(r => r[0] === +id); if (q) FX.burst(q[1] + PW / 2 - CV.cam, q[2] + PH / 2, '#7FE6FF', 12); }
     }
@@ -1701,8 +1846,8 @@
     const mv = CV.vis[Net.id];
     if (mv) { const tx = clamp(mv.x + PW / 2 - W / 2, 0, L.w * T - W); CV.cam += (tx - CV.cam) * 0.14; }
     const cam = Math.round(CV.cam);
-    const city = L.theme === 'city', snow = L.theme === 'snow', volc = L.theme === 'volcano', sky = L.theme === 'sky', space = L.theme === 'space', candy = L.theme === 'candy', haunt = L.theme === 'haunt', WD = Coop.WORLDS[L.world] || Coop.WORLDS[0], tag = (L.world + 1) + '-' + (L.no + 1);
-    if (city) bgCity(g, cam); else if (snow) bgSnow(g, cam); else if (volc) bgVolcano(g, cam); else if (sky) bgSky(g, cam); else if (space) bgSpace(g, cam); else if (candy) bgCandy(g, cam); else if (haunt) bgHaunt(g, cam); else bgForest(g, cam);
+    const city = L.theme === 'city', snow = L.theme === 'snow', volc = L.theme === 'volcano', sky = L.theme === 'sky', space = L.theme === 'space', candy = L.theme === 'candy', haunt = L.theme === 'haunt', sea = L.theme === 'sea', WD = Coop.WORLDS[L.world] || Coop.WORLDS[0], tag = (L.world + 1) + '-' + (L.no + 1);
+    if (city) bgCity(g, cam); else if (snow) bgSnow(g, cam); else if (volc) bgVolcano(g, cam); else if (sky) bgSky(g, cam); else if (space) bgSpace(g, cam); else if (candy) bgCandy(g, cam); else if (haunt) bgHaunt(g, cam); else if (sea) bgSea(g, cam); else bgForest(g, cam);
     // 승강기 · 곤돌라 줄 (지형 뒤에 그린다)
     if (s) L.ents.forEach((e, i) => {
       const v = CV.ve[i]; if (e.k !== 'lift' || !v) return;
@@ -1736,6 +1881,7 @@
     });
     if (space) L.ents.forEach(e => { if (e.k === 'lowg') drawLowg(g, e, cam); });
     g.drawImage(CV.layer, -cam, 0);
+    if (sea && s) L.ents.forEach((e, i) => { if (e.k === 'pool') drawSea(g, L, e, i, s.e[i], null, cam, 0); });   // 짙은 바닷물 (친구들 뒤)
     if (volc) {
       // 일렁이는 용암 윗면과 보글보글 거품
       const GR = Coop.GROUND, t0 = Math.max(0, Math.floor(cam / T)), t1 = Math.min(L.w - 1, t0 + Math.ceil(W / T) + 1);
@@ -1759,7 +1905,7 @@
       if (e.k === 'plate') {
         const x = e.x - cam, y = e.y + 8;
         if (haunt) drawLamp(g, e, d, cam);
-        g.fillStyle = haunt ? '#7A5A9E' : candy ? '#C0567F' : space ? '#5E5A8C' : sky ? '#8E9BD8' : city ? '#5C6686' : snow ? '#6F93B8' : volc ? '#6A5560' : '#8D5A36'; rr(g, x - 2, y - 6, e.w + 4, 8, 3); g.fill(); g.stroke();
+        g.fillStyle = sea ? '#3E8FB0' : haunt ? '#7A5A9E' : candy ? '#C0567F' : space ? '#5E5A8C' : sky ? '#8E9BD8' : city ? '#5C6686' : snow ? '#6F93B8' : volc ? '#6A5560' : '#8D5A36'; rr(g, x - 2, y - 6, e.w + 4, 8, 3); g.fill(); g.stroke();
         g.fillStyle = d ? '#2fd16b' : '#FF5D5D'; rr(g, x + 5, y - (d ? 9 : 16), e.w - 10, d ? 5 : 12, 4); g.fill(); g.stroke();
       } else if (e.k === 'tele') {
         drawPortal(g, e, d, L.ents.filter(o => o.k === 'tele').indexOf(e), cam);
@@ -1886,10 +2032,10 @@
         }
       } else if (e.k === 'door') {
         const x = e.x - cam, y = e.y, open = d[0];
-        g.fillStyle = haunt ? '#4B3866' : candy ? '#B9763F' : space ? '#5E5A8C' : sky ? '#8E9BD8' : city ? '#4A5578' : snow ? '#6F93B8' : volc ? '#6A5560' : '#8D5A36'; rr(g, x - 8, y - 10, e.w + 16, e.h + 10, 12); g.fill(); g.stroke();
+        g.fillStyle = sea ? '#2F7FA0' : haunt ? '#4B3866' : candy ? '#B9763F' : space ? '#5E5A8C' : sky ? '#8E9BD8' : city ? '#4A5578' : snow ? '#6F93B8' : volc ? '#6A5560' : '#8D5A36'; rr(g, x - 8, y - 10, e.w + 16, e.h + 10, 12); g.fill(); g.stroke();
         if (candy) { g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); for (let xx = x - 4; xx <= x + e.w + 4; xx += 8) g.lineTo(xx, y - 4 + ((xx - x) / 8 % 2 ? 4 : 0)); g.stroke(); g.strokeStyle = OL; g.lineWidth = 4; }   // 생강 쿠키 문틀의 하얀 아이싱
         if (snow || sky) { g.fillStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - 9, y - 6); g.lineTo(x - 9, y - 12); g.arc(x + 4, y - 12, 12, Math.PI, 0); g.arc(x + e.w / 2, y - 14, 14, Math.PI, 0); g.arc(x + e.w - 4, y - 12, 12, Math.PI, 0); g.lineTo(x + e.w + 9, y - 6); g.closePath(); g.fill(); g.stroke(); g.lineWidth = 4; }
-        g.fillStyle = open ? '#2a1f38' : haunt ? '#8E6BB8' : candy ? '#FF9EC4' : space ? '#9EE7FF' : sky ? '#FFC2DA' : city ? '#8FD0E8' : snow ? '#F0A35E' : volc ? '#E8875A' : '#C98B5E'; rr(g, x, y, e.w, e.h, 8); g.fill(); g.stroke();
+        g.fillStyle = open ? '#2a1f38' : sea ? '#FFE08A' : haunt ? '#8E6BB8' : candy ? '#FF9EC4' : space ? '#9EE7FF' : sky ? '#FFC2DA' : city ? '#8FD0E8' : snow ? '#F0A35E' : volc ? '#E8875A' : '#C98B5E'; rr(g, x, y, e.w, e.h, 8); g.fill(); g.stroke();
         if (city && !open) { g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.moveTo(x + 8, y + 34); g.lineTo(x + 26, y + 10); g.lineTo(x + 34, y + 10); g.lineTo(x + 8, y + 46); g.closePath(); g.fill(); }
         if (open) { g.fillStyle = 'rgba(255,217,59,.35)'; g.fillRect(x + 6, y + 8, e.w - 12, e.h - 10); star(g, x + e.w / 2, y + 30, 10 + Math.sin(CV.t * 0.1) * 2, '#FFD93B', CV.t * 0.03); }
         else { g.fillStyle = '#FFD93B'; ell(g, x + e.w / 2, y + 50, 9, 9); g.fill(); g.lineWidth = 3; g.stroke(); g.fillStyle = OL; ell(g, x + e.w / 2, y + 50, 3, 3); g.fill(); g.fillRect(x + e.w / 2 - 2, y + 50, 4, 9); }
@@ -1911,6 +2057,11 @@
         else nameTag(g, x, v.y - 24, nameOf[q[0]] || '', charOf(ci).col);
       }
       L.ents.forEach((e, i) => { if (e.k === 'key' && !s.e[i][3] && CV.ve[i]) drawKey(g, CV.ve[i].x - cam, CV.ve[i].y + (s.e[i][2] ? 0 : Math.sin(CV.t * 0.1) * 4)); });
+    }
+    if (sea && s) {   // 게 · 해파리 → 그 위로 반투명 바닷물 (헤엄치는 친구도 물에 잠겨 보인다)
+      L.ents.forEach((e, i) => { if (e.k === 'ghost') drawSeaGhost(g, e, i, cam); });
+      const fls = L.ents.map((e, i) => e.k === 'flow' ? { e, i } : null).filter(Boolean);
+      L.ents.forEach((e, i) => { if (e.k !== 'pool') return; const f = fls.find(o => o.e.x < e.x + e.w && o.e.x + o.e.w > e.x); drawSea(g, L, e, i, s.e[i], f ? { dir: f.e.dir, on: s.e[f.i] } : null, cam, 1); });
     }
     if (haunt && s) { darkness(g, L, s, cam); L.ents.forEach((e, i) => { if (e.k === 'ghost') drawGhost(g, e, s.e[i], i, cam); }); }   // 어둠 위로 유령이 비친다
     if (snow) flakes(g, cam, 26, 1, 3.2, 0.85, 91);   // 앞에 날리는 눈
