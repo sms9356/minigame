@@ -8,6 +8,7 @@ const PUB = path.join(__dirname, 'public'), OUT = path.join(__dirname, '뿅뿅 �
 
 let html = fs.readFileSync(path.join(PUB, 'index.html'), 'utf8');
 let scripts = 0, fonts = 0;
+html = html.replace(/<link rel="(manifest|apple-touch-icon)"[^>]*>\n?/g, '');   // 앱 설치용 파일은 인터넷 주소로 들어온 사이트에서만 쓴다
 html = html.replace(/<script src="([^"]+)"><\/script>/g, (m, src) => {
   const js = fs.readFileSync(path.join(PUB, src), 'utf8').replace(/<\/script/gi, '<\\/script');
   scripts++;

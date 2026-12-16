@@ -98,7 +98,7 @@ GAMES.push({
       },
       draw(g, others) {
         g.save();
-        if (shake > 0.5) g.translate(Math.sin(t * 1.9) * shake, Math.cos(t * 2.3) * shake * 0.6);
+        if (shake > 0.5 && OPT.shake) g.translate(Math.sin(t * 1.9) * shake, Math.cos(t * 2.3) * shake * 0.6);
         sky(g, '#9BE0FF', '#E8FAD8'); clouds(g, t * 0.3, 40); hills(g, t * 0.1, 200, '#9ADB6E', 26, 260);
         g.fillStyle = '#7ACC5A'; g.fillRect(-20, 205, W + 40, H - 185);
         g.fillStyle = '#86D766'; for (let i = 0; i < 12; i++) g.fillRect(i * 120 - 20, 205, 60, H - 185);

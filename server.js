@@ -23,6 +23,7 @@ const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.ttf': 'font/ttf', '.woff2': 'font/woff2',
   '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json',
+  '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json; charset=utf-8',
 };
 
 function lanIPs() {
@@ -42,6 +43,10 @@ const server = http.createServer((req, res) => {
     const local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host || '');
     res.writeHead(200, { 'content-type': 'application/json' });
     return res.end(JSON.stringify({ ips: local ? lanIPs() : [], port: server.address().port, max: MAX }));
+  }
+  if (url.pathname === '/api/stats') { // 난이도 점검용 플레이 통계 (이름·uid 없이 점수만 모은 것)
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*' });
+    return res.end(JSON.stringify(statsOut()));
   }
   let p;
   try { p = decodeURIComponent(url.pathname); } catch (e) { res.writeHead(400); return res.end(); }
@@ -117,7 +122,7 @@ function daily() {
 }
 function dailyAll() { return Object.entries(daily().tbl).map(([uid, e]) => ({ uid, name: e.name, ci: e.ci, score: e.score, at: e.at })).sort((a, b) => b.score - a.score || a.at - b.at); }
 
-const K_RANK = process.env.PYONG_KV_KEY || 'pyong:rank', K_PLAYERS = process.env.PYONG_KV_PLAYERS || 'pyong:players';
+const K_RANK = process.env.PYONG_KV_KEY || 'pyong:rank', K_PLAYERS = process.env.PYONG_KV_PLAYERS || 'pyong:players', K_STATS = process.env.PYONG_KV_STATS || 'pyong:stats';
 const BK_EVERY = (+process.env.PYONG_BK_MIN || 30) * 60000, BK_KEEP = 45 * 86400, BK_LOOKBACK = 14;   // 백업: 30분에 한 번 갱신, 45일 보관, 복구할 때 최근 14일을 찾는다
 const VERIFY_MS = (+process.env.PYONG_VERIFY_SEC || 600) * 1000;                                       // 10분마다 저장소에 기록이 그대로 있는지 확인
 // 저장소 종류 1: Upstash Redis (REST)
@@ -153,6 +158,8 @@ function redisStore(name, url, token) {
       await call(['SET', K_PLAYERS + ':bk:' + day, JSON.stringify(players), 'EX', BK_KEEP]);
     },
     async check() { const [ex, n] = await Promise.all([call(['EXISTS', K_RANK]), call(['HLEN', K_PLAYERS])]); return { rank: !!ex, players: n | 0 }; },
+    async readStats() { const v = await call(['GET', K_STATS]); return v ? JSON.parse(v) : null; },
+    async writeStats() { await call(['SET', K_STATS, JSON.stringify(stats)]); },
   };
 }
 // 저장소 종류 2: 구글 Firebase 실시간 데이터베이스 (REST). 값은 JSON 글자로 넣는다 — Firebase 는 빈 객체·배열을 지워서 모양이 바뀌기 때문.
@@ -193,6 +200,8 @@ function firebaseStore(name, url, secret) {
       const [at, p] = await Promise.all([call('GET', '/rank/at'), call('GET', '/players', undefined, '&shallow=true')]);
       return { rank: at != null, players: p && typeof p === 'object' ? Object.keys(p).length : 0 };
     },
+    async readStats() { const v = await call('GET', '/stats'); return v && typeof v.v === 'string' ? JSON.parse(v.v) : null; },
+    async writeStats() { await call('PUT', '/stats', { v: JSON.stringify(stats), at: Date.now() }); },
   };
 }
 const E = process.env;
@@ -375,9 +384,62 @@ try { const o = JSON.parse(fs.readFileSync(PLAYERS_FILE, 'utf8')); if (o && type
 reconcile();
 STORES.forEach(st => storeLoad(st));
 process.on('SIGTERM', async () => { // 호스팅이 서버를 내릴 때: 아직 못 보낸 기록을 마저 저장
-  try { await Promise.all(STORES.map(st => { clearTimeout(st.t); return storeSave(st); })); } catch (e) { }
+  try { clearTimeout(statsT); await Promise.all([...STORES.map(st => { clearTimeout(st.t); return storeSave(st); }), statsSave()]); } catch (e) { }
   process.exit(0);
 });
+// ───────── 플레이 통계 (난이도 점검용) ─────────
+// 혼자 하기 한 판이 끝날 때마다 점수만 모은다 (누가 했는지는 남기지 않는다).
+//   games[게임] = { c: 챌린지, z: 캐주얼, f: 그 게임을 처음 해 본 판(챌린지) } — 각각 { n: 판 수, sc: 최근 점수 STAT_KEEP개 }
+//   days[날짜] = { c, z } 날마다 판 수 (STAT_DAYS일 보관)
+const STATS_FILE = path.join(DATA, 'stats.json'), STAT_KEEP = 600, STAT_DAYS = 60, STAT_SAVE = (+process.env.PYONG_STAT_SEC || 300) * 1000;   // 저장소 사용량을 아끼려고 5분에 한 번만 저장
+let stats = { games: {}, days: {}, since: Date.now() };
+const statRow = () => ({ n: 0, sc: [] });
+function statsClean(o) { // 저장소·파일에서 읽은 통계를 검사해서 쓸 수 있는 것만 남긴다
+  const out = { games: {}, days: {}, since: +(o && o.since) || Date.now() };
+  if (!o || typeof o !== 'object') return out;
+  for (const [g, v] of Object.entries(o.games || {})) {
+    if (!GAME_RE.test(g) || !v || typeof v !== 'object') continue;
+    const r = out.games[g] = {};
+    for (const k of ['c', 'z', 'f']) { const q = v[k] || {}; r[k] = { n: Math.max(0, q.n | 0), sc: Array.isArray(q.sc) ? q.sc.map(x => x | 0).filter(x => x >= 0 && x <= 1e7).slice(-STAT_KEEP) : [] }; }
+  }
+  for (const [d, v] of Object.entries(o.days || {})) if (/^\d{4}-\d\d-\d\d$/.test(d) && v) out.days[d] = { c: Math.max(0, v.c | 0), z: Math.max(0, v.z | 0) };
+  return out;
+}
+function statsMerge(o) { // 두 통계 중 판 수가 더 많은 쪽을 게임·모드마다 고른다 (같은 기록을 두 번 더하지 않게)
+  o = statsClean(o);
+  for (const [g, v] of Object.entries(o.games)) {
+    const r = stats.games[g] || (stats.games[g] = { c: statRow(), z: statRow(), f: statRow() });
+    for (const k of ['c', 'z', 'f']) if (v[k].n > r[k].n) r[k] = v[k];
+  }
+  for (const [d, v] of Object.entries(o.days)) { const m = stats.days[d] || (stats.days[d] = { c: 0, z: 0 }); m.c = Math.max(m.c, v.c); m.z = Math.max(m.z, v.z); }
+  stats.since = Math.min(stats.since, o.since);
+}
+let statsDirty = false, statsT = null, statsReady = !STORES.length;
+function notePlay(game, sc, casual, first) {
+  const r = stats.games[game] || (stats.games[game] = { c: statRow(), z: statRow(), f: statRow() });
+  const put = q => { q.n++; q.sc.push(sc); if (q.sc.length > STAT_KEEP) q.sc.splice(0, q.sc.length - STAT_KEEP); };
+  put(casual ? r.z : r.c); if (first && !casual) put(r.f);
+  const d = kday(), m = stats.days[d] || (stats.days[d] = { c: 0, z: 0 }); m[casual ? 'z' : 'c']++;
+  const keys = Object.keys(stats.days).sort(); for (const k of keys.slice(0, Math.max(0, keys.length - STAT_DAYS))) delete stats.days[k];
+  statsDirty = true; if (!statsT) statsT = setTimeout(statsSave, STAT_SAVE);
+}
+async function statsSave() {
+  statsT = null; if (!statsDirty) return;
+  statsDirty = false;
+  fs.mkdir(DATA, { recursive: true }, () => fs.writeFile(STATS_FILE + '.tmp', JSON.stringify(stats), err => { if (!err) fs.rename(STATS_FILE + '.tmp', STATS_FILE, () => {}); }));
+  if (!statsReady) { statsDirty = true; statsT = setTimeout(statsSave, 30000); return; }   // 저장소에서 먼저 불러온 뒤에만 덮어쓴다
+  for (const st of STORES) if (st.ready) { try { await st.writeStats(); } catch (e) { statsDirty = true; } }
+  if (statsDirty && !statsT) statsT = setTimeout(statsSave, STAT_SAVE);
+}
+async function statsLoad(st) {
+  try { const o = await st.readStats(); if (o) statsMerge(o); statsReady = true; if (o) statsDirty = true; }
+  catch (e) { setTimeout(() => statsLoad(st), 30000).unref(); }
+}
+function statsOut() {
+  return { at: Date.now(), since: stats.since, games: GAME_LIST.filter(g => stats.games[g]).reduce((o, g) => (o[g] = stats.games[g], o), {}), days: stats.days };
+}
+try { statsMerge(JSON.parse(fs.readFileSync(STATS_FILE, 'utf8'))); } catch (e) { }
+STORES.forEach(st => statsLoad(st));
 function soloAll(game) {
   return Object.entries(rank.solo[game] || {}).map(([uid, e]) => ({ uid, name: e.name, ci: e.ci, score: e.score, at: e.at }))
     .sort((a, b) => b.score - a.score || a.at - b.at);
@@ -661,6 +723,13 @@ const HANDLERS = {
     }
     if (touched.length || pTouched) saveRank();
     if (touched.length) { pushBoards([...touched, 'total']); send(ws, { t: 'synced', n: touched.length }); }
+  },
+  // 혼자 하기 한 판 끝 → 난이도 점검용 통계 (점수만, 누구인지는 남기지 않는다)
+  play(ws, m) {
+    const now = Date.now(), game = String(m.game), sc = m.score | 0;
+    if (now - (ws.playAt || 0) < 2000 || !okGame(game) || sc < 0 || sc > 1e7) return;
+    ws.playAt = now;
+    notePlay(game, sc, !!m.casual, m.k === 1);
   },
   score(ws, m) {
     const u = ws.user; if (!u || !u.uid) return;

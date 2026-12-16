@@ -1,0 +1,19 @@
+{
+  "name": "뿅뿅 미니게임 파티",
+  "short_name": "뿅뿅 파티",
+  "description": "버튼 하나로 즐기는 미니게임 30종 · 12명 협동 모험 · 실시간 랭킹",
+  "lang": "ko",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#2a1f38",
+  "theme_color": "#7FD4FF",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

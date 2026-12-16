@@ -350,7 +350,7 @@ GAMES.push({
         g.fillStyle = OL; rr(g, 640 - mw / 2 - 6, 630, mw + 12, 34, 17); g.fill();
         g.fillStyle = '#FF8787'; rr(g, 640 - mw / 2, 636, mw, 22, 11); g.fill();
         g.fillStyle = '#FFE066'; rr(g, 640 - mw * 0.33, 636, mw * 0.66, 22, 11); g.fill();
-        g.fillStyle = '#8CE99A'; rr(g, 640 - mw * 0.15, 636, mw * 0.3, 22, 11); g.fill();
+        g.fillStyle = cbG('#8CE99A'); rr(g, 640 - mw * 0.15, 636, mw * 0.3, 22, 11); g.fill();
         const mx = 640 + clamp(th / LIM, -1, 1) * mw / 2;
         g.fillStyle = '#fff'; g.strokeStyle = OL; g.lineWidth = 4; tri(g, mx, 634, mx - 12, 612, mx + 12, 612); g.fill(); g.stroke();
         if (t < 180) txt(g, '누르면 오른쪽 · 떼면 왼쪽', 640, 250, 40, '#fff', 'center', OL);
@@ -414,7 +414,7 @@ GAMES.push({
       },
       draw(g, others) {
         g.save();
-        if (shake > 0.5) g.translate(Math.sin(t * 1.9) * shake, 0);
+        if (shake > 0.5 && OPT.shake) g.translate(Math.sin(t * 1.9) * shake, 0);
         sky(g, '#D3F9D8', '#FFF9DB');
         g.fillStyle = '#2F9E44'; rr(g, 330, 140, 620, 510, 30); g.fill(); g.strokeStyle = '#8D5524'; g.lineWidth = 16; g.stroke();
         g.strokeStyle = OL; g.lineWidth = 4; rr(g, 322, 132, 636, 526, 34); g.stroke();
