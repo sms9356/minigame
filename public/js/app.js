@@ -19,7 +19,7 @@
   const NOSERVER = '멀티·랭킹 서버에 연결할 수 없어요. PC에서 "게임 시작.bat"으로 서버를 켠 뒤, 그 주소로 들어와 주세요.';
 
   // ── 버전·패치노트 ──
-  const VERSION = '4.0';
+  const VERSION = '4.1';
   // 오늘의 도전: 날짜(한국 시간)로 정해지는 게임 하나. 서버가 알려 주는 값이 우선, 서버가 없으면 같은 방식으로 계산
   const kday = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   function dailyGameOf(day) {
@@ -33,6 +33,9 @@
   const dailyGame = () => (dailyFromServer && dailyFromServer.day === kday() && GAME_BY_ID[dailyFromServer.game]) || dailyGameOf(kday());
   const seenNow = () => (parseFloat(Save.d.seen) || 0) >= parseFloat(VERSION);   // 이미 본 버전이 더 높아도(예전 2.2) 본 것으로
   const NOTES = [
+    { v: '4.1', date: '2026.12.15', title: '대결 파티 팀전 · 청팀 백팀', secs: [
+      ['🔵⚪ 팀전', ['대결 파티에서 방장이 개인전과 팀전을 고를 수 있어요. 팀전은 청팀과 백팀으로 나눠 겨뤄요.','대기실에서 내 팀을 옮길 수 있고, 방장은 🔀 팀 섞기로 고르게 나눌 수 있어요.']],
+      ['팀 점수', ['게임 중 오른쪽 점수판 맨 위에 두 팀의 점수 합이 보여요.','라운드가 끝나면 팀별 승점 합과 누적 합계, 팀마다 가장 잘한 에이스를 보여 줘요. 인원이 다르면 적은 팀 점수를 인원에 맞춰 보정해요.']]] },
     { v: '4.0', date: '2026.12.15', title: '협동 모험 10테마 · 사막', secs: [
       ['🏜️ 10테마 사막', ['협동 모험에 사막 5개(10-1 ~ 10-5)가 생겨서 모두 50스테이지가 됐어요.','새 장치: 톡톡 튀어 건너는 모래늪, 바위나 친구 뒤에 숨는 모래바람, 굴러오는 바위, 선인장. 2~12명 모두 즐길 수 있어요.']],
       ['바뀐 점', ['협동 랭킹은 이제 50스테이지 기록으로 겨뤄요. 45스테이지 기록은 보관해요.']]] },
@@ -727,10 +730,11 @@
   }
   const inviteLink = () => Net.room ? shareUrl() + '/?room=' + Net.room.code : '';
   let qrFor = '';
+  const TEAM = ['🔵 청팀', '⚪ 백팀'];   // 대결 파티 팀전
   function renderLobby() {
     const r = Net.room; if (!r) return;
     loadInfo();
-    const host = r.host === Net.id, coop = r.mode === 'coop';
+    const host = r.host === Net.id, coop = r.mode === 'coop', team = !coop && !!r.team;
     $('#code').textContent = r.code;
     const kind = $('#l-kind');
     kind.textContent = (r.pub ? '🌐 공개 방' : '🔒 친구 전용') + (host ? ' · 눌러서 바꾸기' : '');
@@ -746,7 +750,8 @@
     for (let i = 0; i < 12; i++) {
       const p = r.players.find(q => q.slot === i), d = document.createElement('div');
       if (p) {
-        d.className = 'slot in' + (p.id === Net.id ? ' me' : '') + (p.away ? ' away' : '');
+        d.className = 'slot in' + (p.id === Net.id ? ' me' : '') + (p.away ? ' away' : '') + (team ? ' t' + (p.tm | 0) : '');
+        if (team) { const b = document.createElement('div'); b.className = 'tmb t' + (p.tm | 0); b.textContent = p.tm ? '백팀' : '청팀'; d.appendChild(b); }
         if (p.away) { const a = document.createElement('div'); a.className = 'aw'; a.textContent = '연결 끊김…'; d.appendChild(a); }
         if (host && p.id !== Net.id) {
           const k = document.createElement('button'); k.className = 'kick'; k.textContent = '✕'; k.title = '내보내기';
@@ -761,9 +766,22 @@
       } else { d.className = 'slot'; d.textContent = '빈자리'; }
       slots.appendChild(d);
     }
+    slots.classList.toggle('tm', !coop);
+    const lt = $('#l-teams'); lt.classList.toggle('on', !coop); lt.innerHTML = '';
+    if (!coop) {
+      const btn = (label, on, fn, dis) => { const b = document.createElement('button'); b.className = 'btn sm' + (on ? ' on' : ''); b.textContent = label; b.disabled = !!dis; if (fn) b.onclick = () => { S.click(); fn(); }; lt.appendChild(b); };
+      for (const [v, label] of [[false, '👤 개인전'], [true, '🔵⚪ 팀전']]) btn(label, team === v, host ? () => send({ t: 'cfg', team: v }) : null, !host && team !== v);
+      if (team) {
+        const n0 = r.players.filter(p => !p.tm).length, I = r.players.find(p => p.id === Net.id);
+        const c = document.createElement('span'); c.className = 'cnt'; c.textContent = '청팀 ' + n0 + '명 · 백팀 ' + (r.players.length - n0) + '명'; lt.appendChild(c);
+        if (I) btn(I.tm ? '🔵 청팀으로 옮기기' : '⚪ 백팀으로 옮기기', false, () => send({ t: 'team', tm: I.tm ? 0 : 1 }));
+        if (host) btn('🔀 팀 섞기', false, () => send({ t: 'shuffle' }));
+      }
+    }
     const who = r.pub ? '공개 방이라 누구나 목록에서 들어올 수 있어요.' : '초대 코드나 링크를 친구에게 보내 주세요.';
     $('#l-hint').textContent = coop
       ? '🤝 협동 모험: 모두 힘을 합쳐 열쇠를 들고 문까지! 숲 · 도시 · 설산 · 화산 · 하늘 · 우주 · 사탕 나라 · 유령 저택 · 바닷가 · 사막 50스테이지 (권장 2~12명) ' + who
+      : team ? '⚔ 팀전: 청팀 · 백팀으로 나눠 팀원 승점을 더해 겨뤄요. ' + who
       : '⚔ 대결 파티: 같은 미니게임을 동시에 하고 순위로 승점을 겨뤄요. ' + who;
     const mode = $('#l-mode'); mode.innerHTML = '';
     for (const [id, label] of [['coop', '🤝 협동 모험'], ['party', '⚔ 대결 파티']]) {
@@ -793,6 +811,7 @@
   function hostStart() {
     const r = Net.room; if (!r || r.host !== Net.id) return;
     if (r.mode === 'coop') return send({ t: 'start' });
+    if (r.team && [0, 1].some(k => !r.players.some(p => (p.tm | 0) === k))) return toast('팀전은 청팀과 백팀에 한 명 이상씩 있어야 해요. 팀을 골라 주세요!');
     const order = []; let pool = [];
     while (order.length < r.rounds) {
       if (!pool.length) { pool = GAMES.slice(); for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[pool[i], pool[j]] = [pool[j], pool[i]]; } }
@@ -835,10 +854,16 @@
     for (const p of r.players) {
       const mine = p.id === Net.id, s = Net.sts[p.id];
       if (!mine && !s) continue;
-      rows.push({ name: p.name, ci: p.ci, mine, sc: mine && Play.g ? Play.g.score : (s ? s.s : 0), out: mine ? Play.over && Play.why === 'dead' : !!(s && s.d) });
+      rows.push({ name: p.name, ci: p.ci, mine, tm: p.tm | 0, sc: mine && Play.g ? Play.g.score : (s ? s.s : 0), out: mine ? Play.over && Play.why === 'dead' : !!(s && s.d) });
     }
     rows.sort((a, b) => b.sc - a.sc);
-    $('#mscore').innerHTML = rows.map((q, i) => '<div class="r' + (q.mine ? ' me' : '') + (q.out ? ' out' : '') + '"><i style="background:' + charOf(q.ci).body + '"></i><b>' + (i + 1) + '. ' + esc(q.name) + '</b><span>' + q.sc + '</span></div>').join('');
+    let head = '';
+    if (r.team) {   // 팀전: 맨 위에 팀별 점수 합 (앞선 팀에 왕관)
+      const sum = [0, 0]; for (const q of rows) sum[q.tm] += q.sc;
+      const lead = sum[0] === sum[1] ? -1 : sum[0] > sum[1] ? 0 : 1;
+      head = [0, 1].map(k => '<div class="tr t' + k + (lead === k ? ' lead' : '') + '"><b>' + TEAM[k] + (lead === k ? ' 👑' : '') + '</b><span>' + sum[k] + '</span></div>').join('');
+    }
+    $('#mscore').innerHTML = head + rows.map((q, i) => '<div class="r' + (q.mine ? ' me' : '') + (q.out ? ' out' : '') + (r.team ? ' t' + q.tm : '') + '"><i style="background:' + charOf(q.ci).body + '"></i><b>' + (i + 1) + '. ' + esc(q.name) + '</b><span>' + q.sc + '</span></div>').join('');
   }
   setInterval(() => {
     const now = performance.now();
@@ -857,12 +882,23 @@
     lastRows = m.rows;
     const meta = Play.meta || GAMES[0];
     $('#mres-title').textContent = 'ROUND ' + m.n + ' / ' + m.of + ' · ' + meta.name + ' 결과';
-    const by = id => r.players.find(p => p.id === id);
+    const by = id => r.players.find(p => p.id === id), tms = m.teams;
+    const tb = $('#mres-teams'); tb.classList.toggle('on', !!tms); tb.innerHTML = '';
+    $('#mres-tab').classList.toggle('cmp', !!tms && m.rows.length > 8);
+    let tw = -1;
+    if (tms) {   // 팀전: 이번 판 팀 승점 합 · 누적 합계 · 팀마다 가장 잘한 친구
+      tw = tms[0].pts === tms[1].pts ? -1 : tms[0].pts > tms[1].pts ? 0 : 1;
+      tb.innerHTML = [0, 1].map(k => { const t = tms[k], b = t.best && by(t.best.id);
+        return '<div class="tcard t' + k + (tw === k ? ' win' : '') + '"><div class="h"><b>' + TEAM[k] + '</b><span>' + (tw === k ? '👑 이번 판 승리' : tw < 0 ? '🤝 비김' : '') + '</span></div>' +
+          '<div class="big">+' + t.pts + '점 <small>· 합계 ' + t.total + '점</small></div>' +
+          '<div class="sm">게임 점수 합 ' + t.sum + meta.unit + ' · ' + t.n + '명' + (t.pts !== t.raw ? ' (인원 보정)' : '') + '</div>' +
+          '<div>⭐ 에이스 ' + (b ? esc(b.name) + ' ' + t.best.score + meta.unit : '-') + '</div></div>'; }).join('');
+    }
     $('#mres-tab').innerHTML = '<div class="hd"><span>순위</span><span>이름</span><span>기록</span><span>승점</span><span>합계</span></div>' +
-      m.rows.map(q => { const p = by(q.id); if (!p) return ''; return '<div class="r' + (q.id === Net.id ? ' me' : '') + '"><span class="rk">' + q.rank + '등</span><span class="n"><i style="background:' + charOf(p.ci).body + '"></i>' + esc(p.name) + '</span><span class="sc">' + q.score + meta.unit + '</span><span class="pt">+' + q.pts + '</span><span class="tt">' + q.total + '점</span></div>'; }).join('');
+      m.rows.map(q => { const p = by(q.id); if (!p) return ''; return '<div class="r' + (q.id === Net.id ? ' me' : '') + '"><span class="rk">' + q.rank + '등</span><span class="n"><i style="background:' + charOf(p.ci).body + '"></i>' + (tms ? '<span class="tg t' + (q.tm | 0) + '">' + (q.tm ? '백' : '청') + '</span>' : '') + esc(p.name) + '</span><span class="sc">' + q.score + meta.unit + '</span><span class="pt">+' + q.pts + '</span><span class="tt">' + q.total + '점</span></div>'; }).join('');
     $('#mres-next').textContent = m.last ? '잠시 후 최종 순위 발표!' : '잠시 후 다음 라운드가 시작돼요';
     const mine = m.rows.find(q => q.id === Net.id);
-    if (mine && mine.rank === 1) S.fanfare(); else S.win();
+    if (tms ? mine && (mine.tm | 0) === tw : mine && mine.rank === 1) S.fanfare(); else S.win();
     if (mine) { const I = me(); Ach.played(I ? I.ci : Save.d.ci); if (mine.rank === 1) Ach.add('rwins'); Ach.check(); }
     show('mresult');
     if (m.last) finalTimer = setTimeout(showFinal, 6000);
@@ -871,6 +907,17 @@
     const r = Net.room; if (!r || !lastRows) return;
     mstate = 'final'; Play.stop(); BGM.play('menu'); S.fanfare();
     const ps = r.players.slice().sort((a, b) => b.total - a.total);
+    const tmode = !!r.team, tt = r.tt || [0, 0], tw = tt[0] === tt[1] ? -1 : tt[0] > tt[1] ? 0 : 1;
+    $('#f-title').textContent = tmode ? (tw < 0 ? '🤝 팀전 결과: 비겼어요! 🤝' : '🏆 ' + TEAM[tw] + ' 승리! 🏆') : '🏆 최종 순위 🏆';
+    $('#podium').style.display = tmode ? 'none' : ''; $('#rest').style.display = tmode ? 'none' : '';
+    const tf = $('#tfinal'); tf.classList.toggle('on', tmode); tf.innerHTML = '';
+    if (tmode) for (const k of [0, 1]) {   // 팀전: 두 팀 합계 · 팀원 · MVP
+      const ms = ps.filter(p => (p.tm | 0) === k), d = document.createElement('div'); d.className = 'tfb t' + k + (tw === k ? ' win' : '');
+      d.innerHTML = '<div class="nm">' + TEAM[k] + (tw === k ? ' 👑' : '') + '</div><div class="sc">' + tt[k] + '점</div>';
+      const ch = document.createElement('div'); ch.className = 'chars'; for (const p of ms.slice(0, 6)) ch.appendChild(charCanvas(p.ci, 54, tw === k || tw < 0 ? 'h' : 'n')); d.appendChild(ch);
+      const li = document.createElement('div'); li.className = 'ms'; li.innerHTML = ms.map((p, i) => '<span>' + (i ? '' : '⭐MVP ') + esc(p.name) + ' ' + p.total + '점</span>').join(''); d.appendChild(li);
+      tf.appendChild(d);
+    }
     const pod = $('#podium'); pod.innerHTML = '';
     const order = [1, 0, 2], hs = [150, 110, 80], cols = ['#FFD93B', '#D8DCE6', '#E8A56B'], medal = ['🥇', '🥈', '🥉'];
     for (const k of order) {
@@ -883,7 +930,7 @@
       pod.appendChild(d);
     }
     const rankOf = p => ps.filter(q => q.total > p.total).length + 1;
-    const I = me(); if (I) { Ach.add('parties'); if (rankOf(I) === 1) Ach.add('wins'); if (ps.length >= 6) Ach.max('crowd', 1); Ach.check(); }
+    const I = me(); if (I) { Ach.add('parties'); if (tmode ? (I.tm | 0) === tw : rankOf(I) === 1) Ach.add('wins'); if (ps.length >= 6) Ach.max('crowd', 1); Ach.check(); }
     $('#rest').innerHTML = ps.slice(3).map(p => '<div><span>' + rankOf(p) + '등 ' + esc(p.name) + '</span><span>' + p.total + '점</span></div>').join('');
     const host = r.host === Net.id;
     $('#f-lobby').style.display = host ? 'block' : 'none'; $('#f-wait').style.display = host ? 'none' : 'block';
