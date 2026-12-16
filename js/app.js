@@ -19,7 +19,7 @@
   const NOSERVER = '멀티·랭킹 서버에 연결할 수 없어요. PC에서 "게임 시작.bat"으로 서버를 켠 뒤, 그 주소로 들어와 주세요.';
 
   // ── 버전·패치노트 ──
-  const VERSION = '3.7';
+  const VERSION = '3.8';
   // 오늘의 도전: 날짜(한국 시간)로 정해지는 게임 하나. 서버가 알려 주는 값이 우선, 서버가 없으면 같은 방식으로 계산
   const kday = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   function dailyGameOf(day) {
@@ -33,6 +33,10 @@
   const dailyGame = () => (dailyFromServer && dailyFromServer.day === kday() && GAME_BY_ID[dailyFromServer.game]) || dailyGameOf(kday());
   const seenNow = () => (parseFloat(Save.d.seen) || 0) >= parseFloat(VERSION);   // 이미 본 버전이 더 높아도(예전 2.2) 본 것으로
   const NOTES = [
+    { v: '3.8', date: '2026.12.15', title: '협동 모험 8테마 · 유령 저택', secs: [
+      ['👻 8테마 유령 저택', ['협동 모험에 유령 저택 5개(8-1 ~ 8-5)가 생겨서 모두 40스테이지가 됐어요.','새 장치: 둥실둥실 유령, 밟으면 유령이 숨는 등불 받침대, 불을 켜고 끄는 전등 줄 스위치와 유령 계단, 흔들리는 샹들리에.','2~12명 모두 즐길 수 있게 맞췄어요.']],
+      ['바뀐 점', ['협동 랭킹은 이제 40스테이지 기록으로 겨뤄요. 35스테이지 기록은 지우지 않고 보관해요.']],
+    ] },
     { v: '3.7', date: '2026.12.15', title: '협동 모험 7테마 · 사탕 나라', secs: [
       ['🍭 7테마 사탕 나라', ['협동 모험에 7테마 사탕 나라 5개(7-1 ~ 7-5)가 생겨서 모두 35스테이지가 됐어요. 숲 → 도시 → 설산 → 화산 → 하늘 → 우주 → 사탕 나라 순서로 이어져요.','분홍 아이싱을 바른 카스텔라 땅에 막대사탕 나무, 솜사탕 구름, 초콜릿 산, 지팡이 사탕으로 꾸몄어요.','새 장치 젤리: 밟으면 퐁 튀어 올라요. 점프를 누르고 있으면 훨씬 더 높이 튀어요.','새 장치 초콜릿 컨베이어: 너무 빨라서 거꾸로는 못 가요. 받침대 발판을 밟고 있는 동안에는 반대로 돌고, 타고 달리다 뛰면 아주 멀리 날아가요.','새 바닥 캐러멜 늪: 끈적해서 느려지고 점프도 낮아져요. 친구 머리를 밟으면 빠져나올 수 있어요.','새 발판 받침대: 블록 위에 놓인 발판이라 한 명이 올라가 지키는 동안 다른 친구들은 밑으로 지나갈 수 있어요.']],
       ['사탕 나라 스테이지', ['7-1 말랑말랑 젤리: 젤리를 밟고 높은 벽과 언덕을 넘어요. 열쇠는 친구 머리를 밟고 닿아요.','7-2 초콜릿 컨베이어: 받침대 발판으로 컨베이어를 돌려 건너고, 마지막 컨베이어를 타고 달려 넓은 구덩이를 뛰어넘어요.','7-3 캐러멜 늪: 캐러멜 속에서 친구 머리를 밟고 올라가 발판을 밟아 주면 젤리를 막은 사탕 울타리가 열려요.','7-4 사탕 공장: 두 받침대 발판을 함께 밟아 컨베이어 위 사탕 상자를 아래 버튼에 떨어뜨리면 울타리가 열려요.','7-5 사탕 성 꼭대기: 젤리 · 탑 쌓기 · 캐러멜 · 컨베이어까지, 배운 걸 모두 써서 사탕 성 꼭대기 문으로!']],
@@ -593,7 +597,7 @@
         html += '<div class="' + cls(i, r.me, key) + '"><span class="rk">' + (i + 1) + '등</span><span class="n">' + esc(r.names.join(' · ')) + '</span><span class="ex">' + r.n + '명 · 아이쿠 ' + r.deaths + '번</span><span class="sc">' + fmtTime(r.ms) + '</span></div>';
         seen.add(key);
       });
-      if (!b.rows.length) html = '<div class="empty">아직 35스테이지 모험을 끝낸 팀이 없어요.<br>친구를 초대해서 첫 기록을 세워 보세요!</div>';
+      if (!b.rows.length) html = '<div class="empty">아직 40스테이지 모험을 끝낸 팀이 없어요.<br>친구를 초대해서 첫 기록을 세워 보세요!</div>';
     } else {
       const unit = rankTab === 'total' ? '점' : dgb ? dgb.unit : GAME_BY_ID[rankTab].unit;
       b.rows.forEach((r, i) => {
@@ -753,7 +757,7 @@
     }
     const who = r.pub ? '공개 방이라 누구나 목록에서 들어올 수 있어요.' : '초대 코드나 링크를 친구에게 보내 주세요.';
     $('#l-hint').textContent = coop
-      ? '🤝 협동 모험: 모두 힘을 합쳐 열쇠를 들고 문까지! 숲 · 도시 · 설산 · 화산 · 하늘 · 우주 · 사탕 나라 35스테이지 (권장 2~12명) ' + who
+      ? '🤝 협동 모험: 모두 힘을 합쳐 열쇠를 들고 문까지! 숲 · 도시 · 설산 · 화산 · 하늘 · 우주 · 사탕 나라 · 유령 저택 40스테이지 (권장 2~12명) ' + who
       : '⚔ 대결 파티: 같은 미니게임을 동시에 하고 순위로 승점을 겨뤄요. ' + who;
     const mode = $('#l-mode'); mode.innerHTML = '';
     for (const [id, label] of [['coop', '🤝 협동 모험'], ['party', '⚔ 대결 파티']]) {
@@ -888,7 +892,7 @@
   const hsh = (a, b) => { let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) >>> 0; h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   function tileLayer(L) {
     const c = document.createElement('canvas'); c.width = L.w * T; c.height = H;
-    const x = c.getContext('2d'), at = (tx, ty) => Coop.tileAt(L, tx, ty), city = L.theme === 'city', snow = L.theme === 'snow', volc = L.theme === 'volcano', sky = L.theme === 'sky', space = L.theme === 'space', candy = L.theme === 'candy', GR = Coop.GROUND;
+    const x = c.getContext('2d'), at = (tx, ty) => Coop.tileAt(L, tx, ty), city = L.theme === 'city', snow = L.theme === 'snow', volc = L.theme === 'volcano', sky = L.theme === 'sky', space = L.theme === 'space', candy = L.theme === 'candy', haunt = L.theme === 'haunt', GR = Coop.GROUND;
     x.lineJoin = 'round';
     const busy = new Set();   // 장치가 놓인 칸에는 꾸밈을 그리지 않는다
     for (const e of L.ents) {
@@ -952,6 +956,21 @@
           if (top) {
             x.fillStyle = '#D7D3EE'; x.fillRect(px, py, T, 12); x.fillStyle = '#B4AEDB'; x.fillRect(px, py + 9, T, 3);
             if (hsh(tx, ty + 9) < 0.45) { x.fillStyle = '#B4AEDB'; x.beginPath(); x.ellipse(px + 10 + hsh(tx, 21) * 28, py + 5, 5, 2.2, 0, 0, TAU); x.fill(); }
+          }
+        } else if (haunt) {                   // 유령 저택: 보랏빛 돌벽돌 + 삐걱이는 나무 마루, 천장 밑에는 거미줄
+          x.fillStyle = (tx + ty) % 2 ? '#5E4B7E' : '#594779'; x.fillRect(px, py, T, T);
+          x.fillStyle = 'rgba(30,18,50,.32)'; x.fillRect(px, py + 23, T, 3); x.fillRect(px + (ty % 2 ? 22 : 8), py, 3, 23); x.fillRect(px + (ty % 2 ? 6 : 34), py + 26, 3, 22);
+          if (!top && hsh(tx, ty) < 0.12) { x.fillStyle = 'rgba(140,210,150,.32)'; ell(x, px + 10 + hsh(ty, tx) * 28, py + 40, 8, 4); x.fill(); }
+          if (top) {
+            x.fillStyle = '#9A6A4E'; x.fillRect(px, py, T, 12); x.fillStyle = '#B98563'; x.fillRect(px, py + 2, T, 3);
+            x.fillStyle = 'rgba(60,30,20,.5)'; x.fillRect(px + (tx % 2 ? 30 : 14), py, 2, 12); x.fillStyle = '#6E4A39'; x.fillRect(px, py + 10, T, 3);
+          }
+          if (ty < GR && at(tx, ty + 1) === 0 && hsh(tx, ty + 51) < 0.28) {   // 거미줄 (아랫칸 구석)
+            const q = hsh(tx, ty + 53) < 0.5 ? 0 : 1, ox = px + q * T, oy = py + T, sx = q ? -1 : 1;
+            x.strokeStyle = 'rgba(235,228,255,.5)'; x.lineWidth = 1.5; x.beginPath();
+            for (let k = 0; k < 4; k++) { const a = k * Math.PI / 6; x.moveTo(ox, oy); x.lineTo(ox + sx * Math.cos(a) * 30, oy + Math.sin(a) * 30); }
+            for (const r0 of [10, 19, 27]) { x.moveTo(ox + sx * r0, oy); for (let k = 1; k < 4; k++) { const a = k * Math.PI / 6; x.lineTo(ox + sx * Math.cos(a) * r0, oy + Math.sin(a) * r0); } }
+            x.stroke(); x.strokeStyle = OL;
           }
         } else if (candy) {                   // 카스텔라: 노란 빵 + 딸기 크림 띠 + 알록달록 스프링클, 분홍 아이싱 윗면
           x.fillStyle = (tx + ty) % 2 ? '#F6CF8E' : '#F3C987'; x.fillRect(px, py, T, T);
@@ -1071,6 +1090,24 @@
           x.strokeStyle = OL; x.lineWidth = 2.5; x.fillStyle = '#C9F27A'; x.beginPath(); x.arc(px, py - 17, 4.5, 0, TAU); x.fill(); x.stroke();
         } else if (r < 0.42) {  // 작은 돌
           x.fillStyle = '#B4AEDB'; x.beginPath(); x.arc(px - 4, py, 6, Math.PI, 0); x.arc(px + 6, py, 4.5, Math.PI, 0); x.closePath(); x.fill(); x.stroke();
+        }
+      } else if (haunt) {
+        if (ty >= 2 && L.tiles[ty - 2][tx] !== 0) continue;   // 받침대 · 낮은 복도 밑은 비워 둔다
+        if (r < 0.09) {         // 촛대
+          x.fillStyle = '#C9A24A'; x.fillRect(px - 8, py - 4, 16, 4); x.strokeRect(px - 8, py - 4, 16, 4); x.fillRect(px - 2, py - 10, 4, 6);
+          x.fillStyle = '#F6EEDC'; x.fillRect(px - 4, py - 26, 8, 16); x.strokeRect(px - 4, py - 26, 8, 16);
+          x.fillStyle = '#FFB347'; x.beginPath(); x.moveTo(px, py - 38); x.quadraticCurveTo(px + 5, py - 30, px, py - 27); x.quadraticCurveTo(px - 5, py - 30, px, py - 38); x.fill();
+        } else if (r < 0.17) {  // 호박 등불
+          x.fillStyle = '#FF9A3C'; x.beginPath(); x.ellipse(px, py - 10, 13, 10, 0, 0, TAU); x.fill(); x.stroke();
+          x.strokeStyle = 'rgba(160,70,20,.6)'; x.beginPath(); x.moveTo(px - 5, py - 19); x.quadraticCurveTo(px - 8, py - 10, px - 5, py - 1); x.moveTo(px + 5, py - 19); x.quadraticCurveTo(px + 8, py - 10, px + 5, py - 1); x.stroke(); x.strokeStyle = OL;
+          x.fillStyle = '#6DBE45'; x.fillRect(px - 2, py - 25, 4, 6);
+          x.fillStyle = '#FFE36B'; x.beginPath(); x.moveTo(px - 8, py - 11); x.lineTo(px - 3, py - 15); x.lineTo(px - 3, py - 10); x.closePath(); x.moveTo(px + 8, py - 11); x.lineTo(px + 3, py - 15); x.lineTo(px + 3, py - 10); x.closePath(); x.fill();
+          x.beginPath(); x.moveTo(px - 6, py - 7); x.lineTo(px + 6, py - 7); x.lineTo(px, py - 3); x.closePath(); x.fill();
+        } else if (r < 0.25) {  // 작은 비석
+          x.fillStyle = '#8F88A8'; x.beginPath(); x.moveTo(px - 9, py); x.lineTo(px - 9, py - 16); x.arc(px, py - 16, 9, Math.PI, 0); x.lineTo(px + 9, py); x.closePath(); x.fill(); x.stroke();
+          x.fillStyle = 'rgba(59,42,74,.4)'; x.fillRect(px - 4, py - 18, 8, 2.5); x.fillRect(px - 4, py - 13, 8, 2.5);
+        } else if (r < 0.34) {  // 빛나는 버섯
+          for (const [dx, k] of [[-5, 1], [5, 0.75]]) { x.fillStyle = '#E9E2FF'; x.fillRect(px + dx - 1.5, py - 9 * k, 3, 9 * k); x.fillStyle = '#9BE7FF'; x.beginPath(); x.arc(px + dx, py - 9 * k, 6 * k, Math.PI, 0); x.closePath(); x.fill(); x.stroke(); }
         }
       } else if (candy) {
         if (ty >= 2 && L.tiles[ty - 2][tx] !== 0) continue;   // 받침대 밑은 비워 둔다
@@ -1282,6 +1319,139 @@
     // 가까운 젤리 언덕
     hills(g, cam * 0.55, 556, '#F7B6D2', 24, 180);
   }
+  // 유령 저택 밤하늘: 보름달 · 박쥐 · 멀리 불 켜진 저택 · 앙상한 나무 · 깔린 안개
+  function bgHaunt(g, cam) {
+    sky(g, '#160C2E', '#4B2E6E');
+    for (let i = 0; i < 60; i++) { const x = (((hsh(i, 301) * (W + 40) - cam * 0.03) % (W + 40)) + W + 40) % (W + 40) - 20, y = hsh(i, 302) * 380, tw = 0.5 + 0.5 * Math.sin(CV.t * 0.04 + i); g.fillStyle = 'rgba(255,240,255,' + (0.2 + tw * 0.5).toFixed(2) + ')'; g.fillRect(x, y, 2, 2); }
+    const mx = 980 - cam * 0.03, my = 150;
+    g.fillStyle = 'rgba(255,240,190,.16)'; ell(g, mx, my, 124, 124); g.fill();
+    g.fillStyle = '#FFF2C4'; ell(g, mx, my, 78, 78); g.fill();
+    g.fillStyle = 'rgba(214,190,140,.45)'; ell(g, mx - 24, my - 14, 14, 12); g.fill(); ell(g, mx + 20, my + 20, 10, 9); g.fill(); ell(g, mx + 26, my - 26, 7, 6); g.fill();
+    for (let k = 0; k < 5; k++) {   // 박쥐
+      const bx = W + 200 - (CV.t * (0.6 + k * 0.13) + k * 300) % (W + 400), by = 110 + k * 46 + Math.sin(CV.t * 0.05 + k) * 18, fl = Math.sin(CV.t * 0.35 + k * 2) * 7;
+      g.fillStyle = '#20142F'; g.beginPath(); g.moveTo(bx, by); g.quadraticCurveTo(bx - 10, by - 8 - fl, bx - 20, by - 2 + fl * 0.4); g.quadraticCurveTo(bx - 10, by - 2, bx, by + 4);
+      g.quadraticCurveTo(bx + 10, by - 2, bx + 20, by - 2 + fl * 0.4); g.quadraticCurveTo(bx + 10, by - 8 - fl, bx, by); g.fill();
+    }
+    const off = cam * 0.12, slot = 560, i0 = Math.floor(off / slot);
+    for (let k = -1; k < W / slot + 2; k++) {   // 멀리 보이는 저택 (불 켜진 창문)
+      const i = i0 + k, x = i * slot - off + hsh(i, 311) * 160, by = 600, w = 170 + hsh(i, 312) * 80, h = 190 + hsh(i, 313) * 90;
+      g.fillStyle = '#2E1F49'; g.fillRect(x - w / 2, by - h, w, h);
+      g.beginPath(); g.moveTo(x - w / 2 - 14, by - h); g.lineTo(x, by - h - 70); g.lineTo(x + w / 2 + 14, by - h); g.fill();
+      for (const q of [-1, 1]) { const tx = x + q * w / 2, th = h + 60 + hsh(i, 314 + q) * 50; g.fillRect(tx - 22, by - th, 44, th); g.beginPath(); g.moveTo(tx - 30, by - th); g.lineTo(tx, by - th - 64); g.lineTo(tx + 30, by - th); g.fill(); }
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) { const on = hsh(i * 9 + r * 3 + c, 315) < 0.5; g.fillStyle = on ? 'rgba(255,214,120,' + (0.55 + 0.3 * Math.sin(CV.t * 0.03 + r + c + i)).toFixed(2) + ')' : '#3D2C5C'; rr(g, x - w / 2 + 24 + c * (w - 48) / 2 - 10, by - h + 30 + r * 52, 20, 28, 9); g.fill(); g.fillStyle = '#2E1F49'; }
+    }
+    const o2 = cam * 0.35, gap = 260, j0 = Math.floor(o2 / gap);
+    g.strokeStyle = '#24183A'; g.lineCap = 'round';
+    for (let k = -1; k < W / gap + 2; k++) {   // 앙상한 나무
+      const i = j0 + k, x = i * gap - o2 + hsh(i, 321) * 120, by = 620, h = 150 + hsh(i, 322) * 90;
+      g.lineWidth = 12; g.beginPath(); g.moveTo(x, by); g.lineTo(x + 6, by - h); g.stroke();
+      g.lineWidth = 6; g.beginPath(); g.moveTo(x + 4, by - h * 0.6); g.lineTo(x - 38, by - h * 0.85); g.lineTo(x - 52, by - h * 0.8); g.moveTo(x + 5, by - h * 0.75); g.lineTo(x + 44, by - h * 0.98); g.moveTo(x + 6, by - h); g.lineTo(x - 10, by - h - 30); g.stroke();
+    }
+    g.lineCap = 'butt';
+    for (let k = 0; k < 3; k++) { const o = (cam * (0.4 + k * 0.1) + CV.t * (0.3 + k * 0.15)) % 400; g.fillStyle = 'rgba(190,170,230,' + (0.07 + k * 0.03).toFixed(2) + ')'; for (let x = -400 - o; x < W + 400; x += 400) { ell(g, x + 200, 560 + k * 30, 260, 34); g.fill(); } }
+    hills(g, cam * 0.55, 560, '#2A1C42', 22, 200);
+  }
+  // 유령 (d = [x, y, 0 숨음 · 1 나타나는 중 · 2 또렷함]). 숨은 유령은 눈을 감고 흐릿하게, 또렷한 유령은 보랏빛으로 빛난다
+  function drawGhost(g, e, d, i, cam) {
+    const v = CV.ve[i]; if (!v) return;
+    const x = v.x - cam; if (x > W + 80 || x + e.w < -80) return;
+    const vis = d[2], a = vis === 2 ? 0.96 : vis === 1 ? 0.4 + 0.25 * Math.sin(CV.t * 0.6) : 0.18;
+    const k = e.w / 40, cx0 = x + e.w / 2, top = v.y + Math.sin(CV.t * 0.08 + i) * 3 * k, w = e.w, h = e.h, r = w / 2;
+    const dx = v.x - (v.px == null ? v.x : v.px); v.px = v.x; if (Math.abs(dx) > 0.05) v.fc = dx > 0 ? 1 : -1;
+    const fc = v.fc || 1;
+    g.save();
+    if (vis === 2) { const gr = g.createRadialGradient(cx0, top + h / 2, 4, cx0, top + h / 2, w * 1.1); gr.addColorStop(0, 'rgba(205,185,255,.5)'); gr.addColorStop(1, 'rgba(205,185,255,0)'); g.fillStyle = gr; g.fillRect(cx0 - w * 1.1, top + h / 2 - w * 1.1, w * 2.2, w * 2.2); }
+    g.globalAlpha = a; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(x, top + r); g.arc(cx0, top + r, r, Math.PI, 0); g.lineTo(x + w, top + h - 6 * k);
+    for (let j = 4; j >= 0; j--) g.lineTo(x + w * j / 4, top + h - 6 * k + Math.sin(CV.t * 0.25 + j * 1.7) * 3 * k + (j % 2 ? 5 * k : 0));
+    g.closePath(); g.fillStyle = '#F7F4FF'; g.fill(); g.lineWidth = 3.5; g.strokeStyle = OL; g.stroke();
+    g.fillStyle = '#F7F4FF'; g.lineWidth = 3; ell(g, x - 1 * k, top + h * 0.56, 6 * k, 4 * k, -0.5); g.fill(); g.stroke(); ell(g, x + w + 1 * k, top + h * 0.56, 6 * k, 4 * k, 0.5); g.fill(); g.stroke();
+    const ex = cx0 + fc * 4 * k, ey = top + r * 0.95;
+    if (vis === 0) { g.lineWidth = 2.5; g.beginPath(); g.arc(ex - 7 * k, ey, 3.2 * k, 0.15 * Math.PI, 0.85 * Math.PI); g.moveTo(ex + 10.2 * k, ey + 1); g.arc(ex + 7 * k, ey, 3.2 * k, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke(); }
+    else { g.fillStyle = OL; ell(g, ex - 7 * k, ey, 3 * k, 4.2 * k); g.fill(); ell(g, ex + 7 * k, ey, 3 * k, 4.2 * k); g.fill(); g.fillStyle = '#fff'; ell(g, ex - 6 * k, ey - 1.6 * k, 1.1 * k, 1.1 * k); g.fill(); ell(g, ex + 8 * k, ey - 1.6 * k, 1.1 * k, 1.1 * k); g.fill(); }
+    g.fillStyle = 'rgba(255,140,180,.7)'; ell(g, ex - 12 * k, ey + 6 * k, 3.4 * k, 2.2 * k); g.fill(); ell(g, ex + 12 * k, ey + 6 * k, 3.4 * k, 2.2 * k); g.fill();
+    g.fillStyle = OL; ell(g, ex, ey + 8 * k, 2.4 * k, vis === 0 ? 1.4 * k : 3 * k); g.fill();
+    g.restore();
+    if (vis === 0) txt(g, 'z', cx0 + 16 * k, top - 2 + Math.sin(CV.t * 0.05 + i) * 3, 13 + 3 * k, 'rgba(255,255,255,.55)', 'center');
+  }
+  // 전등 줄 스위치 (d: 1 = 전등 켜짐, 2 = 방금 툭 쳐서 흔들림). 천장(없으면 화면 위)에서 늘어진 줄 끝에 전구 손잡이
+  function drawPull(g, e, d, cam) {
+    const c = e.x + e.w / 2 - cam; if (c < -60 || c > W + 60) return;
+    let ty = Math.floor(e.y / T) - 1; while (ty >= 0 && Coop.tileAt(CV.L, Math.floor((e.x + e.w / 2) / T), ty) !== 1) ty--;
+    const y0 = ty >= 0 ? (ty + 1) * T : 0, ky = e.y + 6, sw = d & 2 ? Math.sin(CV.t * 0.7) * 0.16 : Math.sin(CV.t * 0.03) * 0.03, kx = c + Math.sin(sw) * (ky - y0), lit = d & 1;
+    g.strokeStyle = '#C9B98A'; g.lineWidth = 3; g.setLineDash([5, 3]); g.beginPath(); g.moveTo(c, y0); g.lineTo(kx, ky); g.stroke(); g.setLineDash([]);
+    if (lit) { const gr = g.createRadialGradient(kx, ky + 12, 2, kx, ky + 12, 46); gr.addColorStop(0, 'rgba(255,226,120,.75)'); gr.addColorStop(1, 'rgba(255,226,120,0)'); g.fillStyle = gr; g.fillRect(kx - 46, ky - 34, 92, 92); }
+    g.strokeStyle = OL; g.lineWidth = 3;
+    g.fillStyle = '#8C7FA8'; rr(g, kx - 6, ky - 2, 12, 7, 2); g.fill(); g.stroke();
+    g.fillStyle = lit ? '#FFE27A' : '#C9C0DE'; ell(g, kx, ky + 14, 10, 11); g.fill(); g.stroke();
+    g.strokeStyle = lit ? '#FF9A3C' : 'rgba(59,42,74,.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(kx - 3.5, ky + 11); g.lineTo(kx, ky + 17); g.lineTo(kx + 3.5, ky + 11); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.7)'; ell(g, kx - 4, ky + 9, 2.2, 3); g.fill();
+  }
+  // 유령 계단 (d = 문처럼 열린 정도 0~20): 나타나면 보랏빛 반투명 발판, 사라지면 점선 테두리만 남는다
+  function drawPhantom(g, e, d, cam) {
+    const x = e.x - cam; if (x > W + 20 || x + e.w < -20) return;
+    const a = 1 - d / 20, y = e.y, h = e.H;
+    if (a < 0.98) { g.save(); g.setLineDash([7, 7]); g.lineDashOffset = -CV.t * 0.3; g.strokeStyle = 'rgba(210,190,255,' + (0.3 + 0.15 * Math.sin(CV.t * 0.05)).toFixed(2) + ')'; g.lineWidth = 3; rr(g, x + 2, y + 2, e.w - 4, h - 4, 8); g.stroke(); g.restore(); }
+    if (a <= 0.02) return;
+    g.save(); g.globalAlpha = a * 0.92; g.lineJoin = 'round';
+    g.fillStyle = '#B9A6F0'; g.strokeStyle = OL; g.lineWidth = 3.5; rr(g, x + 1, y, e.w - 2, h, 9); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.4)'; rr(g, x + 7, y + 5, e.w - 14, 7, 3.5); g.fill();
+    for (let xx = x + e.w / 2 - 6; xx < x + e.w / 2; xx += 48) { g.fillStyle = OL; ell(g, xx, y + 26, 2.4, 3.2); g.fill(); ell(g, xx + 12, y + 26, 2.4, 3.2); g.fill(); g.lineWidth = 2; g.beginPath(); g.arc(xx + 6, y + 31, 3, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke(); }
+    g.restore();
+  }
+  // 흔들리는 샹들리에: 금빛 막대 발판 + 늘어진 팔과 수정 + 양 끝 촛불
+  function drawChand(g, x, y, e) {
+    const c = x + e.w / 2, n = Math.max(2, Math.round(e.w / 60));
+    g.lineJoin = 'round';
+    for (let k = 0; k < n; k++) {
+      const ax = x + 14 + (e.w - 28) * k / (n - 1);
+      g.strokeStyle = '#C9A24A'; g.lineWidth = 4; g.beginPath(); g.moveTo(ax, y + e.h); g.quadraticCurveTo(ax, y + e.h + 26, c + (ax - c) * 0.4, y + e.h + 34); g.stroke();
+      g.fillStyle = '#BFE9FF'; g.strokeStyle = OL; g.lineWidth = 2; g.beginPath(); g.moveTo(ax, y + e.h + 6); g.lineTo(ax - 5, y + e.h + 14); g.lineTo(ax, y + e.h + 24); g.lineTo(ax + 5, y + e.h + 14); g.closePath(); g.fill(); g.stroke();
+    }
+    g.fillStyle = '#E8C25A'; g.strokeStyle = OL; g.lineWidth = 3; ell(g, c, y + e.h + 36, 10, 8); g.fill(); g.stroke();
+    g.fillStyle = '#E8C25A'; g.lineWidth = 4; rr(g, x, y, e.w, e.h, 9); g.fill(); g.stroke();
+    g.fillStyle = '#FFF0B0'; rr(g, x + 6, y + 3, e.w - 12, 5, 2.5); g.fill();
+    for (const q of [-1, 1]) {
+      const cx1 = q < 0 ? x - 5 : x + e.w + 5, fl = Math.sin(CV.t * 0.4 + q) * 1.5;
+      g.fillStyle = '#C9A24A'; g.lineWidth = 2.5; rr(g, cx1 - 7, y + 2, 14, 5, 2); g.fill(); g.stroke();
+      g.fillStyle = '#F6EEDC'; rr(g, cx1 - 4, y - 12, 8, 15, 2); g.fill(); g.stroke();
+      g.fillStyle = '#FFB347'; g.beginPath(); g.moveTo(cx1, y - 24 + fl); g.quadraticCurveTo(cx1 + 5, y - 16, cx1, y - 13); g.quadraticCurveTo(cx1 - 5, y - 16, cx1, y - 24 + fl); g.fill();
+    }
+  }
+  // 등불 받침대 옆 가로등 (d: 1 = 누가 밟아서 켜짐)
+  function drawLamp(g, e, d, cam) {
+    const tx = Math.floor((e.x + e.w / 2) / T); let ty = Math.round((e.y + 8) / T) + 1; while (ty < Coop.ROWS && Coop.tileAt(CV.L, tx, ty) !== 1) ty++;
+    const bx = e.x - 8 - cam, by = ty * T, top = e.y - 34, ly = top - 24;
+    if (bx < -80 || bx > W + 80) return;
+    g.strokeStyle = OL; g.lineWidth = 3; g.fillStyle = '#4B3866'; g.fillRect(bx - 3, top, 6, by - top); g.strokeRect(bx - 3, top, 6, by - top);
+    if (d) { const gr = g.createRadialGradient(bx, ly + 12, 3, bx, ly + 12, 70); gr.addColorStop(0, 'rgba(255,214,120,.65)'); gr.addColorStop(1, 'rgba(255,214,120,0)'); g.fillStyle = gr; g.fillRect(bx - 70, ly - 58, 140, 140); }
+    g.fillStyle = d ? '#FFE27A' : '#6E6488'; rr(g, bx - 9, ly, 18, 23, 4); g.fill(); g.stroke();
+    g.fillStyle = '#4B3866'; rr(g, bx - 12, ly - 6, 24, 7, 3); g.fill(); g.stroke(); rr(g, bx - 9, ly + 21, 18, 6, 2); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(bx, ly - 6); g.lineTo(bx, ly - 12); g.stroke();
+    if (d) { const fl = Math.sin(CV.t * 0.4) * 1.5; g.fillStyle = '#FF9A3C'; g.beginPath(); g.moveTo(bx, ly + 4 + fl); g.quadraticCurveTo(bx + 5, ly + 13, bx, ly + 17); g.quadraticCurveTo(bx - 5, ly + 13, bx, ly + 4 + fl); g.fill(); }
+    else { g.strokeStyle = 'rgba(59,42,74,.45)'; g.lineWidth = 2; g.beginPath(); g.moveTo(bx, ly + 6); g.lineTo(bx, ly + 17); g.stroke(); }
+  }
+  // 어두운 저택: 화면을 어둡게 덮고 친구 · 등불 · 문 · 열쇠 · 샹들리에 둘레만 밝힌다 (전등을 켜면 덜 어둡다)
+  let DK = null;
+  function darkness(g, L, s, cam) {
+    if (!DK) { DK = document.createElement('canvas'); DK.width = W; DK.height = H; }
+    const d = DK.getContext('2d'), on = L.ents.some((e, i) => e.k === 'pull' && (s.e[i] & 1));
+    d.globalCompositeOperation = 'source-over'; d.clearRect(0, 0, W, H);
+    d.fillStyle = on ? 'rgba(18,8,40,.2)' : 'rgba(18,8,40,.48)'; d.fillRect(0, 0, W, H);
+    d.globalCompositeOperation = 'destination-out';
+    const hole = (x, y, r, a) => { if (x < -r || x > W + r) return; const gr = d.createRadialGradient(x, y, r * 0.2, x, y, r); gr.addColorStop(0, 'rgba(0,0,0,' + a + ')'); gr.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = gr; d.fillRect(x - r, y - r, r * 2, r * 2); };
+    for (const q of s.p) { const v = CV.vis[q[0]]; if (v && !(q[3] & 12)) hole(v.x + PW / 2 - cam, v.y + PH / 2, 170, 1); }
+    L.ents.forEach((e, i) => {
+      const dd = s.e[i], v = CV.ve[i];
+      if (e.k === 'plate' && dd) hole(e.x - 8 - cam, e.y - 46, 190, 1);
+      else if (e.k === 'door') hole(e.x + e.w / 2 - cam, e.y + e.h / 2, 120, 0.9);
+      else if (e.k === 'key' && v && !dd[3]) hole(v.x + 14 - cam, v.y + 16, 80, 0.9);
+      else if (e.k === 'lift' && v) hole(v.x + e.w / 2 - cam, v.y + 10, 140, 0.9);
+      else if (e.k === 'pull' && (dd & 1)) hole(e.x + e.w / 2 - cam, e.y + 20, 100, 0.8);
+      else if (e.k === 'ghost' && dd[2] === 2 && v) hole(v.x + e.w / 2 - cam, v.y + e.h / 2, e.w * 1.1, 0.5);
+    });
+    g.drawImage(DK, 0, 0);
+  }
   // 젤리 (d: 1 = 방금 밟혀서 찌그러짐). 밟으면 통 튀어 오른다
   const JCOL = [['#6FE08A', '#B8F5C6'], ['#FF7FA8', '#FFC6DA'], ['#FFC94D', '#FFE9A8'], ['#A98BFF', '#DCCFFF']];
   function drawJelly(g, e, d, k, cam) {
@@ -1472,6 +1642,7 @@
       else if (k === 'in') S.pop();
       else if (k === 'plate') S.tick();
       else if (k === 'poof') S.pop();
+      else if (k === 'click') S.tick();
       else if (k === 'boing') { if (mine) S.jump(); if (v) FX.burst(v.x + PW / 2 - CV.cam, v.y + PH, '#FF9EC4', 8, 4); }
       else if (k === 'tele') { S.pop(); if (v) FX.burst(v.x + PW / 2 - CV.cam, v.y + PH / 2, '#C38BFF', 12); const q = m.p.find(r => r[0] === +id); if (q) FX.burst(q[1] + PW / 2 - CV.cam, q[2] + PH / 2, '#7FE6FF', 12); }
     }
@@ -1530,12 +1701,19 @@
     const mv = CV.vis[Net.id];
     if (mv) { const tx = clamp(mv.x + PW / 2 - W / 2, 0, L.w * T - W); CV.cam += (tx - CV.cam) * 0.14; }
     const cam = Math.round(CV.cam);
-    const city = L.theme === 'city', snow = L.theme === 'snow', volc = L.theme === 'volcano', sky = L.theme === 'sky', space = L.theme === 'space', candy = L.theme === 'candy', WD = Coop.WORLDS[L.world] || Coop.WORLDS[0], tag = (L.world + 1) + '-' + (L.no + 1);
-    if (city) bgCity(g, cam); else if (snow) bgSnow(g, cam); else if (volc) bgVolcano(g, cam); else if (sky) bgSky(g, cam); else if (space) bgSpace(g, cam); else if (candy) bgCandy(g, cam); else bgForest(g, cam);
+    const city = L.theme === 'city', snow = L.theme === 'snow', volc = L.theme === 'volcano', sky = L.theme === 'sky', space = L.theme === 'space', candy = L.theme === 'candy', haunt = L.theme === 'haunt', WD = Coop.WORLDS[L.world] || Coop.WORLDS[0], tag = (L.world + 1) + '-' + (L.no + 1);
+    if (city) bgCity(g, cam); else if (snow) bgSnow(g, cam); else if (volc) bgVolcano(g, cam); else if (sky) bgSky(g, cam); else if (space) bgSpace(g, cam); else if (candy) bgCandy(g, cam); else if (haunt) bgHaunt(g, cam); else bgForest(g, cam);
     // 승강기 · 곤돌라 줄 (지형 뒤에 그린다)
     if (s) L.ents.forEach((e, i) => {
       const v = CV.ve[i]; if (e.k !== 'lift' || !v) return;
       const x = v.x - cam, vert = e.y0 !== e.y1;
+      if (e.need === 'swing') {   // 샹들리에 사슬: 천장 고리 → 가운데 고리 → 막대 양 끝
+        const px = e.px - cam, hx = x + e.w / 2, hy = v.y - 46;
+        g.strokeStyle = '#8C7A5A'; g.lineWidth = 4; g.setLineDash([7, 4]); g.beginPath(); g.moveTo(px, 0); g.lineTo(px, e.py); g.lineTo(hx, hy); g.stroke(); g.setLineDash([]);
+        g.lineWidth = 3; g.beginPath(); g.moveTo(x + 8, v.y); g.lineTo(hx, hy); g.lineTo(x + e.w - 8, v.y); g.stroke();
+        g.fillStyle = '#E8C25A'; g.strokeStyle = OL; g.lineWidth = 3; ell(g, px, e.py, 8, 8); g.fill(); g.stroke(); ell(g, hx, hy, 7, 7); g.fill(); g.stroke();
+        return;
+      }
       if (sky || space || (!city && !vert) || e.need === 'cap') return;   // 열기구는 줄 없이 떠 있다   // 숲의 뗏목 · 설산의 얼음배 · 화산의 돌은 물(용암)에 떠 있다
       g.strokeStyle = city ? '#4A5578' : snow ? '#5E7FA6' : volc ? '#5E4954' : '#5DAA4A'; g.lineWidth = city ? 4 : 5; g.lineCap = 'round';
       if ((snow || volc) && e.x0 !== e.x1) {     // 케이블카 · 쇠바구니: 비스듬한 줄을 따라 오르내린다
@@ -1570,6 +1748,7 @@
       if (s) L.ents.forEach((e, i) => { if (e.k === 'vent') drawVent(g, e, s.e[i], i, cam); });
     }
     if (sky && s) L.ents.forEach((e, i) => { if (e.k === 'wind') drawWind(g, e, s.e[i], cam); else if (e.k === 'cloud') drawPuff(g, e, s.e[i], cam); });
+    if (haunt && s) L.ents.forEach((e, i) => { if (e.k === 'pull') drawPull(g, e, s.e[i], cam); });
     if (candy && s) { let jk = 0; L.ents.forEach((e, i) => { if (e.k === 'goo') drawGoo(g, e, cam); else if (e.k === 'belt') drawBelt(g, e, s.e[i], cam); else if (e.k === 'jelly') drawJelly(g, e, s.e[i], jk++, cam); }); }
     const nameOf = {}, ciOf = {};
     if (r) for (const p of r.players) { nameOf[p.id] = p.name; ciOf[p.id] = p.ci; }
@@ -1579,10 +1758,13 @@
       g.lineWidth = 4; g.strokeStyle = OL; g.lineJoin = 'round';
       if (e.k === 'plate') {
         const x = e.x - cam, y = e.y + 8;
-        g.fillStyle = candy ? '#C0567F' : space ? '#5E5A8C' : sky ? '#8E9BD8' : city ? '#5C6686' : snow ? '#6F93B8' : volc ? '#6A5560' : '#8D5A36'; rr(g, x - 2, y - 6, e.w + 4, 8, 3); g.fill(); g.stroke();
+        if (haunt) drawLamp(g, e, d, cam);
+        g.fillStyle = haunt ? '#7A5A9E' : candy ? '#C0567F' : space ? '#5E5A8C' : sky ? '#8E9BD8' : city ? '#5C6686' : snow ? '#6F93B8' : volc ? '#6A5560' : '#8D5A36'; rr(g, x - 2, y - 6, e.w + 4, 8, 3); g.fill(); g.stroke();
         g.fillStyle = d ? '#2fd16b' : '#FF5D5D'; rr(g, x + 5, y - (d ? 9 : 16), e.w - 10, d ? 5 : 12, 4); g.fill(); g.stroke();
       } else if (e.k === 'tele') {
         drawPortal(g, e, d, L.ents.filter(o => o.k === 'tele').indexOf(e), cam);
+      } else if (e.k === 'gate' && e.ph) {
+        drawPhantom(g, e, d, cam);
       } else if (e.k === 'gate') {
         const x = e.x - cam, h = e.H * (1 - d / 20);
         g.fillStyle = candy ? '#C0567F' : space ? '#5E5A8C' : city ? '#4A5578' : snow ? '#6F93B8' : volc ? '#6A5560' : '#8D5A36'; rr(g, x - 4, e.y - 8, e.w + 8, 14, 5); g.fill(); g.stroke();
@@ -1652,7 +1834,8 @@
         }
       } else if (e.k === 'lift' && v) {
         const x = v.x - cam, y = v.y, cap = e.need === 'cap', ok = cap ? d[2] > d[3] : d[2] >= d[3];
-        if (sky) drawBalloon(g, x, y, e);
+        if (e.need === 'swing') drawChand(g, x, y, e);
+        else if (sky) drawBalloon(g, x, y, e);
         else if (space) {             // 왕복 우주선 (납작한 비행접시)
           const c = x + e.w / 2;
           g.fillStyle = 'rgba(127,230,255,.22)'; g.beginPath(); g.moveTo(c - 16, y + e.h + 12); g.lineTo(c + 16, y + e.h + 12); g.lineTo(c + 30, y + e.h + 46); g.lineTo(c - 30, y + e.h + 46); g.closePath(); g.fill();
@@ -1697,16 +1880,16 @@
           g.fillStyle = '#6DBE45'; ell(g, x + 10, y + 2, 9, 5, 0.5); g.fill(); ell(g, x + e.w - 10, y + 2, 9, 5, -0.5); g.fill();
         }
         const lyy = y + e.h + (volc && (cap || e.y0 === e.y1) ? 18 : sky ? 22 : 6);   // 돌은 두꺼워서 조금 더 아래에 적는다
-        if (e.need !== 'auto') {      // 왕복 우주선은 혼자 오가서 인원을 적지 않는다
+        if (e.need !== 'auto' && e.need !== 'swing') {      // 왕복 우주선 · 샹들리에는 혼자 오가서 인원을 적지 않는다
           g.fillStyle = cap ? (ok ? '#FF6B6B' : d[2] === d[3] ? '#FFD93B' : '#fff') : ok ? '#2fd16b' : '#fff'; rr(g, x + e.w / 2 - 48, lyy, 96, 30, 13); g.fill(); g.lineWidth = 3; g.stroke();
           txt(g, d[2] + ' / ' + d[3] + '명', x + e.w / 2, lyy + 16, 20, cap && ok ? '#fff' : OL, 'center');
         }
       } else if (e.k === 'door') {
         const x = e.x - cam, y = e.y, open = d[0];
-        g.fillStyle = candy ? '#B9763F' : space ? '#5E5A8C' : sky ? '#8E9BD8' : city ? '#4A5578' : snow ? '#6F93B8' : volc ? '#6A5560' : '#8D5A36'; rr(g, x - 8, y - 10, e.w + 16, e.h + 10, 12); g.fill(); g.stroke();
+        g.fillStyle = haunt ? '#4B3866' : candy ? '#B9763F' : space ? '#5E5A8C' : sky ? '#8E9BD8' : city ? '#4A5578' : snow ? '#6F93B8' : volc ? '#6A5560' : '#8D5A36'; rr(g, x - 8, y - 10, e.w + 16, e.h + 10, 12); g.fill(); g.stroke();
         if (candy) { g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); for (let xx = x - 4; xx <= x + e.w + 4; xx += 8) g.lineTo(xx, y - 4 + ((xx - x) / 8 % 2 ? 4 : 0)); g.stroke(); g.strokeStyle = OL; g.lineWidth = 4; }   // 생강 쿠키 문틀의 하얀 아이싱
         if (snow || sky) { g.fillStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - 9, y - 6); g.lineTo(x - 9, y - 12); g.arc(x + 4, y - 12, 12, Math.PI, 0); g.arc(x + e.w / 2, y - 14, 14, Math.PI, 0); g.arc(x + e.w - 4, y - 12, 12, Math.PI, 0); g.lineTo(x + e.w + 9, y - 6); g.closePath(); g.fill(); g.stroke(); g.lineWidth = 4; }
-        g.fillStyle = open ? '#2a1f38' : candy ? '#FF9EC4' : space ? '#9EE7FF' : sky ? '#FFC2DA' : city ? '#8FD0E8' : snow ? '#F0A35E' : volc ? '#E8875A' : '#C98B5E'; rr(g, x, y, e.w, e.h, 8); g.fill(); g.stroke();
+        g.fillStyle = open ? '#2a1f38' : haunt ? '#8E6BB8' : candy ? '#FF9EC4' : space ? '#9EE7FF' : sky ? '#FFC2DA' : city ? '#8FD0E8' : snow ? '#F0A35E' : volc ? '#E8875A' : '#C98B5E'; rr(g, x, y, e.w, e.h, 8); g.fill(); g.stroke();
         if (city && !open) { g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.moveTo(x + 8, y + 34); g.lineTo(x + 26, y + 10); g.lineTo(x + 34, y + 10); g.lineTo(x + 8, y + 46); g.closePath(); g.fill(); }
         if (open) { g.fillStyle = 'rgba(255,217,59,.35)'; g.fillRect(x + 6, y + 8, e.w - 12, e.h - 10); star(g, x + e.w / 2, y + 30, 10 + Math.sin(CV.t * 0.1) * 2, '#FFD93B', CV.t * 0.03); }
         else { g.fillStyle = '#FFD93B'; ell(g, x + e.w / 2, y + 50, 9, 9); g.fill(); g.lineWidth = 3; g.stroke(); g.fillStyle = OL; ell(g, x + e.w / 2, y + 50, 3, 3); g.fill(); g.fillRect(x + e.w / 2 - 2, y + 50, 4, 9); }
@@ -1729,6 +1912,7 @@
       }
       L.ents.forEach((e, i) => { if (e.k === 'key' && !s.e[i][3] && CV.ve[i]) drawKey(g, CV.ve[i].x - cam, CV.ve[i].y + (s.e[i][2] ? 0 : Math.sin(CV.t * 0.1) * 4)); });
     }
+    if (haunt && s) { darkness(g, L, s, cam); L.ents.forEach((e, i) => { if (e.k === 'ghost') drawGhost(g, e, s.e[i], i, cam); }); }   // 어둠 위로 유령이 비친다
     if (snow) flakes(g, cam, 26, 1, 3.2, 0.85, 91);   // 앞에 날리는 눈
     if (volc) embers(g, cam, 16, 1, 3, 0.9, 151);     // 앞에 날리는 불티
     FX.draw(g);
