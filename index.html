@@ -240,6 +240,37 @@ input.inp:focus { border-color: var(--pink); }
 .slot .kick:hover { background: #FFB3B3; }
 .slot.away { opacity: .5; }
 .slot .aw { position: absolute; bottom: 6px; font-size: 14px; color: #8a7a9c; }
+/* 대결 파티 팀전: 청팀 · 백팀 */
+#l-teams { display: none; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; font-size: 21px; margin: 10px 0 4px; }
+#l-teams.on { display: flex; }
+#l-teams .btn { font-size: 20px; padding: 6px 14px; min-width: 0; background: #fff; }
+#l-teams .btn.on { background: var(--yellow); }
+#l-teams .cnt { padding: 0 4px; }
+#slots.tm .slot { height: 166px; }
+.slot.t0 { border-color: #2F7BEA; box-shadow: inset 0 0 0 4px #A9CBFF; }
+.slot.t1 { box-shadow: inset 0 0 0 4px #E6E3EE; }
+.tmb { font-size: 14px; padding: 1px 8px; border-radius: 10px; border: 2px solid var(--ink); white-space: nowrap; }
+.slot .tmb { position: absolute; right: 8px; top: -14px; }
+#slots.tm ~ #l-hint { font-size: 18px !important; }
+.tmb.t0, .tg.t0 { background: #4C8DFF; color: #fff; } .tmb.t1, .tg.t1 { background: #fff; color: var(--ink); }
+#mscore .tr { display: flex; align-items: center; justify-content: space-between; border-radius: 12px; padding: 2px 10px; font-size: 20px; height: 31px; border: 2px solid #fff; }
+#mscore .tr.t0 { background: rgba(47, 123, 234, .94); color: #fff; } #mscore .tr.t1 { background: rgba(255, 255, 255, .96); color: var(--ink); border-color: var(--ink); }
+#mscore .tr.lead { box-shadow: 0 0 0 3px var(--yellow); }
+#mscore .r.t0 { box-shadow: inset 5px 0 0 #4C8DFF; } #mscore .r.t1 { box-shadow: inset 5px 0 0 #fff; }
+#mres-teams { display: none; gap: 14px; width: 720px; } #mres-teams.on { display: flex; }
+.tcard { flex: 1; border: 4px solid var(--ink); border-radius: 18px; padding: 4px 14px; display: flex; flex-direction: column; gap: 1px; font-size: 19px; text-align: left; }
+.tcard.t0 { background: #DCEBFF; } .tcard.t1 { background: #fff; } .tcard.win { box-shadow: 0 0 0 5px var(--yellow); }
+.tcard .h { font-size: 23px; display: flex; justify-content: space-between; align-items: center; }
+.tcard .big { font-size: 25px; color: #E64980; } .tcard .big small { font-size: 19px; color: #6b5a80; }
+.tcard .sm { color: #6b5a80; }
+.rtab.cmp { gap: 2px; } .rtab.cmp .r { height: 28px; font-size: 21px; }
+.tg { font-size: 13px; padding: 0 6px; border-radius: 8px; border: 2px solid var(--ink); flex: none; }
+#tfinal { display: none; gap: 24px; align-items: stretch; } #tfinal.on { display: flex; }
+.tfb { width: 390px; border: 5px solid var(--ink); border-radius: 22px; padding: 10px 16px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 22px; }
+.tfb.t0 { background: #DCEBFF; } .tfb.t1 { background: #fff; } .tfb.win { box-shadow: 0 0 0 6px var(--yellow); }
+.tfb .nm { font-size: 34px; } .tfb .sc { font-size: 46px; color: #E64980; line-height: 1.1; }
+.tfb .ms { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; font-size: 19px; color: #6b5a80; }
+.tfb .chars { display: flex; justify-content: center; flex-wrap: wrap; max-width: 360px; }
 /* 오늘의 도전 */
 #b-daily { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: none; background: #FFE3A3; white-space: nowrap; font-size: 22px; }
 #b-daily.on { display: block; }
@@ -377,7 +408,7 @@ input.inp:focus { border-color: var(--pink); }
       <div id="qr"></div>
       <div id="share"></div>
     </div>
-    <div class="panel" id="lobbyR"><div id="slots"></div><div class="lbl" id="l-hint" style="font-size:21px;text-align:center"></div></div>
+    <div class="panel" id="lobbyR"><div id="slots"></div><div id="l-teams"></div><div class="lbl" id="l-hint" style="font-size:21px;text-align:center"></div></div>
     <div id="lobbyB">
       <div class="seg" id="l-mode"></div>
       <div class="seg" id="l-rounds"></div>
@@ -404,6 +435,7 @@ input.inp:focus { border-color: var(--pink); }
   <section id="s-mresult" class="scr dim">
     <div class="panel" style="padding:20px 34px;gap:10px">
       <h2 id="mres-title" style="font-size:36px"></h2>
+      <div id="mres-teams"></div>
       <div class="rtab" id="mres-tab"></div>
       <div class="lbl" id="mres-next"></div>
     </div>
@@ -411,8 +443,9 @@ input.inp:focus { border-color: var(--pink); }
 
   <section id="s-final" class="scr dim">
     <div class="panel" style="padding:20px 40px;gap:12px">
-      <h2>🏆 최종 순위 🏆</h2>
+      <h2 id="f-title">🏆 최종 순위 🏆</h2>
       <div id="podium"></div>
+      <div id="tfinal"></div>
       <div id="rest"></div>
       <div class="row"><button class="btn pink" id="f-lobby" data-act="tolobby">대기실로 돌아가기</button><span class="lbl" id="f-wait">방장이 대기실로 돌아가기를 기다리는 중…</span></div>
     </div>
