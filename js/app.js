@@ -19,7 +19,7 @@
   const NOSERVER = '멀티·랭킹 서버에 연결할 수 없어요. PC에서 "게임 시작.bat"으로 서버를 켠 뒤, 그 주소로 들어와 주세요.';
 
   // ── 버전·패치노트 ──
-  const VERSION = '4.4';
+  const VERSION = '4.5';
   // 오늘의 도전: 날짜(한국 시간)로 정해지는 게임 하나. 서버가 알려 주는 값이 우선, 서버가 없으면 같은 방식으로 계산
   const kday = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   function dailyGameOf(day) {
@@ -33,6 +33,10 @@
   const dailyGame = () => (dailyFromServer && dailyFromServer.day === kday() && GAME_BY_ID[dailyFromServer.game]) || dailyGameOf(kday());
   const seenNow = () => (parseFloat(Save.d.seen) || 0) >= parseFloat(VERSION);   // 이미 본 버전이 더 높아도(예전 2.2) 본 것으로
   const NOTES = [
+    { v: '4.5', date: '2026.12.21', title: '협동 모험 테마 골라 하기', secs: [
+      ['🗺️ 테마 골라 하기', ['대기실에서 방장이 숲 · 도시 · 설산 … 사막 중 테마 하나를 고르면 그 테마 5스테이지만 해요. 50스테이지를 한 번에 하지 않아도 돼요.','테마 기록은 랭킹 🤝 협동 모험 탭의 "테마별 최고 기록"에 올라가고, 깬 테마에는 ✓ 표시가 붙어요. 처음부터 50스테이지 랭킹은 그대로예요.']],
+      ['📊 막히는 곳 찾기', ['스테이지마다 시작 · 클리어 · 다시 하기 · 그만둠을 이름 없이 모아, 막히는 스테이지를 찾아 고치는 데 써요.']],
+    ] },
     { v: '4.4', date: '2026.12.21', title: '미니게임 점검 · 어려운 게임 손보기', secs: [
       ['🧭 처음 도우미', ['덩굴 그네 · 별 건너기 · 멀리 폴짝은 처음 몇 번 동안 날아갈 길과 떨어질 자리를 보여 줘요. 금색이 되면 지금!','징검다리는 "톡 / 꾸욱", 가위바위보는 정답 손, 외줄 타기는 누를지 뗄지 알려 줘요. 꿀벌 지그재그는 처음 길이 넓고 느려요.']],
       ['⭐ 별 기준 낮춤', ['실제 플레이 기록을 보고 어려웠던 9종의 별 기준을 낮췄어요. 무궁화 꽃이는 술래가 돌아볼 때 멈출 틈이 더 생겼어요.','같은 게임에서 두 번 연속 별을 못 받으면 🌱 캐주얼로 연습하기를 권해요.']],
@@ -694,7 +698,15 @@
         html += '<div class="' + cls(i, r.me, key) + '"><span class="rk">' + (i + 1) + '등</span><span class="n">' + esc(r.names.join(' · ')) + '</span><span class="ex">' + r.n + '명 · 아이쿠 ' + r.deaths + '번</span><span class="sc">' + fmtTime(r.ms) + '</span></div>';
         seen.add(key);
       });
-      if (!b.rows.length) html = '<div class="empty">아직 50스테이지 모험을 끝낸 팀이 없어요.<br>친구를 초대해서 첫 기록을 세워 보세요!</div>';
+      if (!b.rows.length) html = '<div class="empty" style="margin:14px 0">아직 50스테이지를 처음부터 끝까지 깬 팀이 없어요.<br>대기실에서 테마 하나만 골라 짧게 도전할 수도 있어요!</div>';
+      if (b.th) { // 테마별 최고 기록 (1~3등)
+        html += '<div class="thh">테마별 최고 기록 (5스테이지)</div>';
+        Coop.WORLDS.forEach((w, i) => {
+          const t = b.th[i] || [];
+          if (!t.length) { html += '<div class="r th"><span class="rk">' + w.icon + '</span><span class="n">' + esc(w.name) + '</span><span class="ex">아직 기록 없음</span></div>'; return; }
+          t.forEach((r, j) => { html += '<div class="r th' + (j ? ' sub' : '') + (r.me ? ' me' : '') + '"><span class="rk">' + (j ? (j + 1) + '등' : w.icon) + '</span><span class="n">' + (j ? '' : '<b>' + esc(w.name) + '</b> ') + esc(r.names.join(' · ')) + '</span><span class="ex">' + r.n + '명 · 아이쿠 ' + r.deaths + '번</span><span class="sc">' + fmtTime(r.ms) + '</span></div>'; });
+        });
+      }
     } else {
       const unit = rankTab === 'total' ? '점' : dgb ? dgb.unit : GAME_BY_ID[rankTab].unit;
       b.rows.forEach((r, i) => {
@@ -854,8 +866,14 @@
       } else { d.className = 'slot'; d.textContent = '빈자리'; }
       slots.appendChild(d);
     }
-    slots.classList.toggle('tm', !coop);
-    const lt = $('#l-teams'); lt.classList.toggle('on', !coop); lt.innerHTML = '';
+    slots.classList.toggle('tm', !coop); slots.classList.toggle('ct', coop);
+    const lt = $('#l-teams'); lt.classList.toggle('on', true); lt.classList.toggle('ct', coop); lt.innerHTML = '';
+    const ct = r.ct | 0, cth = Save.d.cth || {};
+    if (coop) { // 협동: 처음부터 전부, 또는 테마 하나(5스테이지)만 골라 하기
+      const btn = (label, v, tip) => { const b = document.createElement('button'); b.className = 'btn sm' + (ct === v ? ' on' : ''); b.textContent = label; b.title = tip; b.disabled = !host && ct !== v; if (host) b.onclick = () => { S.click(); send({ t: 'cfg', ct: v }); }; lt.appendChild(b); };
+      btn('🏁 처음부터 50스테이지', 0, '숲부터 사막까지 전부 (협동 랭킹)');
+      Coop.WORLDS.forEach((w, i) => btn(w.icon + ' ' + w.name + (cth[w.id] ? ' ✓' : ''), i + 1, w.name + ' 테마 5스테이지만' + (cth[w.id] ? ' · 우리 최고 ' + fmtTime(cth[w.id]) : '')));
+    }
     if (!coop) {
       const btn = (label, on, fn, dis) => { const b = document.createElement('button'); b.className = 'btn sm' + (on ? ' on' : ''); b.textContent = label; b.disabled = !!dis; if (fn) b.onclick = () => { S.click(); fn(); }; lt.appendChild(b); };
       for (const [v, label] of [[false, '👤 개인전'], [true, '🔵⚪ 팀전']]) btn(label, team === v, host ? () => send({ t: 'cfg', team: v }) : null, !host && team !== v);
@@ -868,7 +886,7 @@
     }
     const who = r.pub ? '공개 방이라 누구나 목록에서 들어올 수 있어요.' : '초대 코드나 링크를 친구에게 보내 주세요.';
     $('#l-hint').textContent = coop
-      ? '🤝 협동 모험: 모두 힘을 합쳐 열쇠를 들고 문까지! 숲 · 도시 · 설산 · 화산 · 하늘 · 우주 · 사탕 나라 · 유령 저택 · 바닷가 · 사막 50스테이지 (권장 2~12명) ' + who
+      ? (ct ? '🤝 ' + Coop.WORLDS[ct - 1].icon + ' ' + Coop.WORLDS[ct - 1].name + ' 테마 5스테이지만 해요 · 기록은 랭킹의 테마별 최고 기록에 올라가요' : '🤝 50스테이지를 처음부터 다 깨면 협동 랭킹에 올라가요 · 짧게 하려면 테마를 골라요 (2~12명)')
       : team ? '⚔ 팀전: 청팀 · 백팀으로 나눠 팀원 승점을 더해 겨뤄요. ' + who
       : '⚔ 대결 파티: 같은 미니게임을 동시에 하고 순위로 승점을 겨뤄요. ' + who;
     const mode = $('#l-mode'); mode.innerHTML = '';
@@ -887,7 +905,7 @@
       }
     }
     $('#l-start').style.display = host ? 'block' : 'none';
-    $('#l-start').textContent = coop ? '모험 시작!' : '게임 시작!';
+    $('#l-start').textContent = coop ? (ct ? Coop.WORLDS[ct - 1].icon + ' 테마 시작!' : '모험 시작!') : '게임 시작!';
     $('#l-wait').textContent = host ? '' : '방장이 시작하기를 기다리는 중…';
   }
   function copyInvite() {
@@ -2050,7 +2068,7 @@
   function coopStart(m) {
     clearTimeout(introTimer); clearTimeout(finalTimer);
     CV.L = Coop.build(m.stage, m.n); CV.layer = tileLayer(CV.L);
-    CV.stage = m.stage; CV.of = m.of; CV.n = m.n; CV.name = m.name; CV.hint = m.hint; CV.base = m.total || 0;
+    CV.stage = m.stage; CV.of = m.of; CV.from = m.from | 0; CV.ct = m.ct | 0; CV.n = m.n; CV.name = m.name; CV.hint = m.hint; CV.base = m.total || 0;
     CV.snap = null; CV.vis = {}; CV.ve = []; CV.cam = 0; CV.clear = null; CV.startAt = performance.now();
     CV.on = true; mstate = 'coop'; Play.stop(); FX.clear(); $('#mscore').classList.remove('on');
     $('#c-restart').style.display = Net.room && Net.room.host === Net.id ? 'block' : 'none';
@@ -2085,8 +2103,11 @@
       for (const p of r.players) { const d = document.createElement('div'); d.appendChild(charCanvas(p.ci, 72, 'h')); const n = document.createElement('span'); n.textContent = p.name; d.appendChild(n); team.appendChild(d); }
       $('#ce-time').textContent = fmtTime(m.ms);
       $('#ce-info').textContent = m.n + '명이 함께 · 아이쿠 ' + m.deaths + '번';
-      $('#ce-rank').textContent = '🏆 협동 랭킹 ' + m.place + '등 / ' + m.of + '팀';
-      Ach.add('coops'); if ((m.deaths | 0) === 0) Ach.max('safe', 1); if (m.n >= 6) Ach.max('crowd', 1); Ach.check();
+      const W = m.ct ? Coop.WORLDS[m.ct - 1] : null;
+      $('#ce-title').textContent = W ? '🎉 ' + W.icon + ' ' + W.name + ' 테마 클리어! 🎉' : '🎉 모험 성공! 🎉';
+      $('#ce-rank').textContent = W ? (m.place ? '🏅 ' + W.name + ' 테마 기록 ' + m.place + '등 / ' + m.of + '팀' : '🏅 ' + W.name + ' 테마 완주!') : '🏆 협동 랭킹 ' + m.place + '등 / ' + m.of + '팀';
+      if (W) { const c = Save.d.cth || (Save.d.cth = {}); if (!c[W.id] || m.ms < c[W.id]) c[W.id] = m.ms; Save.store(); }
+      if (!W) Ach.add('coops'); if ((m.deaths | 0) === 0) Ach.max('safe', 1); if (m.n >= 6) Ach.max('crowd', 1); Ach.check();
       const host = r.host === Net.id;
       $('#ce-lobby').style.display = host ? 'block' : 'none'; $('#ce-wait').style.display = host ? 'none' : 'block';
       for (let i = 0; i < 5; i++) FX.burst(200 + i * 220, 200, ['#FFD93B', '#FF7FA8', '#6EC6FF', '#8BE04E', '#C9A7FF'][i], 18, 10);
@@ -2379,7 +2400,7 @@
     g.fillStyle = 'rgba(59,42,74,.84)'; rr(g, 16, 14, 372, 74, 22); g.fill();
     txt(g, WD.icon + ' ' + WD.name + ' ' + tag + ' · ' + CV.name, 34, 35, 20, '#FFE9A8', 'left');
     txt(g, fmtTime(ms), 34, 64, 34, '#fff', 'left');
-    txt(g, (CV.stage + 1) + ' / ' + CV.of + ' · 아이쿠 ' + (s ? s.d : 0) + '번', 370, 66, 19, '#C9B8E8', 'right');
+    txt(g, (CV.stage - (CV.from | 0) + 1) + ' / ' + CV.of + ' · 아이쿠 ' + (s ? s.d : 0) + '번', 370, 66, 19, '#C9B8E8', 'right');
     const since = performance.now() - CV.startAt;
     g.font = '22px ' + FONT; const hw = Math.min(1180, g.measureText(CV.hint).width + 44);
     g.globalAlpha = since < 9000 ? 1 : 0.7;
@@ -2396,7 +2417,7 @@
       const k = Math.min(1, (performance.now() - CV.clearAt) / 250);
       g.fillStyle = 'rgba(59,42,74,.35)'; g.fillRect(0, 0, W, H);
       const wEnd = !CV.clear.last && L.no === WD.n - 1, nx = Coop.WORLDS[L.world + 1];
-      txt(g, CV.clear.last ? '모험 성공!' : wEnd ? WD.name + ' 테마 클리어!' : 'STAGE CLEAR!', 640, 290, (wEnd ? 60 : 70) + 50 * k, '#FFD93B', 'center', OL, 22);
+      txt(g, CV.clear.last ? (CV.ct ? WD.name + ' 테마 클리어!' : '모험 성공!') : wEnd ? WD.name + ' 테마 클리어!' : 'STAGE CLEAR!', 640, 290, (wEnd ? 60 : 70) + 50 * k, '#FFD93B', 'center', OL, 22);
       txt(g, '이번 스테이지 ' + fmtTime(CV.clear.ms) + ' · 전체 ' + fmtTime(CV.clear.total), 640, 390, 36, '#fff', 'center', OL);
       if (wEnd && nx) txt(g, '다음은 ' + nx.icon + ' ' + nx.name + ' 테마!', 640, 448, 34, '#FFE9A8', 'center', OL);
     }

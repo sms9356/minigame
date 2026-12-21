@@ -278,6 +278,12 @@ input.inp:focus { border-color: var(--pink); }
 #l-teams .btn { font-size: 20px; padding: 6px 14px; min-width: 0; background: #fff; }
 #l-teams .btn.on { background: var(--yellow); }
 #l-teams .cnt { padding: 0 4px; }
+#l-teams.ct { gap: 6px; margin: 8px 0 2px; }
+#l-teams.ct .btn { font-size: 17px; padding: 4px 10px; }
+#slots.ct .slot { height: 150px; }
+#slots.ct ~ #l-hint { font-size: 18px !important; }
+#ranklist .thh { font-size: 21px; color: #8a7a9c; text-align: center; margin: 8px 0 2px; flex: none; }
+#ranklist .r.th.sub { margin-left: 40px; font-size: 20px; min-height: 34px; }
 #slots.tm .slot { height: 166px; }
 .slot.t0 { border-color: #2F7BEA; box-shadow: inset 0 0 0 4px #A9CBFF; }
 .slot.t1 { box-shadow: inset 0 0 0 4px #E6E3EE; }
@@ -488,7 +494,7 @@ input.inp:focus { border-color: var(--pink); }
 
   <section id="s-cend" class="scr dim">
     <div class="panel" style="padding:24px 44px;gap:12px">
-      <h2>🎉 모험 성공! 🎉</h2>
+      <h2 id="ce-title">🎉 모험 성공! 🎉</h2>
       <div class="team" id="ce-team"></div>
       <div class="bigscore" id="ce-time" style="font-size:84px">0:00.0</div>
       <div class="lbl" id="ce-info"></div>
