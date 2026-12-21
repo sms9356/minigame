@@ -401,6 +401,7 @@ process.on('SIGTERM', async () => { // 호스팅이 서버를 내릴 때: 아직
 // ───────── 플레이 통계 (난이도 점검용) ─────────
 // 혼자 하기 한 판이 끝날 때마다 점수만 모은다 (누가 했는지는 남기지 않는다).
 //   games[게임] = { c: 챌린지, z: 캐주얼, f: 그 게임을 처음 해 본 판(챌린지) } — 각각 { n: 판 수, sc: 최근 점수 STAT_KEEP개 }
+//                 q / qz: 판 도중 멈춤 → 그만두기 · 처음부터 다시 한 횟수 (챌린지 / 캐주얼)
 //   days[날짜] = { c, z } 날마다 판 수 (STAT_DAYS일 보관)
 const STATS_FILE = path.join(DATA, 'stats.json'), STAT_KEEP = 600, STAT_DAYS = 60, STAT_SAVE = (+process.env.PYONG_STAT_SEC || 300) * 1000;   // 저장소 사용량을 아끼려고 5분에 한 번만 저장
 // party = { s: 파티 시작, f: 끝까지, q: 중간에 그만둠, g: { 게임: { n: 라운드, p: 인원 합, to: 시간이 다 돼서 끝난 라운드, t: 최근 라운드 길이(ms) } } }
@@ -416,6 +417,7 @@ function statsClean(o) { // 저장소·파일에서 읽은 통계를 검사해�
     if (!GAME_RE.test(g) || !v || typeof v !== 'object') continue;
     const r = out.games[g] = {};
     for (const k of ['c', 'z', 'f']) { const q = v[k] || {}; r[k] = { n: Math.max(0, q.n | 0), sc: Array.isArray(q.sc) ? q.sc.map(x => x | 0).filter(x => x >= 0 && x <= 1e7).slice(-STAT_KEEP) : [] }; }
+    for (const k of ['q', 'qz']) if (v[k] > 0) r[k] = v[k] | 0;
   }
   for (const [d, v] of Object.entries(o.days || {})) if (/^\d{4}-\d\d-\d\d$/.test(d) && v) out.days[d] = { c: Math.max(0, v.c | 0), z: Math.max(0, v.z | 0) };
   for (const [k, v] of Object.entries(o.coop || {})) {
@@ -436,6 +438,7 @@ function statsMerge(o) { // 두 통계 중 판 수가 더 많은 쪽을 게임·
   for (const [g, v] of Object.entries(o.games)) {
     const r = stats.games[g] || (stats.games[g] = { c: statRow(), z: statRow(), f: statRow() });
     for (const k of ['c', 'z', 'f']) if (v[k].n > r[k].n) r[k] = v[k];
+    for (const k of ['q', 'qz']) if ((v[k] | 0) > (r[k] | 0)) r[k] = v[k];
   }
   for (const [d, v] of Object.entries(o.days)) { const m = stats.days[d] || (stats.days[d] = { c: 0, z: 0 }); m.c = Math.max(m.c, v.c); m.z = Math.max(m.z, v.z); }
   if (!stats.coop) stats.coop = {};
@@ -452,6 +455,11 @@ function notePlay(game, sc, casual, first) {
   put(casual ? r.z : r.c); if (first && !casual) put(r.f);
   const d = kday(), m = stats.days[d] || (stats.days[d] = { c: 0, z: 0 }); m[casual ? 'z' : 'c']++;
   const keys = Object.keys(stats.days).sort(); for (const k of keys.slice(0, Math.max(0, keys.length - STAT_DAYS))) delete stats.days[k];
+  statsDirty = true; if (!statsT) statsT = setTimeout(statsSave, STAT_SAVE);
+}
+function noteQuit(game, casual) { // 혼자 하기 판 도중 그만두기 · 처음부터 다시 (너무 어려워 포기하는 게임 찾기)
+  const r = stats.games[game] || (stats.games[game] = { c: statRow(), z: statRow(), f: statRow() }), k = casual ? 'qz' : 'q';
+  r[k] = (r[k] | 0) + 1;
   statsDirty = true; if (!statsT) statsT = setTimeout(statsSave, STAT_SAVE);
 }
 function noteCoopStat(stage, f, sim, n) { // 협동 스테이지 통계 (누가 했는지는 남기지 않는다)
@@ -804,6 +812,7 @@ const HANDLERS = {
     const now = Date.now(), game = String(m.game), sc = m.score | 0;
     if (now - (ws.playAt || 0) < 2000 || !okGame(game) || sc < 0 || sc > 1e7) return;
     ws.playAt = now;
+    if (m.quit) return noteQuit(game, !!m.casual);
     notePlay(game, sc, !!m.casual, m.k === 1);
   },
   score(ws, m) {

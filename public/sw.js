@@ -1,7 +1,7 @@
 'use strict';
 // 뿅뿅 미니게임 파티 — 앱으로 설치했을 때 인터넷이 없어도 혼자 하기를 할 수 있게 사이트 파일을 보관한다.
 // 인터넷이 되면 언제나 새 파일을 먼저 받고(업데이트가 바로 보이게), 안 될 때만 보관해 둔 파일을 쓴다.
-const CACHE = 'pyong-v4.6';
+const CACHE = 'pyong-v4.7';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'fonts/Jua-Regular.ttf', 'icons/icon-192.png', 'icons/icon-512.png',
   'js/qrcode.js', 'js/core.js', 'js/games.js', 'js/games2.js', 'js/games3.js', 'js/games4.js', 'js/games5.js', 'js/coop.js', 'js/config.js', 'js/app.js'];
 self.addEventListener('install', e => {
