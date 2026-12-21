@@ -160,7 +160,7 @@ function rpsHand(g, x, y, k, s, flip, col) {
   g.restore();
 }
 GAMES.push({
-  id: 'rps', name: '가위바위보', icon: '✌️', color: '#B197FC', unit: '점', stars: [8, 18, 28], cap: 60, isNew: true,
+  id: 'rps', name: '가위바위보', icon: '✌️', color: '#B197FC', unit: '점', stars: [6, 15, 25], cap: 60, isNew: true,
   how: '"가위바위보!" 상대가 손을 내면 내 손이 바위 → 가위 → 보 차례로 바뀌어요. 문제에 맞는 손이 됐을 때 눌러요. 이겨라 · 져라 · 비겨라를 잘 보세요! 틀리거나 시간이 지나면 하트가 줄어요.',
   ctl: '누르기 = 손 내기',
   make(E) {
@@ -174,7 +174,7 @@ GAMES.push({
       opp = Math.floor(a * 3); cur = Math.floor(c * 3);
       const s = self.score;
       mis = s < 4 ? 0 : s < 10 ? (b < 0.3 ? 1 : 0) : (b < 0.3 ? 1 : b < 0.5 ? 2 : 0);
-      bt = Math.max(12, 22 - s * 0.5); sp = s >= 45 ? 2 : Math.max(3, 15 - s * 0.33); lim = Math.round(Math.max(28, 100 - s * 2.4));
+      bt = Math.max(12, 22 - s * 0.5); sp = s >= 45 ? 2 : s < 4 ? 24 - s * 2 : Math.max(3, 15 - s * 0.33);   // 처음 네 판은 손이 천천히 바뀐다 lim = Math.round(Math.max(28, 100 - s * 2.4));
       ph = 0; pt = 0; cyc = 0; mine = -1;
     }
     return {
@@ -233,6 +233,7 @@ GAMES.push({
             txt(g, RPS_NAME[i], bx, 680, 20, OL, 'center');
           }
           if (ph === 1) for (let i = 0; i < 2; i++) txt(g, '›', 580 + i * 120, 642, 34, OL, 'center');
+          if (ph === 1 && this.score < 3) txt(g, '이 손일 때!', 520 + answer() * 120, 568, 24, '#FF922B', 'center', OL, 6);   // 처음 세 판: 정답 손 알려 주기
         }
         if (ph === 2) txt(g, why, 640, 250, 56, ok ? '#69DB7C' : '#FF6B6B', 'center', OL, 9);
         txt(g, '♥'.repeat(Math.max(0, hearts)) + '♡'.repeat(3 - Math.max(0, hearts)), W - 30, 60, 40, '#FF6B8B', 'right', OL);
