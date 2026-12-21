@@ -19,7 +19,7 @@
   const NOSERVER = '멀티·랭킹 서버에 연결할 수 없어요. PC에서 "게임 시작.bat"으로 서버를 켠 뒤, 그 주소로 들어와 주세요.';
 
   // ── 버전·패치노트 ──
-  const VERSION = '4.5';
+  const VERSION = '4.6';
   // 오늘의 도전: 날짜(한국 시간)로 정해지는 게임 하나. 서버가 알려 주는 값이 우선, 서버가 없으면 같은 방식으로 계산
   const kday = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   function dailyGameOf(day) {
@@ -33,6 +33,10 @@
   const dailyGame = () => (dailyFromServer && dailyFromServer.day === kday() && GAME_BY_ID[dailyFromServer.game]) || dailyGameOf(kday());
   const seenNow = () => (parseFloat(Save.d.seen) || 0) >= parseFloat(VERSION);   // 이미 본 버전이 더 높아도(예전 2.2) 본 것으로
   const NOTES = [
+    { v: '4.6', date: '2026.12.21', title: '대결 파티 게임 고르기 · 한 판 더', secs: [
+      ['🎮 대결 파티', ['대기실의 🎮 게임 버튼으로 방장이 나올 게임을 골라요. 라운드마다 고른 게임 중에서 무작위로 나오고, 같은 게임은 두 판 연달아 나오지 않아요.','최종 순위 화면에서 방장이 🔁 한 판 더를 누르면 대기실에 가지 않고 같은 설정으로 바로 다시 해요. 중간에 들어온 친구는 몇 판 했는지 함께 보여요.','먼저 탈락하면 늦어도 몇 초 뒤에 결과가 나오는지 알려 줘요.']],
+      ['🔧 고친 점', ['협동 모험 테마 판에서 연결이 끊겼다 다시 들어오면 스테이지 번호가 틀리게 나오던 것을 고쳤어요.']],
+    ] },
     { v: '4.5', date: '2026.12.21', title: '협동 모험 테마 골라 하기', secs: [
       ['🗺️ 테마 골라 하기', ['대기실에서 방장이 숲 · 도시 · 설산 … 사막 중 테마 하나를 고르면 그 테마 5스테이지만 해요. 50스테이지를 한 번에 하지 않아도 돼요.','테마 기록은 랭킹 🤝 협동 모험 탭의 "테마별 최고 기록"에 올라가고, 깬 테마에는 ✓ 표시가 붙어요. 처음부터 50스테이지 랭킹은 그대로예요.']],
       ['📊 막히는 곳 찾기', ['스테이지마다 시작 · 클리어 · 다시 하기 · 그만둠을 이름 없이 모아, 막히는 스테이지를 찾아 고치는 데 써요.']],
@@ -443,7 +447,11 @@
         const s = this.why === 'dead' ? (this.multi ? '탈락!' : '아이쿠!') : this.why === 'fin' ? '끝!' : '타임 업!';
         const k = Math.min(1, this.overT / 8);
         txt(g, s, 640, 300, 60 + 70 * k, this.why === 'dead' ? '#FF8A8A' : '#FFD93B', 'center', OL, 22);
-        if (this.multi && this.overT > 40 && screen === 'play') txt(g, '다른 친구들을 기다리는 중…', 640, 400, 34, '#fff', 'center', OL);
+        if (this.multi && this.overT > 40 && screen === 'play') {
+          const left = Net.rEnd ? Math.max(0, Math.ceil((Net.rEnd - performance.now()) / 1000)) : 0;
+          txt(g, '다른 친구들을 기다리는 중…', 640, 400, 34, '#fff', 'center', OL);
+          if (left > 0) txt(g, '늦어도 ' + left + '초 뒤에 결과가 나와요', 640, 450, 24, '#FFE9A8', 'center', OL, 6);
+        }
       }
     },
   };
@@ -877,6 +885,9 @@
     if (!coop) {
       const btn = (label, on, fn, dis) => { const b = document.createElement('button'); b.className = 'btn sm' + (on ? ' on' : ''); b.textContent = label; b.disabled = !!dis; if (fn) b.onclick = () => { S.click(); fn(); }; lt.appendChild(b); };
       for (const [v, label] of [[false, '👤 개인전'], [true, '🔵⚪ 팀전']]) btn(label, team === v, host ? () => send({ t: 'cfg', team: v }) : null, !host && team !== v);
+      const pn = r.pool ? r.pool.length : GAMES.length;
+      btn('🎮 게임 ' + pn + '종' + (host ? ' · 고르기' : ''), !!r.pool, host ? openGPick : null, !host);
+      if (host && !r.pool && Array.isArray(Save.d.ppool) && Save.d.ppool.length >= 2 && poolSent !== r.code) { poolSent = r.code; send({ t: 'cfg', pool: Save.d.ppool }); }
       if (team) {
         const n0 = r.players.filter(p => !p.tm).length, I = r.players.find(p => p.id === Net.id);
         const c = document.createElement('span'); c.className = 'cnt'; c.textContent = '청팀 ' + n0 + '명 · 백팀 ' + (r.players.length - n0) + '명'; lt.appendChild(c);
@@ -918,10 +929,15 @@
     const r = Net.room; if (!r || r.host !== Net.id) return;
     if (r.mode === 'coop') return send({ t: 'start' });
     if (r.team && [0, 1].some(k => !r.players.some(p => (p.tm | 0) === k))) return toast('팀전은 청팀과 백팀에 한 명 이상씩 있어야 해요. 팀을 골라 주세요!');
+    closeGPick();
+    const src = r.pool ? GAMES.filter(m => r.pool.includes(m.id)) : GAMES;
+    if (src.length < 2) return toast('게임을 2종 이상 골라 주세요!');
     const order = []; let pool = [];
     while (order.length < r.rounds) {
-      if (!pool.length) { pool = GAMES.slice(); for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[pool[i], pool[j]] = [pool[j], pool[i]]; } }
-      const m = pool.pop(); order.push([m.id, m.cap]);
+      if (!pool.length) { pool = src.slice(); for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[pool[i], pool[j]] = [pool[j], pool[i]]; } }
+      let m = pool.pop();
+      if (order.length && order[order.length - 1][0] === m.id && pool.length) { pool.unshift(m); m = pool.pop(); }   // 같은 게임 두 판 연달아는 피한다
+      order.push([m.id, m.cap]);
     }
     send({ t: 'start', order });
   }
@@ -942,7 +958,8 @@
     Net.lastSt = '';
     const meta = GAME_BY_ID[m.game], I = me(); if (!meta || !I) return;
     clearTimeout(introTimer); clearTimeout(finalTimer);
-    mstate = 'play'; Net.sts = {}; Net.gm = {}; CV.on = false;
+    mstate = 'play'; Net.sts = {}; Net.gm = {}; CV.on = false; closeGPick();
+    Net.rEnd = performance.now() + (m.wait || m.delay + m.cap * 1000 + 2500);
     $('#mr-icon').textContent = meta.icon; $('#mr-icon').style.background = meta.color;
     $('#mr-round').textContent = 'ROUND ' + m.n + ' / ' + m.of;
     $('#mr-name').textContent = meta.name; $('#mr-how').textContent = meta.how; $('#mr-ctl').textContent = meta.ctl;
@@ -1013,6 +1030,7 @@
     const r = Net.room; if (!r || !lastRows) return;
     mstate = 'final'; Play.stop(); BGM.play('menu'); S.fanfare();
     const ps = r.players.slice().sort((a, b) => b.total - a.total);
+    const rof = r.of | 0, part = p => rof && (p.rp | 0) < rof ? ' (' + (p.rp | 0) + '/' + rof + '판)' : '';   // 중간에 들어온 친구
     const tmode = !!r.team, tt = r.tt || [0, 0], tw = tt[0] === tt[1] ? -1 : tt[0] > tt[1] ? 0 : 1;
     $('#f-title').textContent = tmode ? (tw < 0 ? '🤝 팀전 결과: 비겼어요! 🤝' : '🏆 ' + TEAM[tw] + ' 승리! 🏆') : '🏆 최종 순위 🏆';
     $('#podium').style.display = tmode ? 'none' : ''; $('#rest').style.display = tmode ? 'none' : '';
@@ -1021,7 +1039,7 @@
       const ms = ps.filter(p => (p.tm | 0) === k), d = document.createElement('div'); d.className = 'tfb t' + k + (tw === k ? ' win' : '');
       d.innerHTML = '<div class="nm">' + TEAM[k] + (tw === k ? ' 👑' : '') + '</div><div class="sc">' + tt[k] + '점</div>';
       const ch = document.createElement('div'); ch.className = 'chars'; for (const p of ms.slice(0, 6)) ch.appendChild(charCanvas(p.ci, 54, tw === k || tw < 0 ? 'h' : 'n')); d.appendChild(ch);
-      const li = document.createElement('div'); li.className = 'ms'; li.innerHTML = ms.map((p, i) => '<span>' + (i ? '' : '⭐MVP ') + esc(p.name) + ' ' + p.total + '점</span>').join(''); d.appendChild(li);
+      const li = document.createElement('div'); li.className = 'ms'; li.innerHTML = ms.map((p, i) => '<span>' + (i ? '' : '⭐MVP ') + esc(p.name) + ' ' + p.total + '점' + esc(part(p)) + '</span>').join(''); d.appendChild(li);
       tf.appendChild(d);
     }
     const pod = $('#podium'); pod.innerHTML = '';
@@ -1031,15 +1049,15 @@
       const d = document.createElement('div'); d.className = 'pod';
       d.appendChild(charCanvas(p.ci, 110, 'h'));
       const n = document.createElement('div'); n.textContent = p.name; d.appendChild(n);
-      const pt = document.createElement('div'); pt.className = 'pts'; pt.textContent = p.total + '점'; d.appendChild(pt);
+      const pt = document.createElement('div'); pt.className = 'pts'; pt.textContent = p.total + '점' + part(p); d.appendChild(pt);
       const st = document.createElement('div'); st.className = 'st'; st.style.height = hs[k] + 'px'; st.style.background = cols[k]; st.textContent = medal[k]; d.appendChild(st);
       pod.appendChild(d);
     }
     const rankOf = p => ps.filter(q => q.total > p.total).length + 1;
     const I = me(); if (I) { Ach.add('parties'); if (tmode ? (I.tm | 0) === tw : rankOf(I) === 1) Ach.add('wins'); if (ps.length >= 6) Ach.max('crowd', 1); Ach.check(); }
-    $('#rest').innerHTML = ps.slice(3).map(p => '<div><span>' + rankOf(p) + '등 ' + esc(p.name) + '</span><span>' + p.total + '점</span></div>').join('');
+    $('#rest').innerHTML = ps.slice(3).map(p => '<div><span>' + rankOf(p) + '등 ' + esc(p.name) + '</span><span>' + p.total + '점' + (part(p) ? '<small>' + esc(part(p)) + '</small>' : '') + '</span></div>').join('');
     const host = r.host === Net.id;
-    $('#f-lobby').style.display = host ? 'block' : 'none'; $('#f-wait').style.display = host ? 'none' : 'block';
+    $('#f-lobby').style.display = host ? 'block' : 'none'; $('#f-again').style.display = host ? 'block' : 'none'; $('#f-wait').style.display = host ? 'none' : 'block';
     for (let i = 0; i < 5; i++) FX.burst(200 + i * 220, 200, ['#FFD93B', '#FF7FA8', '#6EC6FF', '#8BE04E', '#C9A7FF'][i], 18, 10);
     show('final');
   }
@@ -2590,6 +2608,20 @@
     Save.d.seen = VERSION; Save.store(); syncTitle();
     show('notes');
   }
+  // ───────── 대결 파티: 게임 고르기 (방장) ─────────
+  let gpSel = null, poolSent = '';
+  function openGPick() { const r = Net.room; if (!r) return; gpSel = new Set(r.pool || GAMES.map(m => m.id)); renderGPick(); $('#gpick').classList.add('on'); }
+  function closeGPick() { $('#gpick').classList.remove('on'); }
+  function renderGPick() {
+    const box = $('#gp-grid'); box.innerHTML = '';
+    for (const m of GAMES) {
+      const b = document.createElement('button'); b.className = 'btn sm' + (gpSel.has(m.id) ? ' on' : ''); b.textContent = m.icon + ' ' + m.name; b.title = m.how;
+      b.onclick = () => { S.click(); if (gpSel.has(m.id)) gpSel.delete(m.id); else gpSel.add(m.id); renderGPick(); };
+      box.appendChild(b);
+    }
+    $('#gp-n').textContent = gpSel.size + '종 골랐어요 · 라운드마다 이 중에서 무작위로 나와요 (2종 이상)';
+  }
+  $('#gpick').addEventListener('click', e => { if (e.target.id === 'gpick') closeGPick(); });
   const ACT = {
     solo: openSelect, chars: openChars, multi: openMp, rank() { openRank('total'); }, notes: openNotes, ach: openAch,
     daily() { openIntro(dailyGame()); },
@@ -2611,6 +2643,14 @@
     mstart: hostStart,
     crestart() { send({ t: 'crestart' }); },
     tolobby() { send({ t: 'lobby' }); },
+    again() { hostStart(); },   // 대결 파티: 같은 설정으로 한 판 더 (게임은 새로 뽑는다)
+    gpall() { gpSel = new Set(GAMES.map(m => m.id)); renderGPick(); },
+    gpnone() { gpSel = new Set(); renderGPick(); },
+    gpok() {
+      if (!gpSel || gpSel.size < 2) return toast('게임을 2종 이상 골라 주세요!');
+      const pool = gpSel.size >= GAMES.length ? null : GAMES.filter(m => gpSel.has(m.id)).map(m => m.id);
+      Save.d.ppool = pool; Save.store(); send({ t: 'cfg', pool }); closeGPick();
+    },
   };
   document.addEventListener('click', e => {
     AU.init();
