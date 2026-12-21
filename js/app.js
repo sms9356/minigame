@@ -19,7 +19,7 @@
   const NOSERVER = '멀티·랭킹 서버에 연결할 수 없어요. PC에서 "게임 시작.bat"으로 서버를 켠 뒤, 그 주소로 들어와 주세요.';
 
   // ── 버전·패치노트 ──
-  const VERSION = '4.6';
+  const VERSION = '4.7';
   // 오늘의 도전: 날짜(한국 시간)로 정해지는 게임 하나. 서버가 알려 주는 값이 우선, 서버가 없으면 같은 방식으로 계산
   const kday = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   function dailyGameOf(day) {
@@ -33,6 +33,10 @@
   const dailyGame = () => (dailyFromServer && dailyFromServer.day === kday() && GAME_BY_ID[dailyFromServer.game]) || dailyGameOf(kday());
   const seenNow = () => (parseFloat(Save.d.seen) || 0) >= parseFloat(VERSION);   // 이미 본 버전이 더 높아도(예전 2.2) 본 것으로
   const NOTES = [
+    { v: '4.7', date: '2026.12.21', title: '혼자 하기 잠깐 멈춤 · 결과 화면 보강', secs: [
+      ['⏸ 잠깐 멈춤', ['게임 중 ⏸ 버튼이나 Esc · P 키로 잠깐 멈추고, 계속하기 · 처음부터 다시 · 목록으로 중에서 골라요. 멈춘 동안은 남은 시간도 그대로예요.','다른 탭이나 앱으로 넘어가면 저절로 멈춰요. 예전에는 뒤에서 판이 계속 흘러가 쓰러졌어요.']],
+      ['🎯 내 기록 한눈에', ['결과 화면에 다음 ★까지 남은 점수, 지난 판과 비교, 몇 번째 판인지가 나오고, ▶ 다음 게임으로 바로 넘어갈 수 있어요.','시작 화면에 내 최고 기록과 별이 보이고, 게임 고르기에서는 화살표 키 · 스페이스바로 고를 수 있어요.']],
+    ] },
     { v: '4.6', date: '2026.12.21', title: '대결 파티 게임 고르기 · 한 판 더', secs: [
       ['🎮 대결 파티', ['대기실의 🎮 게임 버튼으로 방장이 나올 게임을 골라요. 라운드마다 고른 게임 중에서 무작위로 나오고, 같은 게임은 두 판 연달아 나오지 않아요.','최종 순위 화면에서 방장이 🔁 한 판 더를 누르면 대기실에 가지 않고 같은 설정으로 바로 다시 해요. 중간에 들어온 친구는 몇 판 했는지 함께 보여요.','먼저 탈락하면 늦어도 몇 초 뒤에 결과가 나오는지 알려 줘요.']],
       ['🔧 고친 점', ['협동 모험 테마 판에서 연결이 끊겼다 다시 들어오면 스테이지 번호가 틀리게 나오던 것을 고쳤어요.']],
@@ -166,7 +170,8 @@
       } catch (e) { }
       if (!this.d.best || typeof this.d.best !== 'object') this.d.best = {};
       if (!this.d.cbest || typeof this.d.cbest !== 'object') this.d.cbest = {};
-      if (!this.d.pc || typeof this.d.pc !== 'object') this.d.pc = {};   // 게임별로 해 본 판 수 (처음 해 본 판인지 알려고)
+      if (!this.d.pc || typeof this.d.pc !== 'object') this.d.pc = {};
+      for (const k of ['last', 'lastz']) if (!this.d[k] || typeof this.d[k] !== 'object') this.d[k] = {};   // 게임별 지난 판 점수 (챌린지 · 캐주얼)   // 게임별로 해 본 판 수 (처음 해 본 판인지 알려고)
       if (this.d.mode !== 'casual') this.d.mode = 'challenge';
       this.d.ci = (((this.d.ci | 0) % NC) + NC) % NC;
       if (!/^[a-z0-9]{8,32}$/.test(this.d.uid || '')) {
@@ -308,6 +313,7 @@
     screen = id;
     $$('.scr').forEach(e => e.classList.toggle('on', e.id === 's-' + id));
     $('#quit').classList.toggle('on', id === 'play' && !Play.multi);
+    syncPause();
     $('#b-set').classList.toggle('hide', id === 'play'); if (id === 'play') closeSet();
     if (id === 'title') syncInstall();
     $('#snd').style.display = (id === 'play' && Play.multi) || id === 'coop' ? 'none' : 'flex';
@@ -351,7 +357,7 @@
   const Play = {
     g: null, meta: null, frames: 0, capF: 0, over: false, overT: 0, why: '', startAt: 0, started: false, lastC: 0,
     multi: false, label: '', best: 0, ci: 0, others: null, onOver: null, onEnd: null,
-    casual: false, speed: 1, acc: 0, lives: 1, bank: 0, rv: 0, reT: 0, seed: 0,
+    casual: false, speed: 1, acc: 0, lives: 1, bank: 0, rv: 0, reT: 0, seed: 0, paused: false, goF: 0, goTxt: '시작!',
     total() { return this.bank + (this.g ? this.g.score : 0); },
     start(meta, seed, o) {
       FX.clear();
@@ -360,19 +366,31 @@
       this.g = meta.make({ rng: mulberry32(seed), ci: o.ci });
       this.casual = !!o.casual; this.speed = this.casual ? 0.8 : 1; this.acc = 0; this.lives = this.casual ? 3 : 1; this.bank = 0; this.rv = 0; this.reT = 0; this.seed = seed;
       this.frames = 0; this.capF = (o.cap || 0) * 60; this.over = false; this.overT = 0; this.why = '';
-      this.started = false; this.startAt = performance.now() + (o.delay || 1500); this.lastC = 0;
+      this.started = false; this.startAt = performance.now() + (o.delay || 1500); this.lastC = 0; this.paused = false; this.goF = 0; this.goTxt = '시작!';
       Input.reset(); Input.enabled = false;
       if (meta.noBgm) BGM.stop(); else BGM.play('game');
     },
-    stop() { this.g = null; Input.reset(); Input.enabled = false; },
+    stop() { this.g = null; this.paused = false; Input.reset(); Input.enabled = false; },
+    // 혼자 하기 일시정지: 판이 멈추고(남은 시간도 그대로), 계속하면 2초 세고 다시 움직인다
+    pause() {
+      if (!this.g || this.multi || this.over || this.paused) return false;
+      this.paused = true; Input.reset(); Input.enabled = false; BGM.stop();
+      return true;
+    },
+    resume() {
+      if (!this.paused) return;
+      this.paused = false; this.started = false; this.startAt = performance.now() + 2000; this.lastC = 0; this.goTxt = this.frames ? '계속!' : '시작!';
+      Input.reset(); Input.enabled = false;
+      if (!this.meta.noBgm) BGM.play('game');
+    },
     freeze() { if (this.g && !this.over) { this.over = true; this.why = 'time'; this.overT = 999; Input.enabled = false; } },
     step() {
-      if (!this.g) return;
+      if (!this.g || this.paused) return;
       if (!this.started) {
         const left = this.startAt - performance.now(), c = Math.ceil(left / 1000);
         if (c !== this.lastC && c >= 1 && c <= 3) S.tick();
         this.lastC = c;
-        if (left <= 0) { this.started = true; Input.reset(); Input.enabled = true; S.go(); }
+        if (left <= 0) { this.started = true; this.goF = this.frames; Input.reset(); Input.enabled = this.rv === 0; S.go(); }
         return;
       }
       if (this.rv > 0) {   // 캐주얼: 쓰러진 모습을 잠깐 보여 주고 새 판으로 이어 한다
@@ -440,8 +458,8 @@
           const c = Math.max(1, Math.ceil(left / 1000)), f = 1 - (left / 1000 - (c - 1));
           txt(g, String(c), 640, 330, 200 - f * 50, '#FFD93B', 'center', OL, 26);
         }
-      } else if (this.frames < 45 && !this.over) {
-        txt(g, '시작!', 640, 330, 120, '#fff', 'center', OL, 22);
+      } else if (this.frames - this.goF < 45 && !this.over && this.rv === 0) {
+        txt(g, this.goTxt, 640, 330, 120, '#fff', 'center', OL, 22);
       }
       if (this.over) {
         const s = this.why === 'dead' ? (this.multi ? '탈락!' : '아이쿠!') : this.why === 'fin' ? '끝!' : '타임 업!';
@@ -574,8 +592,8 @@
     renderModes();
     const ca = casual(), dg = ca ? null : dailyGame();
     $('#grid').innerHTML = GAMES.map((m, i) =>
-      '<div class="card' + (m === dg ? ' daily' : '') + '" data-game="' + i + '"><div class="ic" style="background:' + m.color + '">' + m.icon + '</div><div class="tx"><div class="nm">' + m.name +
-      '</div><div class="bs">' + (ca ? '캐주얼 최고 ' + cbestOf(m) : '최고 ' + bestOf(m)) + m.unit + '</div><div class="stars">' + starHtml(starsOf(m)) + '</div></div>' +
+      '<div class="card' + (m === dg ? ' daily' : '') + (kbSel && i === selIdx ? ' kf' : '') + '" data-game="' + i + '"><div class="ic" style="background:' + m.color + '">' + m.icon + '</div><div class="tx"><div class="nm">' + m.name +
+      '</div><div class="bs">' + ((Save.d.pc[m.id] | 0) || bestOf(m) || cbestOf(m) ? (ca ? '캐주얼 최고 ' + cbestOf(m) : '최고 ' + bestOf(m)) + m.unit : '아직 안 해 봤어요') + '</div><div class="stars">' + starHtml(starsOf(m)) + '</div></div>' +
       (m.isNew && !bestOf(m) && !cbestOf(m) ? '<div class="nw">NEW</div>' : '') + (m === dg ? '<div class="dly">🔥 오늘의 도전</div>' : '') + '</div>').join('');
     show('select');
   }
@@ -598,8 +616,39 @@
     $('#i-stars').innerHTML = casual() ? '🌱 느릿느릿 0.8배 속도 · 목숨 3개! 쓰러져도 점수를 이어서 더해요<br>캐주얼 기록은 별 · 랭킹 없이 나만 봐요 (캐주얼 최고 ' + cbestOf(m) + m.unit + ')'
       : (m === dailyGame() ? '🔥 오늘의 도전 게임! 오늘 기록은 오늘의 도전 랭킹에도 올라가요<br>' : '') + '★ ' + m.stars.map(v => v + m.unit).join(' · ') + ' 에서 별 획득';
     $('#i-stars').style.fontSize = '21px'; $('#i-stars').style.letterSpacing = '0'; $('#i-stars').style.color = '#8a7a9c';
+    $('#i-me').innerHTML = casual() ? '' : meLine(m);
+    selIdx = GAMES.indexOf(m);
     subscribe(m.id);
     show('intro');
+  }
+  // 내 기록 한 줄: 최고 기록 · 별 · 다음 별까지
+  function nextStar(m) { const b = bestOf(m), v = m.stars.find(x => b < x); return v == null ? 0 : v - b; }
+  function meLine(m) {
+    const n = Save.d.pc[m.id] | 0, b = bestOf(m);
+    if (!n && !b) return '처음 해 보는 게임이에요! 천천히 해 봐요 🙂';
+    const ns = nextStar(m);
+    return '내 최고 ' + b + m.unit + ' <span class="st">' + starHtml(starsOf(m)) + '</span>' + (ns ? ' · 다음 ★까지 <b>' + ns + m.unit + '</b>' : ' · 별을 다 모았어요!') + (n ? ' · ' + n + '판 했어요' : '');
+  }
+  // 중간에 그만둔 판 (난이도 점검용, 이름 없이): 1초 넘게 한 판만
+  function noteQuit() {
+    if (Play.g && !Play.multi && !Play.over && Play.frames >= 60 && Net.ok) send({ t: 'play', game: cur.id, quit: 1, casual: Play.casual });
+  }
+  function syncPause() {
+    const on = screen === 'play' && !!Play.g && Play.paused;
+    $('#pause').classList.toggle('on', on);
+    if (on) { $('#p-name').textContent = cur.icon + ' ' + cur.name; $('#p-score').textContent = '지금 ' + Play.total() + cur.unit + (Play.capF ? ' · 남은 시간 ' + Math.ceil((Play.capF - Play.frames) / 60 / Play.speed) + '초' : ''); }
+  }
+  function pauseSolo() { if (screen === 'play' && Play.pause()) syncPause(); }
+  function resumeSolo() { if (!Play.paused) return; Play.resume(); syncPause(); }
+  function nextGame() { const i = GAMES.indexOf(cur); openIntro(GAMES[(i + 1) % GAMES.length]); }
+  // 게임 고르기 키보드: 화살표로 고르고 스페이스 · 엔터로 시작 화면
+  let selIdx = 0, kbSel = false;
+  function moveSel(dx, dy) {
+    const cols = 5, n = GAMES.length;
+    if (!kbSel) kbSel = true;
+    else if (dx) selIdx = (selIdx + dx + n) % n;
+    else { const j = selIdx + dy * cols; if (j >= 0 && j < n) selIdx = j; }
+    $$('#grid .card').forEach((c, i) => c.classList.toggle('kf', i === selIdx));
   }
   function startSolo() {
     const ca = casual();
@@ -611,6 +660,13 @@
     Save.d.pc[cur.id] = Math.min(9999, n + 1); Save.store();
     if (Net.ok) send({ t: 'play', game: cur.id, score: Math.max(0, score | 0), casual: !!ca, k: first ? 1 : n + 1 });
   }
+  function lastLine(k, score) {   // 지난 판과 비교 · 몇 번째 판인지
+    const lp = Save.d[k][cur.id], n = Save.d.pc[cur.id] | 0;
+    let t = n > 1 ? n + '번째 판' : '첫 판';
+    if (lp != null) { const d = score - lp; t += ' · 지난 판 ' + lp + cur.unit + (d > 0 ? ' → ▲ ' + d + cur.unit + ' 더!' : d < 0 ? ' → ▼ ' + -d + cur.unit : ' → 똑같아요'); }
+    $('#r-diff').textContent = t;
+    Save.d[k][cur.id] = score; Save.store();
+  }
   function soloResult(score) {
     playStat(score, false);
     const prev = bestOf(cur), before = totalStars();
@@ -619,8 +675,10 @@
     $('#r-name').textContent = cur.icon + ' ' + cur.name; $('#r-stars').style.display = '';
     $('#r-rec').style.display = score > prev && score > 0 ? 'block' : 'none';
     $('#r-score').textContent = score + cur.unit;
-    $('#r-best').textContent = '최고 기록 ' + Math.max(prev, score) + cur.unit;
+    const ns = nextStar(cur);
+    $('#r-best').textContent = '최고 기록 ' + Math.max(prev, score) + cur.unit + (ns ? ' · 다음 ★까지 ' + ns + cur.unit : ' · ★ 다 모았어요!');
     $('#r-stars').innerHTML = starHtml(starsOf(cur, score));
+    lastLine('last', score);
     const opened = CHARS.map((c, i) => i).filter(i => NEED[i] > before && NEED[i] <= after);
     $('#r-unlock').textContent = opened.length ? '새 캐릭터 ' + opened.map(i => CHARS[i].name).join(', ') + ' 등장!' : '';
     $('#r-rank').textContent = '';
@@ -644,6 +702,7 @@
     $('#r-rec').style.display = score > prev && score > 0 ? 'block' : 'none';
     $('#r-score').textContent = score + cur.unit;
     $('#r-best').textContent = '캐주얼 최고 기록 ' + Math.max(prev, score) + cur.unit;
+    lastLine('lastz', score);
     $('#r-stars').innerHTML = ''; $('#r-stars').style.display = 'none';
     $('#r-unlock').textContent = ''; $('#r-casual').style.display = 'none';
     $('#r-rank').textContent = '캐주얼 모드는 별 · 랭킹 없이 편하게 즐겨요. 실력을 겨루려면 🔥 챌린지 모드로!';
@@ -2623,12 +2682,14 @@
   }
   $('#gpick').addEventListener('click', e => { if (e.target.id === 'gpick') closeGPick(); });
   const ACT = {
-    solo: openSelect, chars: openChars, multi: openMp, rank() { openRank('total'); }, notes: openNotes, ach: openAch,
+    solo() { kbSel = false; selIdx = 0; openSelect(); }, chars: openChars, multi: openMp, rank() { openRank('total'); }, notes: openNotes, ach: openAch,
     daily() { openIntro(dailyGame()); },
     chat() { if (chatOpen) closeChat(); else openChat(); }, chatsend() { sendChat(); }, chatclose: closeChat, mic: toggleMic, micoff() { voiceLeave(false); },
     nick() { openNick(false); }, nickok: nickOk,
     home() { Play.stop(); subscribe(null); BGM.play('menu'); show('title'); },
-    list: openSelect, quit: openSelect, go: startSolo,
+    list: openSelect, go: startSolo, next: nextGame,
+    quit() { noteQuit(); openSelect(); }, pause: pauseSolo, resume: resumeSolo,
+    restart() { noteQuit(); startSolo(); },
     trycasual() { Save.d.mode = 'casual'; Save.store(); startSolo(); },   // 챌린지에서 연달아 별을 못 받으면 권하는 연습
     create() { needNet(() => send({ t: 'create', pub: false })); },
     createpub() { needNet(() => send({ t: 'create', pub: true })); },
@@ -2657,7 +2718,7 @@
     const b = e.target.closest('[data-act]');
     if (b && !b.disabled) { S.click(); ACT[b.dataset.act](); return; }
     const c = e.target.closest('[data-game]');
-    if (c) { S.click(); openIntro(GAMES[+c.dataset.game]); }
+    if (c) { kbSel = false; S.click(); openIntro(GAMES[+c.dataset.game]); }
   });
   function syncSnd() {
     $('#b-sfx').classList.toggle('off', !AU.on); $('#b-bgm').classList.toggle('off', !AU.bgmOn);
@@ -2736,7 +2797,16 @@
     }
     if ((e.code === 'Enter' || e.code === 'NumpadEnter') && $('#comm').classList.contains('on')) { e.preventDefault(); return openChat(); }
     if (screen === 'coop') { const k = CK[e.code]; if (k) { e.preventDefault(); held[k].add(e.code); syncHeld(); } return; }
-    if (e.code === 'Escape' && screen === 'play' && !Play.multi) return openSelect();
+    if (screen === 'play' && !Play.multi && Play.g) {   // 혼자 하기: Esc · P 로 멈춤/계속, 멈춘 동안 스페이스 · 엔터 = 계속
+      if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); if (!e.repeat) { if (Play.paused) resumeSolo(); else pauseSolo(); } return; }
+      if (Play.paused) { if (KEYS.has(e.code)) { e.preventDefault(); if (!e.repeat) resumeSolo(); } return; }
+    }
+    if (e.code === 'Escape' && !e.repeat) { if (screen === 'select') return ACT.home(); if (screen === 'intro' || (screen === 'result' && performance.now() - resultAt > 700)) return openSelect(); }
+    if (screen === 'select') {
+      const mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.code];
+      if (mv) { e.preventDefault(); moveSel(mv[0], mv[1]); return; }
+      if ((e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') && kbSel && !e.repeat) { e.preventDefault(); S.click(); return openIntro(GAMES[selIdx]); }
+    }
     const dg = /^(Digit|Numpad)([1-9])$/.exec(e.code);   // 두더지 잡기처럼 칸을 직접 고르는 게임: 1~9 (숫자패드는 7 8 9 가 윗줄)
     if (dg && screen === 'play') { e.preventDefault(); if (!e.repeat) { const n = +dg[2] - 1; Input.key(dg[1] === 'Digit' ? n : (2 - Math.floor(n / 3)) * 3 + n % 3); } return; }
     if (!KEYS.has(e.code)) return;
@@ -2752,7 +2822,7 @@
   });
   document.addEventListener('pointerdown', e => {
     AU.init();
-    if (e.target.closest('button, input, .pb, #chatpop, #comm')) return;
+    if (e.target.closest('button, input, .pb, #chatpop, #comm, #pause')) return;
     if (screen === 'play') {
       e.preventDefault(); Input.press();
       const r = cv.getBoundingClientRect(); if (r.width > 0) Input.tap((e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H);
@@ -2760,7 +2830,10 @@
   });
   addEventListener('pointerup', () => Input.release());
   addEventListener('pointercancel', () => Input.release());
-  addEventListener('blur', () => { Input.release(); for (const k in held) held[k].clear(); if (screen === 'coop') syncHeld(); });
+  // 혼자 하기: 탭을 바꾸거나 창을 떠나면 저절로 멈춘다 (예전에는 뒤에서 판이 계속 흘러가 쓰러졌다)
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pauseSolo(); });
+  addEventListener('pagehide', pauseSolo);
+  addEventListener('blur', () => { pauseSolo(); Input.release(); for (const k in held) held[k].clear(); if (screen === 'coop') syncHeld(); });
   addEventListener('contextmenu', e => e.preventDefault());
   for (const b of $$('#pad .pb')) {
     const k = b.dataset.k, tag = 'pad-' + k;

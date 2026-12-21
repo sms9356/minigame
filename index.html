@@ -58,6 +58,16 @@ h2 { font-size: 44px; font-weight: normal; }
 #snd .btn.hide { display: none; }
 #quit { position: absolute; left: 20px; bottom: 18px; z-index: 30; display: none; }
 #quit.on { display: block; }
+/* 혼자 하기 일시정지 */
+#pause { position: absolute; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center; background: rgba(59, 42, 74, .82); backdrop-filter: blur(6px); }
+#pause.on { display: flex; }
+#pause .panel { min-width: 520px; gap: 14px; }
+#pause .btn { min-width: 320px; }
+#pause .lbl { font-size: 22px; color: #8a7a9c; }
+#i-me { font-size: 20px; color: #5f4b8b; }
+#i-me .st { color: #d9d0e4; letter-spacing: 2px; } #i-me .st b, #i-me b { color: #F59F00; font-weight: normal; }
+#r-diff { font-size: 21px; color: #8a7a9c; }
+.card.kf { outline: 5px solid #7048e8; outline-offset: 3px; transform: translateY(-4px); }
 
 /* 게임 고르기 */
 #grid { display: grid; grid-template-columns: repeat(5, 238px); gap: 8px 10px; }
@@ -67,7 +77,7 @@ h2 { font-size: 44px; font-weight: normal; }
 .btn.mode small { font-size: 16px; color: #8a7a9c; }
 .btn.mode.casual.on { background: #B2F2BB; } .btn.mode.challenge.on { background: #FFC9A8; }
 #i-modes .btn.mode { min-width: 270px; font-size: 21px; }
-#s-intro .panel { gap: 10px; padding-top: 56px; padding-bottom: 22px; }
+#s-intro .panel { gap: 6px; padding-top: 52px; padding-bottom: 20px; }
 .card { position: relative; height: 70px; border: 4px solid var(--ink); border-radius: 22px; background: var(--paper); box-shadow: 0 6px 0 var(--ink); cursor: pointer; overflow: hidden; display: flex; align-items: stretch; transition: transform .08s; }
 .card:hover { transform: translateY(-4px); }
 .card:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--ink); }
@@ -321,7 +331,7 @@ input.inp:focus { border-color: var(--pink); }
 #b-daily { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: none; background: #FFE3A3; white-space: nowrap; font-size: 22px; }
 #b-daily.on { display: block; }
 #b-daily:active { transform: translate(-50%, 4px); }
-.card .dly { position: absolute; right: 8px; bottom: 7px; background: #FF8A3D; color: #fff; font-size: 14px; padding: 1px 9px; border: 3px solid var(--ink); border-radius: 12px; }
+.card .dly { position: absolute; right: 6px; bottom: 0; line-height: 1.2; background: #FF8A3D; color: #fff; font-size: 12px; padding: 0 7px; border: 3px solid var(--ink); border-radius: 12px; }
 .card.daily { outline: 5px solid #FF8A3D; outline-offset: 2px; }
 
 /* 패치노트 */
@@ -409,7 +419,8 @@ input.inp:focus { border-color: var(--pink); }
       <h2 id="i-name"></h2>
       <p class="how" id="i-how"></p>
       <p class="ctl" id="i-ctl"></p>
-      <p class="keys">버튼 = 스페이스바 · 마우스 클릭 · 화면 터치</p>
+      <p class="keys">버튼 = 스페이스바 · 마우스 클릭 · 화면 터치 · 게임 중 Esc = 잠깐 멈춤</p>
+      <div id="i-me"></div>
       <div class="stars" id="i-stars"></div>
       <div id="i-modes"></div>
       <div class="row"><button class="btn white" data-act="list">목록</button><button class="btn" data-act="go" style="min-width:240px">시작!</button></div>
@@ -422,10 +433,11 @@ input.inp:focus { border-color: var(--pink); }
       <div class="rec" id="r-rec">신기록!</div>
       <div class="bigscore" id="r-score">0</div>
       <div class="lbl" id="r-best"></div>
+      <div id="r-diff"></div>
       <div class="stars" id="r-stars" style="font-size:54px"></div>
       <div class="lbl" id="r-rank" style="color:#7048e8"></div>
       <div class="lbl" id="r-unlock" style="color:#E64980"></div>
-      <div class="row"><button class="btn white" data-act="list">목록</button><button class="btn" data-act="go" style="min-width:240px">다시 하기</button><button class="btn mint" id="r-casual" data-act="trycasual" style="display:none">🌱 캐주얼로 연습</button></div>
+      <div class="row"><button class="btn white" data-act="list">목록</button><button class="btn" data-act="go" style="min-width:220px">다시 하기</button><button class="btn sky" data-act="next">다음 게임 ▶</button><button class="btn mint" id="r-casual" data-act="trycasual" style="display:none">🌱 캐주얼로 연습</button></div>
     </div>
   </section>
 
@@ -514,7 +526,16 @@ input.inp:focus { border-color: var(--pink); }
   <div id="mscore"></div>
   <div id="cbar"><button class="btn sm white" id="c-restart" data-act="crestart">↻ 이 스테이지 다시</button><button class="btn sm white" data-act="leave">✕ 나가기</button></div>
   <div id="pad"><div class="pb" data-k="l">◀</div><div class="pb" data-k="r">▶</div><div class="pb" data-k="j">⬆</div></div>
-  <button class="btn sm white" id="quit" data-act="quit">✕ 그만하기</button>
+  <button class="btn sm white" id="quit" data-act="pause">⏸ 잠깐 멈춤</button>
+  <div id="pause"><div class="panel">
+    <h2>⏸ 잠깐 멈춤</h2>
+    <div class="lbl" id="p-name"></div>
+    <div class="lbl" id="p-score"></div>
+    <button class="btn" data-act="resume">▶ 계속하기</button>
+    <button class="btn sky" data-act="restart">🔄 처음부터 다시</button>
+    <button class="btn white" data-act="quit">목록으로</button>
+    <div class="lbl" style="font-size:18px">스페이스바 · Esc 로 계속해요</div>
+  </div></div>
   <div id="snd"><button class="btn" id="b-sfx" title="효과음">🔊</button><button class="btn" id="b-bgm" title="음악">🎵</button><button class="btn" id="b-set" title="설정">⚙️</button></div>
   <div id="gpick">
     <div class="panel" id="gpanel">
