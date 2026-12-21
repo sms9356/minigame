@@ -355,7 +355,7 @@ GAMES.push({
 
 // 6 ─ 멀리 폴짝 ───────────────────────────────────────────
 GAMES.push({
-  id: 'leap', name: '멀리 폴짝', icon: '🐸', color: '#4FD1A5', unit: '점', stars: [10, 22, 40], cap: 60,
+  id: 'leap', name: '멀리 폴짝', icon: '🐸', color: '#4FD1A5', unit: '점', stars: [7, 16, 30], cap: 60,
   how: '꾹 눌러 힘을 모았다가 떼면 점프! 연잎 한가운데(꽃)에 내리면 3점. 너무 오래 서 있으면 가라앉아요.', ctl: '누르고 있기 = 힘 모으기 / 떼기 = 점프',
   make(E) {
     const R = E.rng, GY = 500, NF = 34;
@@ -418,6 +418,13 @@ GAMES.push({
         if (chg) {
           g.fillStyle = OL; rr(g, sx - 62, GY - 124, 124, 24, 12); g.fill();
           g.fillStyle = p > 0.8 ? '#FF6B6B' : p > 0.45 ? '#FFD93B' : '#8BE04E'; rr(g, sx - 57, GY - 119, Math.max(10, 114 * p), 14, 7); g.fill();
+        }
+        if (chg && idx < 3 && !this.dead) {   // 처음 세 번: 지금 떼면 떨어질 자리 (연잎 위면 금색)
+          const lx = px + 150 + p * 540, mx = lx - cam; let on = false;
+          for (let i = idx + 1; i < Math.min(plats.length, idx + 8); i++) if (Math.abs(lx - plats[i].x) <= plats[i].w / 2 + 10) { on = true; break; }
+          g.lineWidth = 4; g.strokeStyle = on ? '#FFD93B' : 'rgba(255,255,255,.85)'; ell(g, mx, GY + 12, 34, 12); g.stroke();
+          g.fillStyle = on ? '#FFD93B' : '#fff'; tri(g, mx - 12, GY - 42, mx + 12, GY - 42, mx, GY - 20); g.fill(); g.lineWidth = 3; g.strokeStyle = OL; g.stroke();
+          if (on) txt(g, '지금 떼기!', mx, GY - 68, 28, '#FFD93B', 'center', OL);
         }
         if (sink > 150 && !air && !this.dead) txt(g, '가라앉는다!', sx, GY - 150, 28, '#FF6B6B', 'center', '#fff');
       },
@@ -503,10 +510,10 @@ GAMES.push({
 
 // 8 ─ 무궁화 꽃이 ─────────────────────────────────────────
 GAMES.push({
-  id: 'mugung', name: '무궁화 꽃이', icon: '🌺', color: '#FF7FA8', unit: '점', stars: [100, 220, 380], cap: 60,
+  id: 'mugung', name: '무궁화 꽃이', icon: '🌺', color: '#FF7FA8', unit: '점', stars: [70, 160, 300], cap: 60,
   how: '술래가 뒤돌아 있을 때만 달려요. 돌아봤을 때 움직이면 탈락! 술래를 터치하면 +50점.', ctl: '누르고 있기 = 달리기 / 떼기 = 멈춤',
   make(E) {
-    const R = E.rng, GY = 570, LAP = 2600, PXS = 320, MSG = '무궁화꽃이피었습니다', TG = (E.ci + 6) % NC;
+    const R = E.rng, GY = 570, LAP = 2600, PXS = 320, MSG = '무궁화꽃이피었습니다', TG = (E.ci + 6) % NC, TURN = 18;   // 술래가 돌아보는 시간 (멈출 틈)
     let x = 0, lap = 0, v = 0, ph = 0, pt = 0, plen = 0, pk = 1, wl = 0, t = 0, deadT = 0, safe = 0;
     function chant() { ph = 0; pt = 0; plen = Math.floor((75 + R() * 120) * Math.max(0.5, 1 - t / 7200)); pk = 0.6 + R() * 1.3; wl = 45 + Math.floor(R() * 60); }
     chant();
@@ -517,9 +524,9 @@ GAMES.push({
         if (this.dead) { deadT++; return; }
         pt++; if (safe > 0) safe--;
         if (ph === 0 && pt >= plen) { ph = 1; pt = 0; S.tick(); }
-        else if (ph === 1 && pt >= 11) { ph = 2; pt = 0; }
+        else if (ph === 1 && pt >= TURN) { ph = 2; pt = 0; }
         else if (ph === 2 && pt >= wl) chant();
-        if (inp.down) { v = Math.min(7.6, v + 0.5); if (t % 9 === 0) S.step(); } else { v *= 0.8; if (v < 0.3) v = 0; }
+        if (inp.down) { v = Math.min(7.6, v + 0.5); if (t % 9 === 0) S.step(); } else { v *= 0.75; if (v < 0.3) v = 0; }
         x += v;
         if (ph === 2 && pt > 3 && v > 0.8 && safe === 0) { this.dead = true; S.hit(); FX.text(PXS, GY - 130, '움직였다!', '#FF6B6B', 40); return; }
         if (x >= LAP) { x = 0; lap++; safe = 50; S.win(); FX.text(PXS + 60, GY - 150, '터치! +50', '#FFD93B', 44); FX.burst(PXS + 60, GY - 60, '#FF9BB5', 20); }
@@ -543,7 +550,7 @@ GAMES.push({
         drawChar(g, PXS, GY, E.ci, { run: v > 0.5 ? t * 0.6 : null, face: this.dead ? 'o' : (safe > 0 ? 'h' : 'n'), rot: v > 0.5 ? 0.12 : 0 });
         // 술래 상황판
         g.fillStyle = watching ? '#FFE3E3' : '#fff'; rr(g, 330, 18, 620, 112, 26); g.fill(); g.lineWidth = 5; g.strokeStyle = watching ? '#E03131' : OL; g.stroke();
-        const turn = ph === 1 ? Math.cos(pt / 11 * Math.PI) : 1;
+        const turn = ph === 1 ? Math.cos(pt / TURN * Math.PI) : 1;
         drawChar(g, 400, 116, TG, { s: 1.1, face: ph === 2 ? 'o' : 'b', sx: ph === 1 ? Math.max(0.12, Math.abs(turn)) : 1 });
         if (ph === 0) { const n = Math.floor(10 * Math.pow(pt / plen, pk)); txt(g, MSG.slice(0, n), 470, 62, 44, OL, 'left'); }
         else if (ph === 1) txt(g, MSG, 470, 62, 44, '#E03131', 'left');

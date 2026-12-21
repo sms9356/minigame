@@ -198,7 +198,7 @@ function ddakji(g, x, y, s, col, back, flip) {
   g.restore();
 }
 GAMES.push({
-  id: 'ddakji', name: '딱지치기', icon: '🟥', color: '#FF9E7A', unit: '장', stars: [5, 10, 16], cap: 60, isNew: true,
+  id: 'ddakji', name: '딱지치기', icon: '🟥', color: '#FF9E7A', unit: '장', stars: [4, 9, 15], cap: 60, isNew: true,
   how: '먼저 움직이는 표시가 상대 딱지의 끝자리에 올 때 눌러 칠 곳을 정하고, 힘 막대가 초록 칸에 올 때 한 번 더 눌러요. 끝을 세게 칠수록 잘 넘어가요! 상대가 바뀔수록 딱지가 무거워져요. 3번 실패하면 끝.',
   ctl: '누르기 = 칠 곳 정하기 → 힘 정하기',
   make(E) {
@@ -431,6 +431,7 @@ GAMES.push({
           const cx = px + 6, cy = GYj - 78, R0 = 120;
           g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R0, -AMAX * Math.PI / 180, -AMIN * Math.PI / 180); g.closePath(); g.fill();
           g.fillStyle = '#2FBF5B'; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R0, -GOOD[1] * Math.PI / 180, -GOOD[0] * Math.PI / 180); g.closePath(); g.fill();
+          if (OPT.cb) { g.save(); g.clip(); g.strokeStyle = 'rgba(59,42,74,.5)'; g.lineWidth = 3; for (let k = -R0; k < R0 * 2; k += 10) { g.beginPath(); g.moveTo(cx - R0 + k, cy - R0); g.lineTo(cx + k, cy); g.stroke(); } g.restore(); }   // 색약 모드: 좋은 각도 칸에 빗금
           g.strokeStyle = OL; g.lineWidth = 3; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R0, -AMAX * Math.PI / 180, -AMIN * Math.PI / 180); g.closePath(); g.stroke();
           g.lineWidth = 2; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R0, -GOOD[1] * Math.PI / 180, -GOOD[0] * Math.PI / 180); g.closePath(); g.stroke();
           const na = (ph === 1 ? ang : lockA) * Math.PI / 180;

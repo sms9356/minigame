@@ -218,7 +218,7 @@ GAMES.push({
 
 // 28 ─ 꿀벌 지그재그 ──────────────────────────────────────────
 GAMES.push({
-  id: 'zigzag', name: '꿀벌 지그재그', icon: '🐝', color: '#FFD43B', unit: '점', stars: [80, 200, 400], cap: 60, isNew: true,
+  id: 'zigzag', name: '꿀벌 지그재그', icon: '🐝', color: '#FFD43B', unit: '점', stars: [50, 140, 300], cap: 60, isNew: true,
   how: '꿀벌이 비스듬히 날아요. 누를 때마다 왼쪽 ↔ 오른쪽으로 방향이 바뀌어요. 꽃밭 길을 벗어나지 않게 모퉁이에서 딱 맞춰 꺾고, 길 위의 꽃을 먹으면 +5점!',
   ctl: '누르기 = 방향 바꾸기',
   make(E) {
@@ -239,7 +239,8 @@ GAMES.push({
     const cxAt = wy => { let i = Math.max(0, seg - 2); while (i < NY.length - 2 && NY[i + 1] < wy) i++; const u = (wy - NY[i]) / (NY[i + 1] - NY[i]); return NX[i] + (NX[i + 1] - NX[i]) * u; };
     for (const f of FL) { let i = 0; while (NY[i + 1] < f.y) i++; f.x = NX[i] + (NX[i + 1] - NX[i]) * (f.y - NY[i]) / (NY[i + 1] - NY[i]); }
     let t = 0, s = 0, bx = 640, dir = 1, deadT = 0, flow = 0;
-    const width = () => Math.max(124, 230 - s / 190), speed = () => Math.min(8.2, 4.3 + s / 5200);
+    // 처음 몇 초는 길이 넓고 느리다 (s 2400 까지 점점 원래대로)
+    const width = () => Math.max(124, 230 - s / 190) + Math.max(0, 110 * (1 - s / 2400)), speed = () => Math.min(8.2, 4.3 + s / 5200) - Math.max(0, 0.9 * (1 - s / 2400));
     return {
       score: 0, dead: false, fin: false,
       update(inp) {
@@ -296,7 +297,7 @@ GAMES.push({
 
 // 29 ─ 외줄 타기 ──────────────────────────────────────────
 GAMES.push({
-  id: 'tight', name: '외줄 타기', icon: '🤸', color: '#FF922B', unit: 'm', stars: [40, 100, 180], cap: 60, isNew: true,
+  id: 'tight', name: '외줄 타기', icon: '🤸', color: '#FF922B', unit: 'm', stars: [20, 60, 120], cap: 60, isNew: true,
   how: '줄 위를 걸어가요. 누르고 있으면 오른쪽으로, 떼면 왼쪽으로 몸이 기울어요. 가운데를 지키며 최대한 멀리! 깃발이 펄럭이면 곧 바람이 불어요.',
   ctl: '누르고 있기 = 오른쪽 · 떼기 = 왼쪽',
   make(E) {
@@ -312,7 +313,7 @@ GAMES.push({
         t++;
         if (this.dead) { deadT++; return; }
         const k = t / 3600, q = gust();
-        om += K * Math.sin(th) + (inp.down ? P : -P) + (q ? q.sg * (0.0001 + k * 0.00022) : 0) + Math.sin(t * 0.037) * 0.00005;
+        om += K * (0.45 + 0.55 * Math.min(1, t / 900)) * Math.sin(th) + (inp.down ? P : -P) + (q ? q.sg * (0.0001 + k * 0.00022) : 0) + Math.sin(t * 0.037) * 0.00005;
         om *= 0.968; th += om;
         dist += 1.9 + Math.min(1, k) * 1.3;
         if (Math.abs(th) > LIM) { this.dead = true; S.hit(); FX.burst(640, RY - 60, '#FF922B', 14, 6); }
@@ -353,7 +354,8 @@ GAMES.push({
         g.fillStyle = cbG('#8CE99A'); rr(g, 640 - mw * 0.15, 636, mw * 0.3, 22, 11); g.fill();
         const mx = 640 + clamp(th / LIM, -1, 1) * mw / 2;
         g.fillStyle = '#fff'; g.strokeStyle = OL; g.lineWidth = 4; tri(g, mx, 634, mx - 12, 612, mx + 12, 612); g.fill(); g.stroke();
-        if (t < 180) txt(g, '누르면 오른쪽 · 떼면 왼쪽', 640, 250, 40, '#fff', 'center', OL);
+        if (t < 1500 && !this.dead && Math.abs(th) > 0.2) txt(g, th < 0 ? '꾹 누르기! →' : '← 손 떼기!', 640, 250, 38, '#FFE066', 'center', OL);   // 처음 25초: 어느 쪽으로 할지
+        else if (t < 180) txt(g, '누르면 오른쪽 · 떼면 왼쪽', 640, 250, 40, '#fff', 'center', OL);
       },
       ghost() { return [Math.round(th * 100), Math.round(dist)]; },
       dbg() { return { t, th, om, dist, K, P, LIM, gust: gust(), warn: warnOf() }; },

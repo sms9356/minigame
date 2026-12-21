@@ -314,7 +314,7 @@ function ghostChar(g, o, x, y, opt) {
 //   vib: 진동 · shake: 화면 흔들림 · cb: 색약 모드(초록 신호를 파랑으로, 구분 표시 더하기)
 const OPT = { vib: true, shake: true, cb: false };
 const cbG = c => OPT.cb ? '#4DABF7' : c;   // 켜짐 · 안전 · 정답처럼 '좋음'을 뜻하는 초록 → 색약 모드에서는 파랑
-function buzz(ms) { if (OPT.vib && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) { } }
+function buzz(ms) { if (OPT.vib && typeof navigator !== 'undefined' && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) { } }
 
 // ───────── 소리 ─────────
 const AU = {

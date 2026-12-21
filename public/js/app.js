@@ -19,7 +19,7 @@
   const NOSERVER = '멀티·랭킹 서버에 연결할 수 없어요. PC에서 "게임 시작.bat"으로 서버를 켠 뒤, 그 주소로 들어와 주세요.';
 
   // ── 버전·패치노트 ──
-  const VERSION = '4.3';
+  const VERSION = '4.4';
   // 오늘의 도전: 날짜(한국 시간)로 정해지는 게임 하나. 서버가 알려 주는 값이 우선, 서버가 없으면 같은 방식으로 계산
   const kday = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   function dailyGameOf(day) {
@@ -33,6 +33,10 @@
   const dailyGame = () => (dailyFromServer && dailyFromServer.day === kday() && GAME_BY_ID[dailyFromServer.game]) || dailyGameOf(kday());
   const seenNow = () => (parseFloat(Save.d.seen) || 0) >= parseFloat(VERSION);   // 이미 본 버전이 더 높아도(예전 2.2) 본 것으로
   const NOTES = [
+    { v: '4.4', date: '2026.12.21', title: '미니게임 점검 · 어려운 게임 손보기', secs: [
+      ['🧭 처음 도우미', ['덩굴 그네 · 별 건너기 · 멀리 폴짝은 처음 몇 번 동안 날아갈 길과 떨어질 자리를 보여 줘요. 금색이 되면 지금!','징검다리는 "톡 / 꾸욱", 가위바위보는 정답 손, 외줄 타기는 누를지 뗄지 알려 줘요. 꿀벌 지그재그는 처음 길이 넓고 느려요.']],
+      ['⭐ 별 기준 낮춤', ['실제 플레이 기록을 보고 어려웠던 9종의 별 기준을 낮췄어요. 무궁화 꽃이는 술래가 돌아볼 때 멈출 틈이 더 생겼어요.','같은 게임에서 두 번 연속 별을 못 받으면 🌱 캐주얼로 연습하기를 권해요.']],
+    ] },
     { v: '4.3', date: '2026.12.16', title: '설정 · 앱으로 설치 · 색약 모드', secs: [
       ['⚙️ 설정', ['오른쪽 아래 ⚙️ 버튼: 효과음 · 배경 음악 크기를 따로 맞추고, 진동 · 화면 흔들림을 켜고 끌 수 있어요.','🎨 색약 모드: 초록 신호를 파랑으로 바꾸고, 색으로만 알려 주던 곳에 무늬를 더해요.']],
       ['📲 앱으로 설치', ['첫 화면의 📲 버튼으로 홈 화면에 설치하면 전체 화면으로 열리고, 인터넷이 없어도 혼자 하기를 할 수 있어요.','혼자 하기 점수를 이름 없이 모아 너무 어려운 게임의 별 기준을 낮추는 데 써요.']],
@@ -608,6 +612,10 @@
     const opened = CHARS.map((c, i) => i).filter(i => NEED[i] > before && NEED[i] <= after);
     $('#r-unlock').textContent = opened.length ? '새 캐릭터 ' + opened.map(i => CHARS[i].name).join(', ') + ' 등장!' : '';
     $('#r-rank').textContent = '';
+    // 같은 게임에서 두 번 연속 별 0개 → 캐주얼(느리게 · 목숨 3개)로 연습해 보기를 권한다
+    if (!Save.d.zs || typeof Save.d.zs !== 'object') Save.d.zs = {};
+    const zero = starsOf(cur, score) === 0; Save.d.zs[cur.id] = zero ? Math.min(99, (Save.d.zs[cur.id] | 0) + 1) : 0; Save.store();
+    $('#r-casual').style.display = zero && Save.d.zs[cur.id] >= 2 ? '' : 'none';
     if (cur === dailyGame() && score > 0) { if (Save.d.dday !== kday()) { Save.d.dday = kday(); Save.d.dbest = 0; } if (score > (Save.d.dbest | 0)) { Save.d.dbest = score; Save.store(); } }
     if (Net.ok && score > 0) send({ t: 'score', game: cur.id, score }); else if (Net.ok) $('#r-rank').textContent = '';
     if (score > prev && score > 0) S.fanfare();
@@ -625,7 +633,7 @@
     $('#r-score').textContent = score + cur.unit;
     $('#r-best').textContent = '캐주얼 최고 기록 ' + Math.max(prev, score) + cur.unit;
     $('#r-stars').innerHTML = ''; $('#r-stars').style.display = 'none';
-    $('#r-unlock').textContent = '';
+    $('#r-unlock').textContent = ''; $('#r-casual').style.display = 'none';
     $('#r-rank').textContent = '캐주얼 모드는 별 · 랭킹 없이 편하게 즐겨요. 실력을 겨루려면 🔥 챌린지 모드로!';
     if (score > prev && score > 0) S.fanfare();
     Ach.played(Save.d.ci); Ach.check();
@@ -2568,6 +2576,7 @@
     nick() { openNick(false); }, nickok: nickOk,
     home() { Play.stop(); subscribe(null); BGM.play('menu'); show('title'); },
     list: openSelect, quit: openSelect, go: startSolo,
+    trycasual() { Save.d.mode = 'casual'; Save.store(); startSolo(); },   // 챌린지에서 연달아 별을 못 받으면 권하는 연습
     create() { needNet(() => send({ t: 'create', pub: false })); },
     createpub() { needNet(() => send({ t: 'create', pub: true })); },
     quick() { needNet(() => send({ t: 'quick' })); },
