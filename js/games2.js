@@ -85,7 +85,7 @@ GAMES.push({
         const sx = px - cam;
         if (hang) { g.strokeStyle = OL; g.lineWidth = 5; g.beginPath(); g.moveTo(sx - 12, py + 20); g.lineTo(sx, py); g.lineTo(sx + 12, py + 20); g.stroke(); }
         drawChar(g, sx, py + 78, E.ci, { face: this.dead ? 'd' : (hang ? (held > HOLD - 150 ? 'o' : 'n') : 'h'), rot: this.dead ? deadT * 0.2 : (hang ? -th * 0.7 : clamp(vx * 0.03, -0.5, 0.5)) });
-        if (hang && idx < 2 && !this.dead) {   // 처음 두 덩굴: 지금 놓으면 날아갈 길 (다음 덩굴에 닿으면 금색)
+        if (hang && (idx < 2 || E.assist) && !this.dead) {   // 처음 두 덩굴: 지금 놓으면 날아갈 길 (다음 덩굴에 닿으면 금색)
           const v0 = vs[idx], dots = [];
           let qx = px, qy = py, qvx = v0.L * om * Math.cos(th) * BOOST, qvy = -v0.L * om * Math.sin(th) * BOOST, hit = false;
           for (let f = 1; f <= 80 && !hit && qy <= WATER; f++) {
@@ -485,7 +485,7 @@ GAMES.push({
         if (hold >= 0) { g.fillStyle = OL; rr(g, PXS - 50, GY - 118, 100, 20, 10); g.fill(); g.fillStyle = hold >= LONG - 3 ? '#FFD93B' : '#8BE04E'; rr(g, PXS - 46, GY - 114, Math.max(8, 92 * hold / LONG), 12, 6); g.fill(); }
         if (fx > PXS - 3.2 * SP && !this.dead && t % 20 < 12) txt(g, '빨리!', PXS, GY - 150, 28, '#FF6B6B', 'center', '#fff');
         if (t < 200) txt(g, '톡 = 한 칸     꾸욱 = 두 칸', 640, 200, 36, '#fff', 'center', OL);
-        if (!this.dead && !hop && hold < 0 && pos < 10) { const two = !st[pos + 1], hx = PXS + (two ? 2 : 1) * SP; txt(g, two ? '꾸욱!' : '톡!', hx, GY - 34, 28, two ? '#FFD93B' : '#fff', 'center', OL); }   // 처음 열 칸: 어떻게 누를지
+        if (!this.dead && !hop && hold < 0 && (pos < 10 || E.assist)) { const two = !st[pos + 1], hx = PXS + (two ? 2 : 1) * SP; txt(g, two ? '꾸욱!' : '톡!', hx, GY - 34, 28, two ? '#FFD93B' : '#fff', 'center', OL); }   // 처음 열 칸: 어떻게 누를지
       },
       ghost() { return [pos, 0]; },
       dbg() { return { pos, hop: !!hop, hold, want, chase, LONG, st: st.slice(pos, pos + 4) }; },
@@ -553,7 +553,7 @@ GAMES.push({
           if (i > best) txt(g, String(i), sx, sy, 26, 'rgba(255,255,255,.75)', 'center');
         }
         others.forEach(o => { const sx = X(o.a), sy = Y(o.b); if (sx > -60 && sx < W + 60) ghostChar(g, o, sx, sy + 26, { s: 0.6 }); });
-        if (!fly && !this.dead && best < 3) {   // 처음 세 별: 지금 뛰면 날아갈 방향 (다음 별에 닿으면 금색)
+        if (!fly && !this.dead && (best < 3 || E.assist)) {   // 처음 세 별: 지금 뛰면 날아갈 방향 (다음 별에 닿으면 금색)
           const p = ps[idx], ca = Math.cos(a), sa = Math.sin(a), x0 = p.x + ca * (p.r + 24), y0 = p.y + sa * (p.r + 24);
           let qx = x0, qy = y0, hit = -1, f = 0;
           for (; f < 70 && hit < 0; f++) { qx += ca * FV; qy += sa * FV; for (let i = Math.max(0, idx - 2); i <= idx + 4 && i < ps.length; i++) { if (i === idx) continue; const q = ps[i]; if (Math.hypot(qx - q.x, qy - q.y) <= q.r + 24) { hit = i; break; } } }

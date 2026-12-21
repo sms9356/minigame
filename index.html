@@ -67,6 +67,9 @@ h2 { font-size: 44px; font-weight: normal; }
 #i-me { font-size: 20px; color: #5f4b8b; }
 #i-me .st { color: #d9d0e4; letter-spacing: 2px; } #i-me .st b, #i-me b { color: #F59F00; font-weight: normal; }
 #r-diff { font-size: 21px; color: #8a7a9c; }
+.card .stars .sp { font-size: 14px; letter-spacing: 0; color: #8a7a9c; } .card .stars .sp.on { color: #2b8a3e; }
+.sprout { display: inline-block; font-size: 54px; filter: grayscale(1); opacity: .35; } .sprout.on { filter: none; opacity: 1; animation: bop .5s infinite alternate; }
+.btn.orange { background: #FFC9A8; }
 .card.kf { outline: 5px solid #7048e8; outline-offset: 3px; transform: translateY(-4px); }
 
 /* 게임 고르기 */
@@ -437,7 +440,7 @@ input.inp:focus { border-color: var(--pink); }
       <div class="stars" id="r-stars" style="font-size:54px"></div>
       <div class="lbl" id="r-rank" style="color:#7048e8"></div>
       <div class="lbl" id="r-unlock" style="color:#E64980"></div>
-      <div class="row"><button class="btn white" data-act="list">목록</button><button class="btn" data-act="go" style="min-width:220px">다시 하기</button><button class="btn sky" data-act="next">다음 게임 ▶</button><button class="btn mint" id="r-casual" data-act="trycasual" style="display:none">🌱 캐주얼로 연습</button></div>
+      <div class="row"><button class="btn white" data-act="list">목록</button><button class="btn" data-act="go" style="min-width:220px">다시 하기</button><button class="btn sky" data-act="next">다음 게임 ▶</button><button class="btn mint" id="r-casual" data-act="trycasual" style="display:none">🌱 캐주얼로 연습</button><button class="btn orange" id="r-chal" data-act="trychal" style="display:none">🔥 챌린지로 도전</button></div>
     </div>
   </section>
 

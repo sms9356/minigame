@@ -354,7 +354,7 @@ GAMES.push({
         g.fillStyle = cbG('#8CE99A'); rr(g, 640 - mw * 0.15, 636, mw * 0.3, 22, 11); g.fill();
         const mx = 640 + clamp(th / LIM, -1, 1) * mw / 2;
         g.fillStyle = '#fff'; g.strokeStyle = OL; g.lineWidth = 4; tri(g, mx, 634, mx - 12, 612, mx + 12, 612); g.fill(); g.stroke();
-        if (t < 1500 && !this.dead && Math.abs(th) > 0.2) txt(g, th < 0 ? '꾹 누르기! →' : '← 손 떼기!', 640, 250, 38, '#FFE066', 'center', OL);   // 처음 25초: 어느 쪽으로 할지
+        if ((t < 1500 || E.assist) && !this.dead && Math.abs(th) > 0.2) txt(g, th < 0 ? '꾹 누르기! →' : '← 손 떼기!', 640, 250, 38, '#FFE066', 'center', OL);   // 처음 25초: 어느 쪽으로 할지
         else if (t < 180) txt(g, '누르면 오른쪽 · 떼면 왼쪽', 640, 250, 40, '#fff', 'center', OL);
       },
       ghost() { return [Math.round(th * 100), Math.round(dist)]; },
