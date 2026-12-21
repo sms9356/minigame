@@ -101,7 +101,7 @@ function cleanName(s) {
 //   pyong:rank:bk:날짜, pyong:players:bk:날짜   날짜별 백업 사본 (45일 보관)
 // 저장소는 셋까지 쓴다: 주 저장소(UPSTASH_REDIS_REST_*), 예비 저장소(PYONG_MIRROR_REST_*), 구글 저장소(PYONG_FIREBASE_URL · PYONG_FIREBASE_SECRET).
 // 모두에 똑같이 쓰고, 켜질 때 모두를 합친다. 하나가 죽거나 비어도 나머지에서 되살린다.
-let rank = { solo: {}, coop: [] };
+let rank = { solo: {}, coop: [], cth: {} };   // cth[테마 id] = 테마 하나(5스테이지) 기록, 빠른 순
 let players = {};   // uid → { name, ci, best: {게임: 점수}, bat: {게임: 세운 때}, coop: {names, uids, n, ms, deaths, at} | null, first, at }
 const PLAYERS_FILE = path.join(DATA, 'players.json'), UID_RE = /^[a-z0-9]{8,32}$/, GAME_RE = /^[a-z]{2,12}$/, MAX_PLAYERS = 50000;
 const okGame = g => GAME_RE.test(g) && g !== 'total' && g !== 'coop' && g !== 'daily' && (!GAME_LIST.length || GAME_LIST.includes(g));
@@ -218,6 +218,11 @@ const stOf = r => (r && r.st | 0) || 5;
 const coopCmp = (a, b) => stOf(b) - stOf(a) || a.ms - b.ms || a.at - b.at;
 const coopBetter = (a, b) => stOf(a) > stOf(b) || (stOf(a) === stOf(b) && a.ms < b.ms);
 const coopNow = () => rank.coop.filter(r => stOf(r) === Coop.COUNT);
+// 테마 골라 하기: ct = 0 이면 처음부터 끝까지, 1~10 이면 그 테마 5스테이지만
+const CW_FROM = []; { let a = 0; for (const w of Coop.WORLDS) { CW_FROM.push(a); a += w.n; } }
+const coopRange = ct => ct ? [CW_FROM[ct - 1], CW_FROM[ct - 1] + Coop.WORLDS[ct - 1].n] : [0, Coop.COUNT];
+const CTH_KEEP = 50, cthCmp = (a, b) => a.ms - b.ms || a.at - b.at;
+function cthList(wid) { if (!rank.cth || typeof rank.cth !== 'object') rank.cth = {}; return rank.cth[wid] || (rank.cth[wid] = []); }
 function mergeRank(o) { // 양쪽 기록을 합친다: 사람마다 더 높은 점수, 협동 기록은 겹치지 않게
   if (!o || typeof o.solo !== 'object' || !o.solo || !Array.isArray(o.coop)) return;
   const D = daily();
@@ -232,6 +237,12 @@ function mergeRank(o) { // 양쪽 기록을 합친다: 사람마다 더 높은 �
   for (const r of o.coop) if (r && Array.isArray(r.names) && !seen.has(r.at + ':' + r.ms)) rank.coop.push(r);
   rank.coop.sort(coopCmp);
   if (rank.coop.length > 200) rank.coop.length = 200;
+  if (o.cth && typeof o.cth === 'object') for (const w of Coop.WORLDS) {
+    const src = o.cth[w.id]; if (!Array.isArray(src)) continue;
+    const list = cthList(w.id), seen = new Set(list.map(r => r.at + ':' + r.ms));
+    for (const r of src) if (r && Array.isArray(r.names) && !seen.has(r.at + ':' + r.ms)) list.push(coopRow(r));
+    list.sort(cthCmp); if (list.length > CTH_KEEP) list.length = CTH_KEEP;
+  }
 }
 function person(uid) { // 개인 기록 칸 (없으면 만든다)
   if (!players[uid]) { if (Object.keys(players).length >= MAX_PLAYERS) return null; players[uid] = { name: '', ci: 0, best: {}, bat: {}, coop: null, first: Date.now(), at: 0 }; }
@@ -378,7 +389,7 @@ function saveRank() { // 랭킹이나 개인 기록이 바뀔 때마다: 파일 
 // 이 컴퓨터에 저장해 둔 파일부터 읽는다 (무료 호스팅에서는 켜질 때마다 비어 있다)
 try {
   const o = JSON.parse(fs.readFileSync(RANK_FILE, 'utf8'));
-  if (o && typeof o.solo === 'object' && Array.isArray(o.coop)) rank = o;
+  if (o && typeof o.solo === 'object' && Array.isArray(o.coop)) { rank = o; if (!rank.cth || typeof rank.cth !== 'object') rank.cth = {}; for (const k of Object.keys(rank.cth)) { if (Array.isArray(rank.cth[k]) && Coop.WORLDS.some(w => w.id === k)) rank.cth[k].sort(cthCmp); else delete rank.cth[k]; } }
 } catch (e) { }
 try { const o = JSON.parse(fs.readFileSync(PLAYERS_FILE, 'utf8')); if (o && typeof o === 'object') mergePlayers(o); } catch (e) { }
 reconcile();
@@ -392,10 +403,12 @@ process.on('SIGTERM', async () => { // 호스팅이 서버를 내릴 때: 아직
 //   games[게임] = { c: 챌린지, z: 캐주얼, f: 그 게임을 처음 해 본 판(챌린지) } — 각각 { n: 판 수, sc: 최근 점수 STAT_KEEP개 }
 //   days[날짜] = { c, z } 날마다 판 수 (STAT_DAYS일 보관)
 const STATS_FILE = path.join(DATA, 'stats.json'), STAT_KEEP = 600, STAT_DAYS = 60, STAT_SAVE = (+process.env.PYONG_STAT_SEC || 300) * 1000;   // 저장소 사용량을 아끼려고 5분에 한 번만 저장
-let stats = { games: {}, days: {}, since: Date.now() };
+let stats = { games: {}, days: {}, coop: {}, since: Date.now() };
+// coop[스테이지 번호] = { s: 시작(다시 하기 포함), c: 클리어, r: 다시 하기, q: 하던 중 그만둠, d: 클리어까지 아이쿠 합, p: 클리어 인원 합, t: 최근 클리어 시간(ms) }
+const COOP_T_KEEP = 200, coopStatRow = () => ({ s: 0, c: 0, r: 0, q: 0, d: 0, p: 0, t: [] });
 const statRow = () => ({ n: 0, sc: [] });
 function statsClean(o) { // 저장소·파일에서 읽은 통계를 검사해서 쓸 수 있는 것만 남긴다
-  const out = { games: {}, days: {}, since: +(o && o.since) || Date.now() };
+  const out = { games: {}, days: {}, coop: {}, since: +(o && o.since) || Date.now() };
   if (!o || typeof o !== 'object') return out;
   for (const [g, v] of Object.entries(o.games || {})) {
     if (!GAME_RE.test(g) || !v || typeof v !== 'object') continue;
@@ -403,6 +416,11 @@ function statsClean(o) { // 저장소·파일에서 읽은 통계를 검사해�
     for (const k of ['c', 'z', 'f']) { const q = v[k] || {}; r[k] = { n: Math.max(0, q.n | 0), sc: Array.isArray(q.sc) ? q.sc.map(x => x | 0).filter(x => x >= 0 && x <= 1e7).slice(-STAT_KEEP) : [] }; }
   }
   for (const [d, v] of Object.entries(o.days || {})) if (/^\d{4}-\d\d-\d\d$/.test(d) && v) out.days[d] = { c: Math.max(0, v.c | 0), z: Math.max(0, v.z | 0) };
+  for (const [k, v] of Object.entries(o.coop || {})) {
+    const i = +k; if (!Number.isInteger(i) || i < 0 || i >= Coop.COUNT || !v || typeof v !== 'object') continue;
+    const r = out.coop[i] = coopStatRow(); for (const f of ['s', 'c', 'r', 'q', 'd', 'p']) r[f] = Math.max(0, v[f] | 0);
+    r.t = Array.isArray(v.t) ? v.t.map(x => x | 0).filter(x => x > 0 && x < 36e5).slice(-COOP_T_KEEP) : [];
+  }
   return out;
 }
 function statsMerge(o) { // 두 통계 중 판 수가 더 많은 쪽을 게임·모드마다 고른다 (같은 기록을 두 번 더하지 않게)
@@ -412,6 +430,8 @@ function statsMerge(o) { // 두 통계 중 판 수가 더 많은 쪽을 게임·
     for (const k of ['c', 'z', 'f']) if (v[k].n > r[k].n) r[k] = v[k];
   }
   for (const [d, v] of Object.entries(o.days)) { const m = stats.days[d] || (stats.days[d] = { c: 0, z: 0 }); m.c = Math.max(m.c, v.c); m.z = Math.max(m.z, v.z); }
+  if (!stats.coop) stats.coop = {};
+  for (const [k, v] of Object.entries(o.coop)) if (!stats.coop[k] || v.s > stats.coop[k].s) stats.coop[k] = v;
   stats.since = Math.min(stats.since, o.since);
 }
 let statsDirty = false, statsT = null, statsReady = !STORES.length;
@@ -421,6 +441,14 @@ function notePlay(game, sc, casual, first) {
   put(casual ? r.z : r.c); if (first && !casual) put(r.f);
   const d = kday(), m = stats.days[d] || (stats.days[d] = { c: 0, z: 0 }); m[casual ? 'z' : 'c']++;
   const keys = Object.keys(stats.days).sort(); for (const k of keys.slice(0, Math.max(0, keys.length - STAT_DAYS))) delete stats.days[k];
+  statsDirty = true; if (!statsT) statsT = setTimeout(statsSave, STAT_SAVE);
+}
+function noteCoopStat(stage, f, sim, n) { // 협동 스테이지 통계 (누가 했는지는 남기지 않는다)
+  if (!(stage >= 0 && stage < Coop.COUNT)) return;
+  if (!stats.coop) stats.coop = {};
+  const r = stats.coop[stage] || (stats.coop[stage] = coopStatRow());
+  r[f]++;
+  if (f === 'c' && sim) { r.d += sim.deaths | 0; r.p += n | 0; r.t.push(Math.round(sim.tick * 1000 / 60)); if (r.t.length > COOP_T_KEEP) r.t.splice(0, r.t.length - COOP_T_KEEP); }
   statsDirty = true; if (!statsT) statsT = setTimeout(statsSave, STAT_SAVE);
 }
 async function statsSave() {
@@ -436,7 +464,7 @@ async function statsLoad(st) {
   catch (e) { setTimeout(() => statsLoad(st), 30000).unref(); }
 }
 function statsOut() {
-  return { at: Date.now(), since: stats.since, games: GAME_LIST.filter(g => stats.games[g]).reduce((o, g) => (o[g] = stats.games[g], o), {}), days: stats.days };
+  return { at: Date.now(), since: stats.since, games: GAME_LIST.filter(g => stats.games[g]).reduce((o, g) => (o[g] = stats.games[g], o), {}), days: stats.days, coop: stats.coop || {} };
 }
 try { statsMerge(JSON.parse(fs.readFileSync(STATS_FILE, 'utf8'))); } catch (e) { }
 STORES.forEach(st => statsLoad(st));
@@ -457,7 +485,10 @@ function boardFor(board, uid) {
     const all = dailyAll(), mine = all.findIndex(r => r.uid === uid);
     return { rows: all.slice(0, 50).map(r => ({ name: r.name, ci: r.ci, score: r.score, me: r.uid === uid })), mine: mine + 1, of: all.length, game: daily().game, day: daily().day };
   }
-  if (board === 'coop') return coopNow().slice(0, 50).map(r => ({ names: r.names, n: r.n, ms: r.ms, deaths: r.deaths, me: !!uid && (r.uids || []).includes(uid) }));
+  if (board === 'coop') {
+    const row = r => ({ names: r.names, n: r.n, ms: r.ms, deaths: r.deaths, me: !!uid && (r.uids || []).includes(uid) });
+    return { rows: coopNow().slice(0, 50).map(row), th: Coop.WORLDS.map(w => cthList(w.id).slice(0, 3).map(row)) };
+  }
   const all = board === 'total' ? totalAll() : soloAll(board);
   const rows = all.slice(0, 50).map(r => ({ name: r.name, ci: r.ci, score: r.score, n: r.n, me: r.uid === uid }));
   const mine = all.findIndex(r => r.uid === uid);
@@ -466,7 +497,7 @@ function boardFor(board, uid) {
 function sendBoard(ws) {
   if (!ws.sub) return;
   const b = boardFor(ws.sub, ws.user && ws.user.uid);
-  send(ws, ws.sub === 'coop' ? { t: 'board', board: 'coop', rows: b } : { t: 'board', board: ws.sub, rows: b.rows, mine: b.mine, of: b.of, game: b.game, day: b.day });
+  send(ws, ws.sub === 'coop' ? { t: 'board', board: 'coop', rows: b.rows, th: b.th } : { t: 'board', board: ws.sub, rows: b.rows, mine: b.mine, of: b.of, game: b.game, day: b.day });
 }
 const boardDirty = new Set(); let boardT = null;
 function pushBoards(list) {
@@ -491,7 +522,7 @@ function cast(room, o) {
 }
 function roomInfo(room) {
   return {
-    t: 'room', code: room.code, state: room.state, host: room.host, mode: room.mode, rounds: room.rounds, pub: !!room.pub, title: room.title, team: !!room.team, tt: room.tt || [0, 0],
+    t: 'room', code: room.code, state: room.state, host: room.host, mode: room.mode, ct: room.ct | 0, rounds: room.rounds, pub: !!room.pub, title: room.title, team: !!room.team, tt: room.tt || [0, 0],
     n: room.n, of: room.order.length,
     players: room.players.map(p => ({ id: p.id, name: p.name, ci: p.ci, slot: p.slot, tm: p.tm, total: p.total, playing: p.playing, voice: !!p.voice, away: !!p.away })),
   };
@@ -596,8 +627,13 @@ function coopStage(room, stage) {
   for (const p of room.players) p.playing = true;
   room.sim = Coop.createSim(stage, room.players.map(p => p.id));
   room.acc = 0; room.last = Date.now(); room.snapKey = ''; room.snapAt = 0;
+  noteCoopStat(stage, 's');
   castRoom(room);
-  cast(room, { t: 'cstage', stage, of: Coop.COUNT, n: room.players.length, name: room.sim.L.name, hint: room.sim.L.hint, total: Math.round(room.cticks * 1000 / 60) });
+  cast(room, cstageMsg(room));
+}
+function cstageMsg(room) {
+  const [a, b] = coopRange(room.crun | 0);
+  return { t: 'cstage', stage: room.stage, from: a, of: b - a, ct: room.crun | 0, n: room.sim.n || room.players.length, name: room.sim.L.name, hint: room.sim.L.hint, total: Math.round(room.cticks * 1000 / 60) };
 }
 function coopTick() {
   const now = Date.now();
@@ -624,10 +660,22 @@ function sendSnap(room) {
 function coopClear(room) {
   const sim = room.sim, ms = Math.round(sim.tick * 1000 / 60);
   room.cticks += sim.tick; room.cdeaths += sim.deaths; room.sim = null;
-  const last = room.stage + 1 >= Coop.COUNT, total = Math.round(room.cticks * 1000 / 60);
+  noteCoopStat(room.stage, 'c', sim, room.players.length);
+  const ct = room.crun | 0, [a, b] = coopRange(ct), last = room.stage + 1 >= b, total = Math.round(room.cticks * 1000 / 60);
   room.state = last ? 'coopend' : 'coopclear';
-  cast(room, { t: 'cclear', stage: room.stage, of: Coop.COUNT, ms, total, last });
+  cast(room, { t: 'cclear', stage: room.stage, from: a, of: b - a, ct, ms, total, last });
   if (!last) { room.timer = setTimeout(() => coopStage(room, room.stage + 1), CLEAR_MS); castRoom(room); return; }
+  if (ct) { // 테마 하나만 한 판: 테마별 기록에만 올린다 (50스테이지 랭킹과 따로)
+    const w = Coop.WORLDS[ct - 1], list = cthList(w.id);
+    const e = { names: room.players.map(p => p.name), uids: room.players.map(p => p.uid).filter(Boolean), n: room.players.length, ms: total, deaths: room.cdeaths, at: Date.now(), st: b - a };
+    list.push(e); list.sort(cthCmp); if (list.length > CTH_KEEP) list.length = CTH_KEEP;
+    saveRank();
+    castRoom(room);
+    room.lastCend = { t: 'cend', ct, wid: w.id, ms: total, deaths: room.cdeaths, place: list.indexOf(e) + 1, of: list.length, n: e.n };
+    cast(room, room.lastCend);
+    pushBoards(['coop']);
+    return;
+  }
   const entry = { names: room.players.map(p => p.name), uids: room.players.map(p => p.uid).filter(Boolean), n: room.players.length, ms: total, deaths: room.cdeaths, at: Date.now(), st: Coop.COUNT };
   rank.coop.push(entry);
   rank.coop.sort(coopCmp);
@@ -644,6 +692,7 @@ function coopClear(room) {
 
 function toLobby(room) {
   stopTimers(room);
+  if (room.state === 'coop' && room.sim) noteCoopStat(room.stage, 'q');
   room.state = 'lobby'; room.n = 0; room.order = []; room.sim = null; room.tt = [0, 0];
   for (const p of room.players) { p.total = 0; p.playing = false; p.done = false; }
   castRoom(room);
@@ -666,7 +715,7 @@ function leave(ws) {
   ws.room = ws.player = null;
   clearTimeout(p.awayT); p.away = 0;
   room.players = room.players.filter(q => q !== p);
-  if (!room.players.length) { stopTimers(room); rooms.delete(room.code); markList(); return; }
+  if (!room.players.length) { if (room.state === 'coop' && room.sim) noteCoopStat(room.stage, 'q'); stopTimers(room); rooms.delete(room.code); markList(); return; }
   if (room.host === p.id) room.host = (room.players.find(q => !q.away) || room.players[0]).id;
   if (room.sim) Coop.removePlayer(room.sim, p.id);
   castRoom(room);
@@ -792,7 +841,7 @@ const HANDLERS = {
     if (room.state === 'coop' && room.sim) { // 협동 중에 들어오면 바로 합류
       ws.player.playing = true; Coop.addPlayer(room.sim, ws.player.id);
       castRoom(room);
-      send(ws, { t: 'cstage', stage: room.stage, of: Coop.COUNT, n: room.sim.n, name: room.sim.L.name, hint: room.sim.L.hint, total: Math.round(room.cticks * 1000 / 60) });
+      send(ws, cstageMsg(room));
     }
   },
   char(ws, m) {
@@ -807,14 +856,15 @@ const HANDLERS = {
     if (m.mode === 'coop' || m.mode === 'party') room.mode = m.mode;
     if (typeof m.pub === 'boolean') room.pub = m.pub;
     if (typeof m.team === 'boolean') room.team = m.team;
+    if (Number.isInteger(m.ct) && m.ct >= 0 && m.ct <= Coop.WORLDS.length) room.ct = m.ct;
     castRoom(room);
   },
   start(ws, m) {
     const room = ws.room; if (!room || room.host !== ws.player.id || room.state !== 'lobby') return;
     if (room.mode === 'coop') {
       if (room.players.length < 2) return send(ws, { t: 'err', msg: '협동 모험은 2명부터 할 수 있어요. 초대 코드를 친구에게 보내 주세요!' });
-      room.cticks = 0; room.cdeaths = 0;
-      return coopStage(room, 0);
+      room.cticks = 0; room.cdeaths = 0; room.crun = room.ct | 0;
+      return coopStage(room, coopRange(room.crun)[0]);
     }
     if (!Array.isArray(m.order) || !m.order.length || m.order.length > 20) return;
     const order = [];
@@ -858,6 +908,7 @@ const HANDLERS = {
   crestart(ws) { // 방장: 막혔을 때 이 스테이지 처음부터 (시간은 계속 흐른다)
     const room = ws.room; if (!room || room.host !== ws.player.id || room.state !== 'coop' || !room.sim) return;
     room.cticks += room.sim.tick; room.cdeaths += room.sim.deaths;
+    noteCoopStat(room.stage, 'r');
     coopStage(room, room.stage);
   },
   lobby(ws) {

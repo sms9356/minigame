@@ -86,6 +86,7 @@ details table { margin-top: 8px; max-width: 420px; }
 <script src="js/games3.js"></script>
 <script src="js/games4.js"></script>
 <script src="js/games5.js"></script>
+<script src="js/coop.js"></script>
 <script>
 (function () {
   'use strict';
@@ -154,8 +155,30 @@ details table { margin-top: 8px; max-width: 420px; }
           '<td class="tag"><i style="background:' + TAG[r.verdict][0] + '"></i>' + TAG[r.verdict][1] + '</td></tr>';
       }).join('') + '</table></div>' +
       '<p class="note">빨간 점(어려움)인 게임은 줄 그은 숫자 대신 굵은 숫자로 별 기준을 낮추는 것을 추천해요. 비율은 게임마다 최근 600판으로 계산해요. 같은 사람이 여러 번 한 판도 모두 들어가요. "처음 판"은 그 게임을 처음 해 본 판만 모은 것이에요 (괄호 안은 판 수).</p></div>' +
+      coopHtml(S.coop || {}) +
       '<p class="note">마지막 갱신 ' + new Date(S.at).toLocaleString('ko-KR') + ' · 새로고침하면 최신 통계를 불러와요.</p>';
     document.getElementById('out').innerHTML = h;
+  }
+  function coopHtml(C) { // 협동 모험: 스테이지마다 시작·클리어·다시 하기·그만둠
+    if (typeof Coop === 'undefined') return '';
+    const st = []; let k = 0;
+    Coop.WORLDS.forEach((w, wi) => { for (let j = 0; j < w.n; j++, k++) { let name = ''; try { name = Coop.build(k, 2).name; } catch (e) { } st.push({ k, w, tag: (wi + 1) + '-' + (j + 1), name, v: C[k] || { s: 0, c: 0, r: 0, q: 0, d: 0, p: 0, t: [] } }); } });
+    const sumS = st.reduce((a, x) => a + x.v.s, 0), sumC = st.reduce((a, x) => a + x.v.c, 0), sumQ = st.reduce((a, x) => a + x.v.q, 0);
+    const med = t => { if (!t.length) return null; const a = t.slice().sort((x, y) => x - y); return a[a.length >> 1]; };
+    const mmss = ms => Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0');
+    const stuck = x => x.v.s >= 5 && x.v.c / x.v.s < 0.5;
+    const nStuck = st.filter(stuck).length;
+    let h = '<h2>협동 모험 스테이지별</h2><p class="sub">시작에는 방장의 "다시 하기"도 들어가요. 시작 5번 이상에 클리어가 절반 미만이면 "막힘"으로 표시해요.</p>' +
+      '<div class="tiles">' + tile(fmt(sumS), '스테이지 시작 (다시 하기 포함)') + tile(fmt(sumC), '스테이지 클리어') + tile(fmt(sumQ), '하던 중 그만둔 판') + tile(nStuck ? nStuck + '곳' : '없음', '막힌 스테이지') + '</div>';
+    if (!sumS) return h + '<div class="card"><p class="sub">아직 모은 협동 기록이 없어요.</p></div>';
+    h += '<div class="card"><div class="tw"><table><tr><th>스테이지</th><th class="num">시작</th><th class="num">클리어</th><th class="num">클리어 비율</th><th class="num hide-sm">다시 하기</th><th class="num hide-sm">그만둠</th><th class="num">걸린 시간 (중앙값)</th><th class="num hide-sm">아이쿠 (평균)</th><th class="num hide-sm">인원 (평균)</th><th>판정</th></tr>' +
+      st.filter(x => x.v.s).map(x => { const v = x.v, m = med(v.t), bad = stuck(x), few = v.s < 5;
+        return '<tr class="' + (few ? 'few' : '') + '"><td class="gname">' + x.w.icon + ' ' + x.tag + ' ' + esc(x.name) + '</td><td class="num">' + fmt(v.s) + '</td><td class="num">' + fmt(v.c) + '</td><td class="num">' + pct(v.c / v.s) + '</td>' +
+          '<td class="num hide-sm">' + fmt(v.r) + '</td><td class="num hide-sm">' + fmt(v.q) + '</td><td class="num">' + (m == null ? '–' : mmss(m)) + '</td>' +
+          '<td class="num hide-sm">' + (v.c ? (v.d / v.c).toFixed(1) : '–') + '</td><td class="num hide-sm">' + (v.c ? (v.p / v.c).toFixed(1) : '–') + '</td>' +
+          '<td class="tag"><i style="background:' + (few ? 'var(--line)' : bad ? 'var(--critical)' : 'var(--good)') + '"></i>' + (few ? '표본 부족' : bad ? '막힘' : '괜찮음') + '</td></tr>'; }).join('') +
+      '</table></div><p class="note">한 번도 시작하지 않은 스테이지는 빼고 보여요. 시간은 최근 200번 클리어로 계산해요.</p></div>';
+    return h;
   }
   function tile(v, label) { return '<div class="tile"><b>' + esc(v) + '</b><span>' + esc(label) + '</span></div>'; }
   // 마우스를 올리면 값 보기
