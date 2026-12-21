@@ -19,7 +19,7 @@
   const NOSERVER = '멀티·랭킹 서버에 연결할 수 없어요. PC에서 "게임 시작.bat"으로 서버를 켠 뒤, 그 주소로 들어와 주세요.';
 
   // ── 버전·패치노트 ──
-  const VERSION = '4.7';
+  const VERSION = '4.8';
   // 오늘의 도전: 날짜(한국 시간)로 정해지는 게임 하나. 서버가 알려 주는 값이 우선, 서버가 없으면 같은 방식으로 계산
   const kday = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   function dailyGameOf(day) {
@@ -33,6 +33,10 @@
   const dailyGame = () => (dailyFromServer && dailyFromServer.day === kday() && GAME_BY_ID[dailyFromServer.game]) || dailyGameOf(kday());
   const seenNow = () => (parseFloat(Save.d.seen) || 0) >= parseFloat(VERSION);   // 이미 본 버전이 더 높아도(예전 2.2) 본 것으로
   const NOTES = [
+    { v: '4.8', date: '2026.12.21', title: '캐주얼 새싹 도장 · 도우미 계속 켜기', secs: [
+      ['🌱 새싹 도장', ['캐주얼에서 그 게임의 챌린지 ★1 기준을 넘기면 🌱 새싹 도장을 받아요. 게임 고르기에 목표와 도장이 보이고, 게임 중에도 목표를 알려 줘요.','캐주얼 결과 화면의 🔥 챌린지로 도전 버튼으로 연습한 게임을 바로 챌린지로 해요. 새싹 도장 10개 업적도 생겼어요.']],
+      ['🧭 연습 도우미', ['캐주얼에서는 멀리 폴짝 · 덩굴 그네 · 징검다리 · 별 건너기 · 가위바위보 · 외줄 타기의 도우미가 처음 몇 번이 아니라 판 내내 켜져 있어요.','처음 해 보는 게임의 시작 화면에서 캐주얼로 먼저 연습해 보기를 권해요.']],
+    ] },
     { v: '4.7', date: '2026.12.21', title: '혼자 하기 잠깐 멈춤 · 결과 화면 보강', secs: [
       ['⏸ 잠깐 멈춤', ['게임 중 ⏸ 버튼이나 Esc · P 키로 잠깐 멈추고, 계속하기 · 처음부터 다시 · 목록으로 중에서 골라요. 멈춘 동안은 남은 시간도 그대로예요.','다른 탭이나 앱으로 넘어가면 저절로 멈춰요. 예전에는 뒤에서 판이 계속 흘러가 쓰러졌어요.']],
       ['🎯 내 기록 한눈에', ['결과 화면에 다음 ★까지 남은 점수, 지난 판과 비교, 몇 번째 판인지가 나오고, ▶ 다음 게임으로 바로 넘어갈 수 있어요.','시작 화면에 내 최고 기록과 별이 보이고, 게임 고르기에서는 화살표 키 · 스페이스바로 고를 수 있어요.']],
@@ -171,7 +175,7 @@
       if (!this.d.best || typeof this.d.best !== 'object') this.d.best = {};
       if (!this.d.cbest || typeof this.d.cbest !== 'object') this.d.cbest = {};
       if (!this.d.pc || typeof this.d.pc !== 'object') this.d.pc = {};
-      for (const k of ['last', 'lastz']) if (!this.d[k] || typeof this.d[k] !== 'object') this.d[k] = {};   // 게임별 지난 판 점수 (챌린지 · 캐주얼)   // 게임별로 해 본 판 수 (처음 해 본 판인지 알려고)
+      for (const k of ['last', 'lastz', 'sprout']) if (!this.d[k] || typeof this.d[k] !== 'object') this.d[k] = {};   // 게임별 지난 판 점수 (챌린지 · 캐주얼)   // 게임별로 해 본 판 수 (처음 해 본 판인지 알려고)
       if (this.d.mode !== 'casual') this.d.mode = 'challenge';
       this.d.ci = (((this.d.ci | 0) % NC) + NC) % NC;
       if (!/^[a-z0-9]{8,32}$/.test(this.d.uid || '')) {
@@ -201,6 +205,9 @@
   const casual = () => Save.d.mode === 'casual';
   const starsOf = (m, sc) => m.stars.filter(v => (sc == null ? bestOf(m) : sc) >= v).length;
   const totalStars = () => GAMES.reduce((a, m) => a + starsOf(m), 0);
+  // 🌱 새싹 도장: 캐주얼에서 그 게임의 챌린지 ★1 기준을 넘기면 받는다 (연습 → 챌린지로 넘어가는 길)
+  const sproutOf = m => !!Save.d.sprout[m.id], sproutN = () => GAMES.filter(sproutOf).length;
+  const ASSIST = new Set(['leap', 'vine', 'stone', 'orbit', 'rps', 'tight']);   // 캐주얼에서 도우미가 판 내내 켜지는 게임
   const starHtml = n => '<b>' + '★'.repeat(n) + '</b>' + '★'.repeat(3 - n);
 
   // ───────── 업적 ─────────
@@ -222,6 +229,7 @@
     ['star60', '🌠', '밤하늘 주인', '별 60개 모으기', 60, () => totalStars()],
     ['three5', '🏅', '완벽주의', '별 3개 받은 게임 5종', 5, threeStar],
     ['three10', '💎', '빛나는 실력', '별 3개 받은 게임 10종', 10, threeStar],
+    ['sprout10', '🌱', '새싹 키우기', '캐주얼 새싹 도장 10개', 10, () => sproutN()],
     ['friend', '🐾', '새 친구', '새 캐릭터 하나 열기', NEED[12], () => totalStars()],
     ['allchar', '🎉', '모두 모여라', '캐릭터 22종 모두 열기', NEED[NC - 1], () => totalStars()],
     ['dress', '👗', '변신 놀이', '캐릭터 5종으로 놀기', 5, () => bits(ST('used'))],
@@ -316,7 +324,7 @@
     syncPause();
     $('#b-set').classList.toggle('hide', id === 'play'); if (id === 'play') closeSet();
     if (id === 'title') syncInstall();
-    $('#snd').style.display = (id === 'play' && Play.multi) || id === 'coop' ? 'none' : 'flex';
+    $('#snd').style.display = (id === 'play' && Play.multi) || id === 'coop' || id === 'ach' ? 'none' : 'flex';   // 업적 화면: 마지막 줄과 겹치지 않게
     $('#cbar').classList.toggle('on', id === 'coop');
     $('#pad').classList.toggle('on', id === 'coop' && touchDev);
     if (id === 'title') syncTitle();
@@ -357,14 +365,15 @@
   const Play = {
     g: null, meta: null, frames: 0, capF: 0, over: false, overT: 0, why: '', startAt: 0, started: false, lastC: 0,
     multi: false, label: '', best: 0, ci: 0, others: null, onOver: null, onEnd: null,
-    casual: false, speed: 1, acc: 0, lives: 1, bank: 0, rv: 0, reT: 0, seed: 0, paused: false, goF: 0, goTxt: '시작!',
+    casual: false, speed: 1, acc: 0, lives: 1, bank: 0, rv: 0, reT: 0, seed: 0, paused: false, goF: 0, goTxt: '시작!', assist: false, goal: 0,
     total() { return this.bank + (this.g ? this.g.score : 0); },
     start(meta, seed, o) {
       FX.clear();
       this.meta = meta; this.ci = o.ci; this.multi = !!o.multi; this.label = o.label || ''; this.best = o.best || 0;
       this.others = o.others || null; this.onOver = o.onOver || null; this.onEnd = o.onEnd || null;
-      this.g = meta.make({ rng: mulberry32(seed), ci: o.ci });
-      this.casual = !!o.casual; this.speed = this.casual ? 0.8 : 1; this.acc = 0; this.lives = this.casual ? 3 : 1; this.bank = 0; this.rv = 0; this.reT = 0; this.seed = seed;
+      this.casual = !!o.casual; this.assist = this.casual; this.goal = o.goal || 0;   // 캐주얼: 처음 도우미가 판 내내 켜져 있다
+      this.g = meta.make({ rng: mulberry32(seed), ci: o.ci, assist: this.assist });
+      this.speed = this.casual ? 0.8 : 1; this.acc = 0; this.lives = this.casual ? 3 : 1; this.bank = 0; this.rv = 0; this.reT = 0; this.seed = seed;
       this.frames = 0; this.capF = (o.cap || 0) * 60; this.over = false; this.overT = 0; this.why = '';
       this.started = false; this.startAt = performance.now() + (o.delay || 1500); this.lastC = 0; this.paused = false; this.goF = 0; this.goTxt = '시작!';
       Input.reset(); Input.enabled = false;
@@ -395,7 +404,7 @@
       }
       if (this.rv > 0) {   // 캐주얼: 쓰러진 모습을 잠깐 보여 주고 새 판으로 이어 한다
         this.g.update(NOINP);
-        if (--this.rv === 0) { this.bank += this.g.score; this.g = this.meta.make({ rng: mulberry32((this.seed + this.lives * 7919) | 0), ci: this.ci }); Input.reset(); Input.enabled = true; this.reT = 60; S.go(); }
+        if (--this.rv === 0) { this.bank += this.g.score; this.g = this.meta.make({ rng: mulberry32((this.seed + this.lives * 7919) | 0), ci: this.ci, assist: this.assist }); Input.reset(); Input.enabled = true; this.reT = 60; S.go(); }
         FX.update(); return;
       }
       if (this.reT > 0) this.reT--;
@@ -435,8 +444,9 @@
       }
       // 혼자 하기: 지금 점수가 전체 랭킹 몇 등인지 실시간으로
       if (this.casual) {   // 캐주얼: 남은 목숨
-        g.fillStyle = 'rgba(43,138,62,.9)'; rr(g, 16, 94, 222, 34, 15); g.fill();
-        txt(g, '🌱 캐주얼  ' + '♥'.repeat(this.lives) + '♡'.repeat(3 - this.lives), 30, 112, 20, '#fff', 'left');
+        const gs = this.goal ? (tot >= this.goal ? '  ·  목표 달성!' : '  ·  목표 ' + this.goal) : '';
+        g.fillStyle = 'rgba(43,138,62,.9)'; rr(g, 16, 94, gs ? 340 : 222, 34, 15); g.fill();
+        txt(g, '🌱 캐주얼  ' + '♥'.repeat(this.lives) + '♡'.repeat(3 - this.lives) + gs, 30, 112, 20, tot >= this.goal && this.goal ? '#FFE066' : '#fff', 'left');
         if (this.rv > 0) {
           g.fillStyle = 'rgba(59,42,74,.35)'; g.fillRect(0, 0, W, H);
           txt(g, '아이쿠!', 640, 290, 110, '#FF8A8A', 'center', OL, 22);
@@ -588,12 +598,12 @@
   let cur = GAMES[0], resultAt = 0;
   function openSelect() {
     Play.stop(); BGM.play('menu'); subscribe(null);
-    $('#starsum').textContent = '⭐ ' + totalStars() + ' / ' + GAMES.length * 3;
+    $('#starsum').textContent = casual() ? '🌱 새싹 ' + sproutN() + ' / ' + GAMES.length : '⭐ ' + totalStars() + ' / ' + GAMES.length * 3;
     renderModes();
     const ca = casual(), dg = ca ? null : dailyGame();
     $('#grid').innerHTML = GAMES.map((m, i) =>
       '<div class="card' + (m === dg ? ' daily' : '') + (kbSel && i === selIdx ? ' kf' : '') + '" data-game="' + i + '"><div class="ic" style="background:' + m.color + '">' + m.icon + '</div><div class="tx"><div class="nm">' + m.name +
-      '</div><div class="bs">' + ((Save.d.pc[m.id] | 0) || bestOf(m) || cbestOf(m) ? (ca ? '캐주얼 최고 ' + cbestOf(m) : '최고 ' + bestOf(m)) + m.unit : '아직 안 해 봤어요') + '</div><div class="stars">' + starHtml(starsOf(m)) + '</div></div>' +
+      '</div><div class="bs">' + ((Save.d.pc[m.id] | 0) || bestOf(m) || cbestOf(m) ? (ca ? '캐주얼 최고 ' + cbestOf(m) : '최고 ' + bestOf(m)) + m.unit : '아직 안 해 봤어요') + '</div><div class="stars">' + (ca ? '<span class="sp' + (sproutOf(m) ? ' on' : '') + '">' + (sproutOf(m) ? '🌱 새싹 도장' : '🌱 목표 ' + m.stars[0] + m.unit) + '</span>' : starHtml(starsOf(m))) + '</div></div>' +
       (m.isNew && !bestOf(m) && !cbestOf(m) ? '<div class="nw">NEW</div>' : '') + (m === dg ? '<div class="dly">🔥 오늘의 도전</div>' : '') + '</div>').join('');
     show('select');
   }
@@ -613,7 +623,8 @@
     cur = m; renderModes();
     $('#i-icon').textContent = m.icon; $('#i-icon').style.background = m.color;
     $('#i-name').textContent = m.name; $('#i-how').textContent = m.how; $('#i-ctl').textContent = m.ctl;
-    $('#i-stars').innerHTML = casual() ? '🌱 느릿느릿 0.8배 속도 · 목숨 3개! 쓰러져도 점수를 이어서 더해요<br>캐주얼 기록은 별 · 랭킹 없이 나만 봐요 (캐주얼 최고 ' + cbestOf(m) + m.unit + ')'
+    $('#i-stars').innerHTML = casual() ? '🌱 느릿느릿 0.8배 속도 · 목숨 3개! 쓰러져도 점수를 이어서 더해요' + (ASSIST.has(m.id) ? ' · 🧭 도우미가 판 내내 켜져요' : '') +
+        '<br>🌱 ' + m.stars[0] + m.unit + ' 이상이면 새싹 도장' + (sproutOf(m) ? ' (받았어요 ✓)' : '') + ' · 캐주얼 최고 ' + cbestOf(m) + m.unit + ' · 별 · 랭킹은 없어요'
       : (m === dailyGame() ? '🔥 오늘의 도전 게임! 오늘 기록은 오늘의 도전 랭킹에도 올라가요<br>' : '') + '★ ' + m.stars.map(v => v + m.unit).join(' · ') + ' 에서 별 획득';
     $('#i-stars').style.fontSize = '21px'; $('#i-stars').style.letterSpacing = '0'; $('#i-stars').style.color = '#8a7a9c';
     $('#i-me').innerHTML = casual() ? '' : meLine(m);
@@ -625,7 +636,7 @@
   function nextStar(m) { const b = bestOf(m), v = m.stars.find(x => b < x); return v == null ? 0 : v - b; }
   function meLine(m) {
     const n = Save.d.pc[m.id] | 0, b = bestOf(m);
-    if (!n && !b) return '처음 해 보는 게임이에요! 천천히 해 봐요 🙂';
+    if (!n && !b && !cbestOf(m)) return '처음 해 보는 게임이에요! 어려우면 🌱 캐주얼로 먼저 연습해 봐요';
     const ns = nextStar(m);
     return '내 최고 ' + b + m.unit + ' <span class="st">' + starHtml(starsOf(m)) + '</span>' + (ns ? ' · 다음 ★까지 <b>' + ns + m.unit + '</b>' : ' · 별을 다 모았어요!') + (n ? ' · ' + n + '판 했어요' : '');
   }
@@ -652,7 +663,7 @@
   }
   function startSolo() {
     const ca = casual();
-    Play.start(cur, (Math.random() * 2147483647) | 0, { ci: Save.d.ci, cap: cur.soloCap || 0, delay: 1800, best: ca ? cbestOf(cur) : bestOf(cur), casual: ca, onEnd: ca ? casualResult : soloResult });
+    Play.start(cur, (Math.random() * 2147483647) | 0, { ci: Save.d.ci, cap: cur.soloCap || 0, delay: 1800, best: ca ? cbestOf(cur) : bestOf(cur), casual: ca, goal: ca ? cur.stars[0] : 0, onEnd: ca ? casualResult : soloResult });
     show('play');
   }
   function playStat(score, ca) { // 난이도 점검용: 점수만 서버 통계로 (이름 없이). 처음 해 본 판인지도 함께.
@@ -672,7 +683,7 @@
     const prev = bestOf(cur), before = totalStars();
     if (score > prev) { Save.d.best[cur.id] = score; Save.store(); }
     const after = totalStars();
-    $('#r-name').textContent = cur.icon + ' ' + cur.name; $('#r-stars').style.display = '';
+    $('#r-name').textContent = cur.icon + ' ' + cur.name; $('#r-stars').style.display = ''; $('#r-chal').style.display = 'none';
     $('#r-rec').style.display = score > prev && score > 0 ? 'block' : 'none';
     $('#r-score').textContent = score + cur.unit;
     const ns = nextStar(cur);
@@ -704,9 +715,13 @@
     $('#r-best').textContent = '캐주얼 최고 기록 ' + Math.max(prev, score) + cur.unit;
     lastLine('lastz', score);
     $('#r-stars').innerHTML = ''; $('#r-stars').style.display = 'none';
-    $('#r-unlock').textContent = ''; $('#r-casual').style.display = 'none';
-    $('#r-rank').textContent = '캐주얼 모드는 별 · 랭킹 없이 편하게 즐겨요. 실력을 겨루려면 🔥 챌린지 모드로!';
-    if (score > prev && score > 0) S.fanfare();
+    $('#r-casual').style.display = 'none'; $('#r-chal').style.display = '';
+    const goal = cur.stars[0], fresh = score >= goal && !sproutOf(cur);
+    if (fresh) { Save.d.sprout[cur.id] = Date.now(); Save.store(); }
+    $('#r-stars').innerHTML = '<span class="sprout' + (sproutOf(cur) ? ' on' : '') + '">🌱</span>'; $('#r-stars').style.display = '';
+    $('#r-unlock').textContent = fresh ? '🌱 새싹 도장을 받았어요! 목표 ' + goal + cur.unit + ' 달성 · 이제 🔥 챌린지에서 ★을 받아 봐요' : '';
+    $('#r-rank').textContent = score >= goal ? (fresh ? '' : '목표 ' + goal + cur.unit + ' 달성! 새싹 도장 ' + sproutN() + ' / ' + GAMES.length) : '🌱 새싹 도장까지 ' + (goal - score) + cur.unit + ' 남았어요 (목표 ' + goal + cur.unit + ')';
+    if ((score > prev && score > 0) || fresh) S.fanfare();
     Ach.played(Save.d.ci); Ach.check();
     resultAt = performance.now();
     show('result');
@@ -2690,7 +2705,8 @@
     list: openSelect, go: startSolo, next: nextGame,
     quit() { noteQuit(); openSelect(); }, pause: pauseSolo, resume: resumeSolo,
     restart() { noteQuit(); startSolo(); },
-    trycasual() { Save.d.mode = 'casual'; Save.store(); startSolo(); },   // 챌린지에서 연달아 별을 못 받으면 권하는 연습
+    trycasual() { Save.d.mode = 'casual'; Save.store(); startSolo(); },
+    trychal() { Save.d.mode = 'challenge'; Save.store(); startSolo(); },   // 캐주얼로 연습한 뒤 바로 챌린지로   // 챌린지에서 연달아 별을 못 받으면 권하는 연습
     create() { needNet(() => send({ t: 'create', pub: false })); },
     createpub() { needNet(() => send({ t: 'create', pub: true })); },
     quick() { needNet(() => send({ t: 'quick' })); },

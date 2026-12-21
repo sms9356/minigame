@@ -419,7 +419,7 @@ GAMES.push({
           g.fillStyle = OL; rr(g, sx - 62, GY - 124, 124, 24, 12); g.fill();
           g.fillStyle = p > 0.8 ? '#FF6B6B' : p > 0.45 ? '#FFD93B' : '#8BE04E'; rr(g, sx - 57, GY - 119, Math.max(10, 114 * p), 14, 7); g.fill();
         }
-        if (chg && idx < 3 && !this.dead) {   // 처음 세 번: 지금 떼면 떨어질 자리 (연잎 위면 금색)
+        if (chg && (idx < 3 || E.assist) && !this.dead) {   // 처음 세 번: 지금 떼면 떨어질 자리 (연잎 위면 금색)
           const lx = px + 150 + p * 540, mx = lx - cam; let on = false;
           for (let i = idx + 1; i < Math.min(plats.length, idx + 8); i++) if (Math.abs(lx - plats[i].x) <= plats[i].w / 2 + 10) { on = true; break; }
           g.lineWidth = 4; g.strokeStyle = on ? '#FFD93B' : 'rgba(255,255,255,.85)'; ell(g, mx, GY + 12, 34, 12); g.stroke();

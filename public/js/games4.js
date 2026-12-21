@@ -233,7 +233,7 @@ GAMES.push({
             txt(g, RPS_NAME[i], bx, 680, 20, OL, 'center');
           }
           if (ph === 1) for (let i = 0; i < 2; i++) txt(g, '›', 580 + i * 120, 642, 34, OL, 'center');
-          if (ph === 1 && this.score < 3) txt(g, '이 손일 때!', 520 + answer() * 120, 568, 24, '#FF922B', 'center', OL, 6);   // 처음 세 판: 정답 손 알려 주기
+          if (ph === 1 && (this.score < 3 || E.assist)) txt(g, '이 손일 때!', 520 + answer() * 120, 568, 24, '#FF922B', 'center', OL, 6);   // 처음 세 판: 정답 손 알려 주기
         }
         if (ph === 2) txt(g, why, 640, 250, 56, ok ? '#69DB7C' : '#FF6B6B', 'center', OL, 9);
         txt(g, '♥'.repeat(Math.max(0, hearts)) + '♡'.repeat(3 - Math.max(0, hearts)), W - 30, 60, 40, '#FF6B8B', 'right', OL);
