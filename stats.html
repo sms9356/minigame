@@ -155,9 +155,26 @@ details table { margin-top: 8px; max-width: 420px; }
           '<td class="tag"><i style="background:' + TAG[r.verdict][0] + '"></i>' + TAG[r.verdict][1] + '</td></tr>';
       }).join('') + '</table></div>' +
       '<p class="note">빨간 점(어려움)인 게임은 줄 그은 숫자 대신 굵은 숫자로 별 기준을 낮추는 것을 추천해요. 비율은 게임마다 최근 600판으로 계산해요. 같은 사람이 여러 번 한 판도 모두 들어가요. "처음 판"은 그 게임을 처음 해 본 판만 모은 것이에요 (괄호 안은 판 수).</p></div>' +
+      partyHtml(S.party || {}) +
       coopHtml(S.coop || {}) +
       '<p class="note">마지막 갱신 ' + new Date(S.at).toLocaleString('ko-KR') + ' · 새로고침하면 최신 통계를 불러와요.</p>';
     document.getElementById('out').innerHTML = h;
+  }
+  function partyHtml(P) { // 대결 파티: 게임마다 라운드 수 · 인원 · 시간이 다 돼서 끝난 비율 · 라운드 길이
+    const g = P.g || {}, s = P.s | 0, f = P.f | 0, q = P.q | 0;
+    const med = t => { if (!t || !t.length) return null; const a = t.slice().sort((x, y) => x - y); return a[a.length >> 1]; };
+    const mmss = ms => Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0');
+    const rows = GAMES.map(m => ({ m, v: g[m.id] || { n: 0, p: 0, to: 0, t: [] } })).filter(r => r.v.n).sort((a, b) => b.v.to / b.v.n - a.v.to / a.v.n || b.v.n - a.v.n);
+    const rounds = rows.reduce((a, r) => a + r.v.n, 0);
+    let h = '<h2>대결 파티</h2><p class="sub">"시간 초과"는 누군가 끝까지 안 끝나서 제한 시간이 다 된 라운드예요. 높으면 먼저 끝난 친구들이 오래 기다린 게임이에요.</p>' +
+      '<div class="tiles">' + tile(fmt(s), '시작한 파티') + tile(fmt(f), '끝까지 한 파티') + tile(fmt(q), '중간에 그만둔 파티') + tile(fmt(rounds), '라운드') + '</div>';
+    if (!rows.length) return h + '<div class="card"><p class="sub">아직 모은 대결 파티 기록이 없어요.</p></div>';
+    h += '<div class="card"><div class="tw"><table><tr><th>게임</th><th class="num">라운드</th><th class="num">인원 (평균)</th><th class="num">시간 초과</th><th class="num">라운드 길이 (중앙값)</th><th class="num hide-sm">제한 시간</th></tr>' +
+      rows.map(r => { const v = r.v, m = med(v.t);
+        return '<tr class="' + (v.n < 5 ? 'few' : '') + '"><td class="gname">' + r.m.icon + ' ' + esc(r.m.name) + '</td><td class="num">' + fmt(v.n) + '</td><td class="num">' + (v.p / v.n).toFixed(1) + '</td>' +
+          '<td class="num">' + pct(v.to / v.n) + '</td><td class="num">' + (m == null ? '–' : mmss(m)) + '</td><td class="num hide-sm">' + mmss(r.m.cap * 1000) + '</td></tr>'; }).join('') +
+      '</table></div><p class="note">한 번도 나오지 않은 게임은 빼고 보여요. 라운드 5번 미만은 흐리게 보여요.</p></div>';
+    return h;
   }
   function coopHtml(C) { // 협동 모험: 스테이지마다 시작·클리어·다시 하기·그만둠
     if (typeof Coop === 'undefined') return '';

@@ -178,8 +178,9 @@ input.inp:focus { border-color: var(--pink); }
 .pod { display: flex; flex-direction: column; align-items: center; font-size: 26px; }
 .pod .st { width: 170px; border: 5px solid var(--ink); border-bottom: none; border-radius: 18px 18px 0 0; display: flex; align-items: flex-start; justify-content: center; font-size: 46px; padding-top: 6px; }
 .pod .pts { font-size: 20px; color: #6b5a80; }
-#rest { display: grid; grid-template-columns: repeat(3, 230px); gap: 6px 14px; font-size: 21px; }
+#rest { display: grid; grid-template-columns: repeat(3, 250px); gap: 6px 14px; font-size: 21px; }
 #rest div { background: #fff; border: 3px solid var(--ink); border-radius: 12px; padding: 2px 12px; display: flex; justify-content: space-between; }
+#rest div { gap: 8px; } #rest div span { white-space: nowrap; } #rest div span:first-child { overflow: hidden; text-overflow: ellipsis; } #rest small { font-size: 15px; opacity: .7; margin-left: 4px; }
 
 /* 랭킹 */
 #ranktabs { position: absolute; left: 22px; top: 92px; width: 262px; bottom: 20px; display: flex; flex-direction: column; gap: 7px; overflow-y: auto; touch-action: pan-y; padding: 4px 8px 8px 6px; }
@@ -219,6 +220,13 @@ input.inp:focus { border-color: var(--pink); }
 #b-install.on { display: block; }
 #setpop { position: absolute; inset: 0; background: rgba(59, 42, 74, .55); display: none; align-items: center; justify-content: center; z-index: 45; }
 #setpop.on { display: flex; }
+#gpick { position: absolute; inset: 0; background: rgba(59, 42, 74, .55); display: none; align-items: center; justify-content: center; z-index: 45; }
+#gpick.on { display: flex; }
+#gpanel { width: 1120px; gap: 12px; padding: 20px 28px 22px; }
+#gp-n { font-size: 21px; }
+#gp-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; width: 100%; }
+#gp-grid .btn { font-size: 20px; padding: 7px 10px; min-width: 0; background: #fff; opacity: .5; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 3px 0 var(--ink); }
+#gp-grid .btn.on { background: var(--yellow); opacity: 1; }
 #setpanel { width: 760px; gap: 6px; padding: 22px 34px 24px; }
 #setpanel h2 { margin-bottom: 4px; }
 .set-row { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 62px; border-bottom: 3px dashed rgba(59, 42, 74, .18); }
@@ -488,7 +496,7 @@ input.inp:focus { border-color: var(--pink); }
       <div id="podium"></div>
       <div id="tfinal"></div>
       <div id="rest"></div>
-      <div class="row"><button class="btn pink" id="f-lobby" data-act="tolobby">대기실로 돌아가기</button><span class="lbl" id="f-wait">방장이 대기실로 돌아가기를 기다리는 중…</span></div>
+      <div class="row"><button class="btn mint" id="f-again" data-act="again">🔁 한 판 더</button><button class="btn pink" id="f-lobby" data-act="tolobby">대기실로 돌아가기</button><span class="lbl" id="f-wait">방장이 한 판 더 하거나 대기실로 돌아가기를 기다리는 중…</span></div>
     </div>
   </section>
 
@@ -508,6 +516,14 @@ input.inp:focus { border-color: var(--pink); }
   <div id="pad"><div class="pb" data-k="l">◀</div><div class="pb" data-k="r">▶</div><div class="pb" data-k="j">⬆</div></div>
   <button class="btn sm white" id="quit" data-act="quit">✕ 그만하기</button>
   <div id="snd"><button class="btn" id="b-sfx" title="효과음">🔊</button><button class="btn" id="b-bgm" title="음악">🎵</button><button class="btn" id="b-set" title="설정">⚙️</button></div>
+  <div id="gpick">
+    <div class="panel" id="gpanel">
+      <h2>🎮 대결 파티 게임 고르기</h2>
+      <div class="lbl" id="gp-n"></div>
+      <div id="gp-grid"></div>
+      <div class="row"><button class="btn sm white" data-act="gpall">전부 고르기</button><button class="btn sm white" data-act="gpnone">모두 빼기</button><button class="btn pink" data-act="gpok">완료</button></div>
+    </div>
+  </div>
   <div id="setpop">
     <div class="panel" id="setpanel">
       <h2>⚙️ 설정</h2>
