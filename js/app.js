@@ -19,7 +19,7 @@
   const NOSERVER = '멀티·랭킹 서버에 연결할 수 없어요. PC에서 "게임 시작.bat"으로 서버를 켠 뒤, 그 주소로 들어와 주세요.';
 
   // ── 버전·패치노트 ──
-  const VERSION = '4.8';
+  const VERSION = '4.9';
   // 오늘의 도전: 날짜(한국 시간)로 정해지는 게임 하나. 서버가 알려 주는 값이 우선, 서버가 없으면 같은 방식으로 계산
   const kday = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   function dailyGameOf(day) {
@@ -33,6 +33,10 @@
   const dailyGame = () => (dailyFromServer && dailyFromServer.day === kday() && GAME_BY_ID[dailyFromServer.game]) || dailyGameOf(kday());
   const seenNow = () => (parseFloat(Save.d.seen) || 0) >= parseFloat(VERSION);   // 이미 본 버전이 더 높아도(예전 2.2) 본 것으로
   const NOTES = [
+    { v: '4.9', date: '2026.12.21', title: '미니게임 갈래 · 누르면 시작', secs: [
+      ['🧭 다섯 갈래', ["게임을 ⏱ 타이밍 · 🎮 조종 · 🎯 힘 · 겨냥 · ⚡ 순발력 · 🧠 판단 다섯 갈래로 나눴어요. 게임 고르기에서 갈래별로 골라 보고, 시작 화면에서 갈래와 끝나는 방식을 알 수 있어요.","가만히 있으면 금방 쓰러지는 7종(줄넘기 · 달려라 폴짝 · 벽 타기 · 둥실 풍선 · 꿀벌 지그재그 · 외줄 타기 · 모양 맞추기)은 혼자 할 때 카운트다운 대신 내가 누르면 시작해요."]],
+      ['🔧 다듬은 점', ["가위바위보: \"져라 · 비겨라\"가 처음 나올 때 뜻과 정답 손을 알려 줘요. 점수가 오를수록 생각할 시간이 줄어드는 규칙이 빠져 있던 것을 고쳤어요 (1초 밑으로는 안 줄어요).","게임 설명을 짧게 다듬었어요. 통계 페이지에 갈래별 표가 생겼어요."]],
+    ] },
     { v: '4.8', date: '2026.12.21', title: '캐주얼 새싹 도장 · 도우미 계속 켜기', secs: [
       ['🌱 새싹 도장', ['캐주얼에서 그 게임의 챌린지 ★1 기준을 넘기면 🌱 새싹 도장을 받아요. 게임 고르기에 목표와 도장이 보이고, 게임 중에도 목표를 알려 줘요.','캐주얼 결과 화면의 🔥 챌린지로 도전 버튼으로 연습한 게임을 바로 챌린지로 해요. 새싹 도장 10개 업적도 생겼어요.']],
       ['🧭 연습 도우미', ['캐주얼에서는 멀리 폴짝 · 덩굴 그네 · 징검다리 · 별 건너기 · 가위바위보 · 외줄 타기의 도우미가 처음 몇 번이 아니라 판 내내 켜져 있어요.','처음 해 보는 게임의 시작 화면에서 캐주얼로 먼저 연습해 보기를 권해요.']],
@@ -207,7 +211,7 @@
   const totalStars = () => GAMES.reduce((a, m) => a + starsOf(m), 0);
   // 🌱 새싹 도장: 캐주얼에서 그 게임의 챌린지 ★1 기준을 넘기면 받는다 (연습 → 챌린지로 넘어가는 길)
   const sproutOf = m => !!Save.d.sprout[m.id], sproutN = () => GAMES.filter(sproutOf).length;
-  const ASSIST = new Set(['leap', 'vine', 'stone', 'orbit', 'rps', 'tight']);   // 캐주얼에서 도우미가 판 내내 켜지는 게임
+  const ASSIST = new Set(ASSIST_GAMES);   // 캐주얼에서 도우미가 판 내내 켜지는 게임 (kinds.js)
   const starHtml = n => '<b>' + '★'.repeat(n) + '</b>' + '★'.repeat(3 - n);
 
   // ───────── 업적 ─────────
@@ -365,7 +369,7 @@
   const Play = {
     g: null, meta: null, frames: 0, capF: 0, over: false, overT: 0, why: '', startAt: 0, started: false, lastC: 0,
     multi: false, label: '', best: 0, ci: 0, others: null, onOver: null, onEnd: null,
-    casual: false, speed: 1, acc: 0, lives: 1, bank: 0, rv: 0, reT: 0, seed: 0, paused: false, goF: 0, goTxt: '시작!', assist: false, goal: 0,
+    casual: false, speed: 1, acc: 0, lives: 1, bank: 0, rv: 0, reT: 0, seed: 0, paused: false, goF: 0, goTxt: '시작!', assist: false, goal: 0, tapStart: false, waitTap: false,
     total() { return this.bank + (this.g ? this.g.score : 0); },
     start(meta, seed, o) {
       FX.clear();
@@ -376,6 +380,8 @@
       this.speed = this.casual ? 0.8 : 1; this.acc = 0; this.lives = this.casual ? 3 : 1; this.bank = 0; this.rv = 0; this.reT = 0; this.seed = seed;
       this.frames = 0; this.capF = (o.cap || 0) * 60; this.over = false; this.overT = 0; this.why = '';
       this.started = false; this.startAt = performance.now() + (o.delay || 1500); this.lastC = 0; this.paused = false; this.goF = 0; this.goTxt = '시작!';
+      // 누르면 시작 (규칙 G1): 한 번 실수하면 끝나고 가만히 있으면 금방 쓰러지는 게임은, 혼자 할 때 카운트다운 대신 내가 처음 누를 때 시작한다
+      this.tapStart = !!o.tapStart; this.waitTap = this.tapStart; if (this.tapStart) { this.startAt = performance.now() + 450; this.goTxt = ''; this.tapMsg = '누르면 시작!'; }
       Input.reset(); Input.enabled = false;
       if (meta.noBgm) BGM.stop(); else BGM.play('game');
     },
@@ -389,12 +395,21 @@
     resume() {
       if (!this.paused) return;
       this.paused = false; this.started = false; this.startAt = performance.now() + 2000; this.lastC = 0; this.goTxt = this.frames ? '계속!' : '시작!';
+      if (this.tapStart) { this.waitTap = true; this.startAt = performance.now() + 350; this.goTxt = ''; this.tapMsg = '누르면 계속!'; }   // 누르면 다시 움직인다
       Input.reset(); Input.enabled = false;
       if (!this.meta.noBgm) BGM.play('game');
     },
     freeze() { if (this.g && !this.over) { this.over = true; this.why = 'time'; this.overT = 999; Input.enabled = false; } },
     step() {
       if (!this.g || this.paused) return;
+      if (!this.started && this.waitTap) {
+        if (performance.now() < this.startAt) return;
+        Input.enabled = true;
+        if (Input._p || Input.down || Input._t.length || Input._k.length) {   // 짧게 톡 친 것(누르고 바로 뗌)도 잡는다   // 시작 누름은 게임에 넘기지 않는다 (누르고 있는 것만 이어서)
+          this.started = true; this.waitTap = false; this.goF = this.frames; Input._p = false; Input._t = []; Input._k = []; S.go();
+        }
+        return;
+      }
       if (!this.started) {
         const left = this.startAt - performance.now(), c = Math.ceil(left / 1000);
         if (c !== this.lastC && c >= 1 && c <= 3) S.tick();
@@ -404,7 +419,7 @@
       }
       if (this.rv > 0) {   // 캐주얼: 쓰러진 모습을 잠깐 보여 주고 새 판으로 이어 한다
         this.g.update(NOINP);
-        if (--this.rv === 0) { this.bank += this.g.score; this.g = this.meta.make({ rng: mulberry32((this.seed + this.lives * 7919) | 0), ci: this.ci, assist: this.assist }); Input.reset(); Input.enabled = true; this.reT = 60; S.go(); }
+        if (--this.rv === 0) { this.bank += this.g.score; this.g = this.meta.make({ rng: mulberry32((this.seed + this.lives * 7919) | 0), ci: this.ci, assist: this.assist }); Input.reset(); Input.enabled = true; this.reT = 60; S.go(); if (this.tapStart) { this.started = false; this.waitTap = true; this.startAt = performance.now() + 350; this.reT = 0; Input.enabled = false; this.tapMsg = '누르면 다시 시작!'; } }
         FX.update(); return;
       }
       if (this.reT > 0) this.reT--;
@@ -461,14 +476,21 @@
           txt(g, '🏆 실시간 ' + s, 30, 112, 20, '#fff', 'left');
         }
       }
-      if (!this.started) {
+      if (!this.started && this.waitTap) {
+        g.fillStyle = 'rgba(59,42,74,.3)'; g.fillRect(0, 0, W, H);
+        if (performance.now() >= this.startAt && screen === 'play' && !this.paused) {
+          const bob = Math.sin(performance.now() / 180) * 6;
+          txt(g, this.tapMsg, 640, 310 + bob, 92, '#FFD93B', 'center', OL, 22);
+          txt(g, this.meta.ctl, 640, 400, 32, '#fff', 'center', OL, 8);
+        }
+      } else if (!this.started) {
         g.fillStyle = 'rgba(59,42,74,.25)'; g.fillRect(0, 0, W, H);
         const left = this.startAt - performance.now();
         if (left <= 3000 && screen === 'play') {
           const c = Math.max(1, Math.ceil(left / 1000)), f = 1 - (left / 1000 - (c - 1));
           txt(g, String(c), 640, 330, 200 - f * 50, '#FFD93B', 'center', OL, 26);
         }
-      } else if (this.frames - this.goF < 45 && !this.over && this.rv === 0) {
+      } else if (this.goTxt && this.frames - this.goF < 45 && !this.over && this.rv === 0) {
         txt(g, this.goTxt, 640, 330, 120, '#fff', 'center', OL, 22);
       }
       if (this.over) {
@@ -599,10 +621,10 @@
   function openSelect() {
     Play.stop(); BGM.play('menu'); subscribe(null);
     $('#starsum').textContent = casual() ? '🌱 새싹 ' + sproutN() + ' / ' + GAMES.length : '⭐ ' + totalStars() + ' / ' + GAMES.length * 3;
-    renderModes();
+    renderModes(); renderKinds();
     const ca = casual(), dg = ca ? null : dailyGame();
-    $('#grid').innerHTML = GAMES.map((m, i) =>
-      '<div class="card' + (m === dg ? ' daily' : '') + (kbSel && i === selIdx ? ' kf' : '') + '" data-game="' + i + '"><div class="ic" style="background:' + m.color + '">' + m.icon + '</div><div class="tx"><div class="nm">' + m.name +
+    $('#grid').innerHTML = GAMES.map((m, i) => kindF && m.kind !== kindF ? '' :
+      '<div class="card' + (m === dg ? ' daily' : '') + (kbSel && i === selIdx ? ' kf' : '') + '" data-game="' + i + '"><div class="ic" style="background:' + m.color + '">' + m.icon + '</div>' + (KIND_INFO[m.kind] ? '<div class="kd">' + KIND_INFO[m.kind].icon + '</div>' : '') + '<div class="tx"><div class="nm">' + m.name +
       '</div><div class="bs">' + ((Save.d.pc[m.id] | 0) || bestOf(m) || cbestOf(m) ? (ca ? '캐주얼 최고 ' + cbestOf(m) : '최고 ' + bestOf(m)) + m.unit : '아직 안 해 봤어요') + '</div><div class="stars">' + (ca ? '<span class="sp' + (sproutOf(m) ? ' on' : '') + '">' + (sproutOf(m) ? '🌱 새싹 도장' : '🌱 목표 ' + m.stars[0] + m.unit) + '</span>' : starHtml(starsOf(m))) + '</div></div>' +
       (m.isNew && !bestOf(m) && !cbestOf(m) ? '<div class="nw">NEW</div>' : '') + (m === dg ? '<div class="dly">🔥 오늘의 도전</div>' : '') + '</div>').join('');
     show('select');
@@ -619,8 +641,22 @@
       }
     }
   }
+  // 갈래로 걸러 보기 (⏱ 타이밍 · 🎮 조종 · 🎯 힘 · 겨냥 · ⚡ 순발력 · 🧠 판단)
+  let kindF = '';
+  function renderKinds() {
+    const box = $('#kindtabs'); box.innerHTML = '';
+    for (const k of [''].concat(Object.keys(KIND_INFO))) {
+      const n = k ? GAMES.filter(m => m.kind === k).length : GAMES.length, info = KIND_INFO[k];
+      const b = document.createElement('button'); b.className = 'btn sm kt' + (kindF === k ? ' on' : '');
+      b.textContent = (k ? info.icon + ' ' + info.name : '전체') + ' ' + n; if (info) b.title = info.tip;
+      b.onclick = () => { if (kindF === k) return; S.click(); kindF = k; kbSel = false; openSelect(); };
+      box.appendChild(b);
+    }
+  }
   function openIntro(m) {
     cur = m; renderModes();
+    const ki = KIND_INFO[m.kind];
+    $('#i-kind').textContent = (ki ? ki.icon + ' ' + ki.name + ' · ' : '') + (m.endTxt || '') + (m.tapStart ? ' · 누르면 시작' : '');
     $('#i-icon').textContent = m.icon; $('#i-icon').style.background = m.color;
     $('#i-name').textContent = m.name; $('#i-how').textContent = m.how; $('#i-ctl').textContent = m.ctl;
     $('#i-stars').innerHTML = casual() ? '🌱 느릿느릿 0.8배 속도 · 목숨 3개! 쓰러져도 점수를 이어서 더해요' + (ASSIST.has(m.id) ? ' · 🧭 도우미가 판 내내 켜져요' : '') +
@@ -654,16 +690,18 @@
   function nextGame() { const i = GAMES.indexOf(cur); openIntro(GAMES[(i + 1) % GAMES.length]); }
   // 게임 고르기 키보드: 화살표로 고르고 스페이스 · 엔터로 시작 화면
   let selIdx = 0, kbSel = false;
-  function moveSel(dx, dy) {
-    const cols = 5, n = GAMES.length;
+  function moveSel(dx, dy) {   // 보이는 카드(갈래로 거른 것) 안에서만 움직인다
+    const vis = GAMES.map((m, i) => i).filter(i => !kindF || GAMES[i].kind === kindF), cols = 5, n = vis.length;
+    let p = vis.indexOf(selIdx); if (p < 0) p = 0;
     if (!kbSel) kbSel = true;
-    else if (dx) selIdx = (selIdx + dx + n) % n;
-    else { const j = selIdx + dy * cols; if (j >= 0 && j < n) selIdx = j; }
-    $$('#grid .card').forEach((c, i) => c.classList.toggle('kf', i === selIdx));
+    else if (dx) p = (p + dx + n) % n;
+    else { const j = p + dy * cols; if (j >= 0 && j < n) p = j; }
+    selIdx = vis[p];
+    $$('#grid .card').forEach(c => c.classList.toggle('kf', +c.dataset.game === selIdx));
   }
   function startSolo() {
     const ca = casual();
-    Play.start(cur, (Math.random() * 2147483647) | 0, { ci: Save.d.ci, cap: cur.soloCap || 0, delay: 1800, best: ca ? cbestOf(cur) : bestOf(cur), casual: ca, goal: ca ? cur.stars[0] : 0, onEnd: ca ? casualResult : soloResult });
+    Play.start(cur, (Math.random() * 2147483647) | 0, { ci: Save.d.ci, cap: cur.soloCap || 0, delay: 1800, best: ca ? cbestOf(cur) : bestOf(cur), casual: ca, goal: ca ? cur.stars[0] : 0, tapStart: cur.tapStart, onEnd: ca ? casualResult : soloResult });
     show('play');
   }
   function playStat(score, ca) { // 난이도 점검용: 점수만 서버 통계로 (이름 없이). 처음 해 본 판인지도 함께.

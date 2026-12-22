@@ -73,22 +73,27 @@ h2 { font-size: 44px; font-weight: normal; }
 .card.kf { outline: 5px solid #7048e8; outline-offset: 3px; transform: translateY(-4px); }
 
 /* 게임 고르기 */
-#grid { display: grid; grid-template-columns: repeat(5, 238px); gap: 8px 10px; }
-#s-select { justify-content: flex-start; padding-top: 92px; gap: 12px; }
+#grid { display: grid; grid-template-columns: repeat(5, 238px); gap: 5px 10px; }
+#s-select { justify-content: flex-start; padding-top: 88px; gap: 9px; }
+#kindtabs { display: flex; gap: 8px; justify-content: center; }
+#kindtabs .btn.kt { font-size: 18px; padding: 3px 14px; background: #fff; box-shadow: 0 3px 0 var(--ink); border-width: 3px; }
+#kindtabs .btn.kt.on { background: #FFD93B; }
+.card .kd { position: absolute; right: 7px; top: 3px; font-size: 15px; opacity: .85; }
+#i-kind { font-size: 19px; color: #5f4b8b; background: #F3EEFA; border-radius: 14px; padding: 2px 14px; margin-top: -4px; }
 #modetabs, #i-modes { display: flex; gap: 14px; justify-content: center; }
 .btn.mode { display: flex; flex-direction: column; align-items: center; font-size: 23px; padding: 5px 26px 6px; min-width: 300px; background: #fff; line-height: 1.15; }
 .btn.mode small { font-size: 16px; color: #8a7a9c; }
 .btn.mode.casual.on { background: #B2F2BB; } .btn.mode.challenge.on { background: #FFC9A8; }
 #i-modes .btn.mode { min-width: 270px; font-size: 21px; }
 #s-intro .panel { gap: 6px; padding-top: 52px; padding-bottom: 20px; }
-.card { position: relative; height: 70px; border: 4px solid var(--ink); border-radius: 22px; background: var(--paper); box-shadow: 0 6px 0 var(--ink); cursor: pointer; overflow: hidden; display: flex; align-items: stretch; transition: transform .08s; }
+.card { position: relative; height: 66px; border: 4px solid var(--ink); border-radius: 22px; background: var(--paper); box-shadow: 0 6px 0 var(--ink); cursor: pointer; overflow: hidden; display: flex; align-items: stretch; transition: transform .08s; }
 .card:hover { transform: translateY(-4px); }
 .card:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--ink); }
 .card .ic { width: 64px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 34px; border-right: 4px solid var(--ink); }
 .card .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding-left: 10px; }
 .card .nm { font-size: 20px; white-space: nowrap; line-height: 1.15; }
 .card .bs { font-size: 15px; color: #8a7a9c; line-height: 1.15; }
-.card .stars { font-size: 17px; letter-spacing: 2px; margin-top: 0; line-height: 1.15; }
+.card .stars { font-size: 17px; letter-spacing: 2px; margin-top: 0; line-height: 1; }
 .card .nw { position: absolute; left: -3px; top: -3px; background: var(--pink); color: #fff; font-size: 14px; padding: 2px 9px 2px 10px; border: 3px solid var(--ink); border-radius: 18px 0 12px 0; }
 .stars { font-size: 30px; letter-spacing: 4px; margin-top: 2px; color: #d9d0e4; }
 .stars b { color: #FFB800; font-weight: normal; -webkit-text-stroke: 1.5px var(--ink); }
@@ -386,6 +391,7 @@ input.inp:focus { border-color: var(--pink); }
   <section id="s-select" class="scr">
     <div class="topbar"><button class="btn sm white" data-act="home">← 처음으로</button><h2>미니게임 고르기</h2><div class="pill" id="starsum">⭐ 0 / 30</div></div>
     <div id="modetabs"></div>
+    <div id="kindtabs"></div>
     <div id="grid"></div>
   </section>
 
@@ -420,6 +426,7 @@ input.inp:focus { border-color: var(--pink); }
     <div class="panel" style="min-width:620px">
       <div class="gicon" id="i-icon"></div>
       <h2 id="i-name"></h2>
+      <div id="i-kind"></div>
       <p class="how" id="i-how"></p>
       <p class="ctl" id="i-ctl"></p>
       <p class="keys">버튼 = 스페이스바 · 마우스 클릭 · 화면 터치 · 게임 중 Esc = 잠깐 멈춤</p>
@@ -579,6 +586,7 @@ input.inp:focus { border-color: var(--pink); }
 <script src="js/games3.js"></script>
 <script src="js/games4.js"></script>
 <script src="js/games5.js"></script>
+<script src="js/kinds.js"></script>
 <script src="js/coop.js"></script>
 <script src="js/config.js"></script>
 <script src="js/app.js"></script>

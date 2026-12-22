@@ -437,7 +437,7 @@ GAMES.push({
 // 7 ─ 과일 받기 ───────────────────────────────────────────
 GAMES.push({
   id: 'catch', name: '과일 받기', icon: '🍎', color: '#FF8A65', unit: '점', stars: [15, 30, 50], cap: 48,
-  how: '45초 동안 떨어지는 과일을 바구니로 받아요. 5개 연속이면 점수 두 배, 폭탄은 -3점!', ctl: '누르기 = 방향 바꾸기',
+  how: '떨어지는 과일을 바구니로 받아요. 5개 연속이면 점수 두 배, 폭탄은 -3점!', ctl: '누르기 = 방향 바꾸기',
   make(E) {
     const R = E.rng, GY = 600, DUR = 45 * 60, FR = ['#FF5D5D', '#FFA94D', '#B57BFF', '#8BE04E'];
     let x = 640, dir = 1, items = [], t = 0, next = 50, stun = 0, combo = 0;
@@ -615,7 +615,7 @@ GAMES.push({
 // 10 ─ 번쩍 반응 ──────────────────────────────────────────
 GAMES.push({
   id: 'react', name: '번쩍 반응', icon: '⚡', color: '#9B7BFF', unit: '점', stars: [1000, 1500, 1850], cap: 50,
-  how: '상자에서 친구가 튀어나오면 바로 누르기! 가시 고슴도치(가짜)에 속으면 -150점. 6번 합산.', ctl: '누르기 = 잡기',
+  how: '상자에서 친구가 튀어나오면 바로 누르기! 가시 고슴도치(가짜)에 속으면 -150점.', ctl: '누르기 = 잡기',
   make(E) {
     const R = E.rng, N = 6, FRIEND = (E.ci + 3) % NC;
     let rd = 0, ph = 0, pt = 0, waitLen = 0, decoyAt = -1, t = 0, res = [], msg = '', msgCol = '#fff';

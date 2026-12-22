@@ -43,7 +43,7 @@ function moleBody(g, x, cy, kind, face, t) {
 }
 GAMES.push({
   id: 'mole', name: '두더지 잡기', icon: '🔨', color: '#C98F5F', unit: '점', stars: [55, 100, 130], cap: 44, isNew: true,
-  how: '9개 구멍에서 두더지가 쏙쏙! 올라온 두더지를 직접 터치(클릭)해서 콩! 황금 두더지는 3점, 10마리 연속이면 보너스 +3점. 폭탄을 치면 하트가 줄고, 빈 구멍을 치면 잠깐 손이 멈춰요. 40초 동안 몇 점?',
+  how: '9개 구멍에서 올라온 두더지를 직접 콩! 황금 두더지 3점, 10마리 연속 +3점. 폭탄은 하트가 줄고 빈 구멍은 잠깐 멈춰요.',
   ctl: '두더지를 터치 · 클릭 (키보드는 숫자 1~9)',
   make(E) {
     const R = E.rng, DUR = 40 * 60, N = 9, RISE = 7;
@@ -161,11 +161,13 @@ function rpsHand(g, x, y, k, s, flip, col) {
 }
 GAMES.push({
   id: 'rps', name: '가위바위보', icon: '✌️', color: '#B197FC', unit: '점', stars: [6, 15, 25], cap: 60, isNew: true,
-  how: '"가위바위보!" 상대가 손을 내면 내 손이 바위 → 가위 → 보 차례로 바뀌어요. 문제에 맞는 손이 됐을 때 눌러요. 이겨라 · 져라 · 비겨라를 잘 보세요! 틀리거나 시간이 지나면 하트가 줄어요.',
+  how: '내 손이 바위 → 가위 → 보로 바뀌어요. "이겨라 · 져라 · 비겨라" 문제에 맞는 손이 됐을 때 눌러요. 틀리면 하트가 줄어요.',
   ctl: '누르기 = 손 내기',
   make(E) {
     const R = E.rng, GY = 610;
     let started = false, round = 0, ph = 0, pt = 0, t = 0, hearts = 3, opp = 0, mis = 0, cur = 0, cyc = 0, mine = -1, ok = false, why = '', bt = 22, sp = 15, lim = 100, lastLv = 0;
+    const seen = [false, false, false];   // 문제 종류(이겨라 · 져라 · 비겨라)가 처음 나올 때 한 번 뜻과 정답 손을 알려 준다 (설계 기준 B2)
+    const MEAN = ['상대를 이기는 손!', '상대에게 지는 손!', '상대와 같은 손!'];
     const MIS = [['이겨라!', '#69DB7C'], ['져라!', '#FF8FB1'], ['비겨라!', '#74C0FC']];
     const answer = () => mis === 0 ? (opp + 2) % 3 : mis === 1 ? (opp + 1) % 3 : opp;
     const oppCi = () => (((E.ci + 1 + Math.floor(round / 5)) % NC) + NC) % NC;
@@ -174,7 +176,8 @@ GAMES.push({
       opp = Math.floor(a * 3); cur = Math.floor(c * 3);
       const s = self.score;
       mis = s < 4 ? 0 : s < 10 ? (b < 0.3 ? 1 : 0) : (b < 0.3 ? 1 : b < 0.5 ? 2 : 0);
-      bt = Math.max(12, 22 - s * 0.5); sp = s >= 45 ? 2 : s < 4 ? 24 - s * 2 : Math.max(3, 15 - s * 0.33);   // 처음 네 판은 손이 천천히 바뀐다 lim = Math.round(Math.max(28, 100 - s * 2.4));
+      bt = Math.max(12, 22 - s * 0.5); sp = s >= 45 ? 2 : s < 4 ? 24 - s * 2 : Math.max(3, 15 - s * 0.33);   // 처음 네 판은 손이 천천히 바뀐다
+      lim = Math.round(Math.max(60, 100 - s * 1.5));   // 생각할 시간: 점점 줄지만 1초 밑으로는 안 줄인다 (설계 기준 B1 · v4.4에서 이 줄이 주석에 묻혀 있던 것을 되살림)
       ph = 0; pt = 0; cyc = 0; mine = -1;
     }
     return {
@@ -189,9 +192,9 @@ GAMES.push({
         } else if (ph === 1) {                // 손 고르기
           cyc++; if (cyc >= sp) { cyc = 0; cur = (cur + 1) % 3; S.step(); }
           if (inp.pressed && pt > 2) {
-            mine = cur; ok = mine === answer(); why = ok ? '정답!' : '땡!';
+            mine = cur; ok = mine === answer(); why = ok ? '정답!' : '땡!'; seen[mis] = true;
             ph = 2; pt = 0;
-          } else if (pt >= lim) { mine = -1; ok = false; why = '시간 초과!'; ph = 2; pt = 0; }
+          } else if (pt >= lim) { mine = -1; ok = false; why = '시간 초과!'; ph = 2; pt = 0; seen[mis] = true; }
           if (ph === 2) {
             if (ok) {
               this.score++; S.good(); FX.burst(640, 300, '#FFD93B', 16, 7);
@@ -219,6 +222,7 @@ GAMES.push({
         if (ph >= 1) {
           const m = MIS[mis];
           txt(g, m[0], 640, 150, ph === 1 ? 76 : 60, m[1], 'center', OL, 10);
+          if (ph === 1 && (!seen[mis] || E.assist)) txt(g, MEAN[mis], 640, 272, 30, '#fff', 'center', OL, 7);
           if (ph === 1) {
             const left = 1 - pt / lim;
             g.fillStyle = OL; rr(g, 440, 210, 400, 22, 11); g.fill();
@@ -233,14 +237,14 @@ GAMES.push({
             txt(g, RPS_NAME[i], bx, 680, 20, OL, 'center');
           }
           if (ph === 1) for (let i = 0; i < 2; i++) txt(g, '›', 580 + i * 120, 642, 34, OL, 'center');
-          if (ph === 1 && (this.score < 3 || E.assist)) txt(g, '이 손일 때!', 520 + answer() * 120, 568, 24, '#FF922B', 'center', OL, 6);   // 처음 세 판: 정답 손 알려 주기
+          if (ph === 1 && (this.score < 3 || !seen[mis] || E.assist)) txt(g, '이 손일 때!', 520 + answer() * 120, 568, 24, '#FF922B', 'center', OL, 6);   // 처음 세 판: 정답 손 알려 주기
         }
         if (ph === 2) txt(g, why, 640, 250, 56, ok ? '#69DB7C' : '#FF6B6B', 'center', OL, 9);
         txt(g, '♥'.repeat(Math.max(0, hearts)) + '♡'.repeat(3 - Math.max(0, hearts)), W - 30, 60, 40, '#FF6B8B', 'right', OL);
         txt(g, '속도 ' + (lastLv + 1) + '단계', W - 30, 110, 26, '#fff', 'right', OL);
       },
       ghost() { return [this.score, hearts]; },
-      dbg() { return { ph, pt, round, opp, mis, cur, cyc, sp, lim, bt, hearts, answer: answer(), mine, ok }; },
+      dbg() { return { ph, pt, round, opp, mis, cur, cyc, sp, lim, bt, hearts, answer: answer(), mine, ok, seen: seen.slice() }; },
     };
   },
 });
