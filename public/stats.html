@@ -86,6 +86,7 @@ details table { margin-top: 8px; max-width: 420px; }
 <script src="js/games3.js"></script>
 <script src="js/games4.js"></script>
 <script src="js/games5.js"></script>
+<script src="js/kinds.js"></script>
 <script src="js/coop.js"></script>
 <script>
 (function () {
@@ -139,6 +140,17 @@ details table { margin-top: 8px; max-width: 420px; }
       '</div><div class="dlab">' + days.map(([k]) => '<span>' + +k.slice(5, 7) + '/' + +k.slice(8) + '</span>').join('') + '</div>' +
       '<details><summary>표로 보기</summary><table><tr><th>날짜</th><th class="num">챌린지</th><th class="num">캐주얼</th></tr>' +
       days.map(([k, v]) => '<tr><td>' + k + '</td><td class="num">' + fmt(v.c) + '</td><td class="num">' + fmt(v.z) + '</td></tr>').join('') + '</table></details></div>';
+    // 갈래별 (설계 기준: 갈래마다 1★ 이상 비율이 목표 70% 근처인지, 한 갈래만 어렵지 않은지)
+    if (typeof KIND_INFO !== 'undefined') {
+      h += '<h2>갈래별</h2><p class="sub">게임을 솜씨 종류로 나눠 모은 것이에요. 한 갈래만 1★ 비율이 낮으면 그 갈래의 처음 배우기가 어려운 거예요.</p><div class="card"><div class="tw"><table><tr><th>갈래</th><th class="num">게임</th><th class="num">챌린지 판</th><th class="num">1★ 이상</th><th class="num hide-sm">처음 판 1★ 이상</th><th class="num hide-sm">도중에 그만둠</th></tr>' +
+        Object.entries(KIND_INFO).map(([k, info]) => {
+          const rs = rows.filter(r => r.m.kind === k), n = rs.reduce((a, r) => a + r.c.sc.length, 0), s1 = rs.reduce((a, r) => a + r.d[1] + r.d[2] + r.d[3], 0);
+          const fn = rs.reduce((a, r) => a + r.f.sc.length, 0), f1 = rs.reduce((a, r) => { const d = dist(r.f.sc, r.m.stars); return a + d[1] + d[2] + d[3]; }, 0);
+          const q = rs.reduce((a, r) => a + r.q, 0), cn = rs.reduce((a, r) => a + r.c.n, 0);
+          return '<tr><td class="gname">' + info.icon + ' ' + esc(info.name) + ' <span class="sub">' + esc(info.tip) + '</span></td><td class="num">' + rs.length + '</td><td class="num">' + fmt(cn) + '</td>' +
+            '<td class="num">' + (n ? pct(s1 / n) : '–') + '</td><td class="num hide-sm">' + (fn ? pct(f1 / fn) : '–') + '</td><td class="num hide-sm">' + (q ? fmt(q) + ' <span class="sub">(' + pct(q / (q + cn)) + ')</span>' : '–') + '</td></tr>';
+        }).join('') + '</table></div></div>';
+    }
     // 게임별
     const TAG = { hard: ['var(--critical)', '어려움'], ok: ['var(--good)', '적당함'], easy: ['var(--warning)', '쉬운 편'], few: ['var(--line)', '표본 부족'] };
     h += '<h2>게임별 별 받는 비율 (챌린지)</h2><p class="sub">어려운 게임이 위에 와요. 목표: 1★ 이상 70% · 2★ 이상 40% · 3★ 12% 안팎. 제안 기준은 지금보다 낮출 때만 보여요.</p>' +
@@ -148,7 +160,7 @@ details table { margin-top: 8px; max-width: 420px; }
         const n = r.c.sc.length, few = r.verdict === 'few';
         const bar = n ? '<div class="bar">' + r.d.map((v, i) => v ? '<div style="flex:' + v + ';background:var(--st' + i + ')" data-tip="' + esc(r.m.name + ' · ' + i + '★ ' + pct(v / n) + ' (' + fmt(v) + '판)') + '"></div>' : '').join('') + '</div>' : '<div class="bar empty"></div>';
         const thr = r.m.stars.map((v, i) => r.sug && r.sug[i] < v ? '<s>' + v + '</s>→<b>' + r.sug[i] + '</b>' : String(v)).join(' · ');
-        return '<tr class="' + (few ? 'few' : '') + '"><td class="gname">' + r.m.icon + ' ' + esc(r.m.name) + '</td>' +
+        return '<tr class="' + (few ? 'few' : '') + '"><td class="gname">' + r.m.icon + ' ' + esc(r.m.name) + (typeof KIND_INFO !== 'undefined' && KIND_INFO[r.m.kind] ? ' <span class="sub" title="' + esc(KIND_INFO[r.m.kind].name) + '">' + KIND_INFO[r.m.kind].icon + '</span>' : '') + '</td>' +
           '<td class="num">' + fmt(r.c.n) + '</td><td class="num hide-sm">' + fmt(r.z.n) + '</td><td>' + bar + '</td>' +
           '<td class="num">' + (n ? pct(r.p1) : '–') + '</td><td class="num hide-sm">' + (r.fp1 == null ? '–' : pct(r.fp1) + ' <span class="sub">(' + r.f.sc.length + ')</span>') + '</td>' +
           '<td class="num hide-sm">' + (r.q ? fmt(r.q) + ' <span class="sub">(' + pct(r.q / (r.q + r.c.n)) + ')</span>' : '–') + '</td>' +

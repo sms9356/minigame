@@ -4,7 +4,8 @@
   "description": "뿅뿅 미니게임 파티",
   "scripts": {
     "start": "node server.js",
-    "build": "node build.js"
+    "build": "node build.js",
+    "audit": "node tools/audit.js"
   },
   "keywords": [],
   "author": "",
