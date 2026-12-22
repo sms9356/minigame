@@ -28,7 +28,9 @@ const GAME_KIND = {
   plane: ['power', 'count', '3번 날린 거리를 더해요'], ddakji: ['power', 'heart', '3번 실패하면 끝'], javelin: ['power', 'count', '3번 던진 거리를 더해요'],
   fish: ['power', 'time', '45초 동안 · 하트 3개'], bubble: ['power', 'time', '45초 동안 · 하트 3개'],
   dash: ['quick', 'count', '100m 들어오면 끝'], react: ['quick', 'count', '6번 합산'], mole: ['quick', 'time', '40초 동안 · 하트 3개'],
+  stick: ['quick', 'count', '8번 잡은 점수를 더해요'], slap: ['quick', 'time', '45초 동안 · 하트 3개'], potato: ['quick', 'time', '45초 동안 · 하트 3개'],
   rps: ['brain', 'heart', '하트 3개를 다 잃으면 끝'], shape: ['brain', 'life', '', 1], order: ['brain', 'time', '50초 동안 · 하트 3개'],
+  stroop: ['brain', 'time', '50초 동안 · 하트 3개'], odd: ['brain', 'time', '45초 동안 · 하트 3개'], nback: ['brain', 'time', '50초 동안 · 하트 3개'],
 };
 // 처음 도우미가 있는 게임 (규칙 A1: 처음 판 1★ 비율이 낮은 게임). 캐주얼에서는 판 내내 켜진다 (E.assist)
 const ASSIST_GAMES = ['leap', 'vine', 'stone', 'orbit', 'rps', 'tight'];

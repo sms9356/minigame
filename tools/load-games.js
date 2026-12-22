@@ -2,7 +2,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const JS = path.join(__dirname, '..', 'public', 'js');
-const FILES = ['core.js', 'games.js', 'games2.js', 'games3.js', 'games4.js', 'games5.js', 'kinds.js'];
+const FILES = ['core.js', 'games.js', 'games2.js', 'games3.js', 'games4.js', 'games5.js', 'games6.js', 'kinds.js'];
 function loadGames() {
   const noop = () => { };
   const stub = new Proxy(function () { }, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : stub, apply: () => stub, construct: () => stub, set: () => true });

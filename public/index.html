@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="뿅뿅 파티">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="claude:search" content="뿅뿅 미니게임 파티는 버튼 하나(스페이스·클릭·터치)로 즐기는 원버튼 미니게임 30종 모음입니다. 닉네임을 만들고 줄넘기, 달리기, 풍선, 떡 쌓기, 벽 타기, 덩굴 그네, 홈런, 징검다리, 박자 맞추기, 종이비행기, 딱지치기, 창던지기, 두더지 잡기, 가위바위보, 낚시, 비눗방울, 외줄 타기 등에서 캐주얼 모드로 편하게, 챌린지 모드로 최고 점수와 별을 모아 귀여운 동물 캐릭터 22종을 엽니다. 서버를 켜면 초대 코드로 최대 12명이 모여 힘을 합쳐 열쇠를 들고 문까지 가는 협동 모험과 대결 파티를 할 수 있고, 실시간 랭킹이 갱신됩니다. 밝은 파스텔 색의 캐주얼 아케이드·협동 파티 게임입니다.">
+<meta name="claude:search" content="뿅뿅 미니게임 파티는 버튼 하나(스페이스·클릭·터치)로 즐기는 원버튼 미니게임 36종 모음입니다. 닉네임을 만들고 줄넘기, 달리기, 풍선, 떡 쌓기, 벽 타기, 덩굴 그네, 홈런, 징검다리, 박자 맞추기, 종이비행기, 딱지치기, 창던지기, 두더지 잡기, 가위바위보, 낚시, 비눗방울, 외줄 타기, 막대 잡기, 손바닥 피하기, 뜨거운 감자, 색깔 글자, 다른 하나 찾기, 방금 그거! 등에서 캐주얼 모드로 편하게, 챌린지 모드로 최고 점수와 별을 모아 귀여운 동물 캐릭터 22종을 엽니다. 서버를 켜면 초대 코드로 최대 12명이 모여 힘을 합쳐 열쇠를 들고 문까지 가는 협동 모험과 대결 파티를 할 수 있고, 실시간 랭킹이 갱신됩니다. 밝은 파스텔 색의 캐주얼 아케이드·협동 파티 게임입니다.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='10' width='52' height='50' rx='22' fill='%238BE04E' stroke='%233b2a4a' stroke-width='5'/%3E%3Ccircle cx='24' cy='32' r='4' fill='%233b2a4a'/%3E%3Ccircle cx='40' cy='32' r='4' fill='%233b2a4a'/%3E%3C/svg%3E">
 <style>
 @font-face { font-family: Jua; src: url(fonts/Jua-Regular.ttf) format('truetype'); font-display: swap; }
@@ -73,7 +73,8 @@ h2 { font-size: 44px; font-weight: normal; }
 .card.kf { outline: 5px solid #7048e8; outline-offset: 3px; transform: translateY(-4px); }
 
 /* 게임 고르기 */
-#grid { display: grid; grid-template-columns: repeat(5, 238px); gap: 5px 10px; }
+#grid { display: grid; grid-template-columns: repeat(6, 198px); gap: 5px 9px; }
+#grid .card .ic { width: 50px; font-size: 29px; } #grid .card .tx { padding-left: 8px; } #grid .card .nm { font-size: 18px; } #grid .card .bs { font-size: 14px; } #grid .card .stars { font-size: 16px; letter-spacing: 1px; }
 #s-select { justify-content: flex-start; padding-top: 88px; gap: 9px; }
 #kindtabs { display: flex; gap: 8px; justify-content: center; }
 #kindtabs .btn.kt { font-size: 18px; padding: 3px 14px; background: #fff; box-shadow: 0 3px 0 var(--ink); border-width: 3px; }
@@ -377,9 +378,9 @@ input.inp:focus { border-color: var(--pink); }
     <button class="pill" id="me-pill" data-act="nick"></button>
     <div class="pill" id="online"><span class="live"></span><span id="online-n">지금 1명 접속 중</span></div>
     <h1 class="logo"><span>뿅</span><span>뿅</span> 미니게임 파티</h1>
-    <p class="sub">버튼 하나 미니게임 30종 · 12명 협동 모험 · 실시간 랭킹</p>
+    <p class="sub">버튼 하나 미니게임 36종 · 12명 협동 모험 · 실시간 랭킹</p>
     <div class="row">
-      <button class="btn big" data-act="solo">혼자 하기<small>미니게임 30종</small></button>
+      <button class="btn big" data-act="solo">혼자 하기<small>미니게임 36종</small></button>
       <button class="btn big pink" data-act="multi">친구랑 하기<small>협동 · 대결 (2~12명)</small></button>
     </div>
     <div class="row"><button class="btn purple" data-act="rank">🏆 실시간 랭킹</button><button class="btn sky" data-act="chars">캐릭터 고르기</button><button class="btn mint" data-act="ach" id="b-ach">🏅 업적</button><button class="btn white" data-act="notes" id="b-notes">📋 패치노트</button></div>
@@ -586,6 +587,7 @@ input.inp:focus { border-color: var(--pink); }
 <script src="js/games3.js"></script>
 <script src="js/games4.js"></script>
 <script src="js/games5.js"></script>
+<script src="js/games6.js"></script>
 <script src="js/kinds.js"></script>
 <script src="js/coop.js"></script>
 <script src="js/config.js"></script>
