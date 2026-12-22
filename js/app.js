@@ -19,20 +19,24 @@
   const NOSERVER = '멀티·랭킹 서버에 연결할 수 없어요. PC에서 "게임 시작.bat"으로 서버를 켠 뒤, 그 주소로 들어와 주세요.';
 
   // ── 버전·패치노트 ──
-  const VERSION = '4.9';
+  const VERSION = '5.0';
   // 오늘의 도전: 날짜(한국 시간)로 정해지는 게임 하나. 서버가 알려 주는 값이 우선, 서버가 없으면 같은 방식으로 계산
   const kday = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   function dailyGameOf(day) {
     let h = 2166136261;
     for (let i = 0; i < day.length; i++) h = Math.imul(h ^ day.charCodeAt(i), 16777619) >>> 0;
     h ^= h >>> 13; h = Math.imul(h, 1540483477) >>> 0; h ^= h >>> 15;
-    const L = day < '2026-12-14' ? GAMES.slice(0, 20) : day < '2026-12-16' ? GAMES.slice(0, 25) : GAMES;   // server.js 와 같은 규칙
+    const L = day < '2026-12-14' ? GAMES.slice(0, 20) : day < '2026-12-16' ? GAMES.slice(0, 25) : day < '2026-12-23' ? GAMES.slice(0, 30) : GAMES;   // server.js 와 같은 규칙
     return L[(h >>> 0) % L.length];
   }
   let dailyFromServer = null;
   const dailyGame = () => (dailyFromServer && dailyFromServer.day === kday() && GAME_BY_ID[dailyFromServer.game]) || dailyGameOf(kday());
   const seenNow = () => (parseFloat(Save.d.seen) || 0) >= parseFloat(VERSION);   // 이미 본 버전이 더 높아도(예전 2.2) 본 것으로
   const NOTES = [
+    { v: '5.0', date: '2026.12.22', title: '순발력 · 판단 새 게임 6종', secs: [
+      ['⚡🧠 새 미니게임 6종', ["⚡ 순발력: 🪵 막대 잡기(떨어지는 막대를 바로 꽉) · 🖐️ 손바닥 피하기(진짜로 내려칠 때만 손 빼기) · 🥔 뜨거운 감자(손에 오자마자 넘기기). 가짜 동작에 속으면 손해예요!","🧠 판단: 🎨 색깔 글자(뜻과 색이 같을 때만 콕) · 🔍 다른 하나 찾기(아홉 중 하나만 달라요) · 🧠 방금 그거!(앞에 나온 친구 기억하기). 규칙이 바뀔 때마다 알림판이 알려 줘요."]],
+      ['🔧 함께 바뀐 점', ["모두 36종, 별은 108개까지! 게임 고르기를 한 줄에 6칸으로 바꿨어요. 대결 파티에도 나오고, 오늘의 도전에는 12월 23일부터 들어가요.","캐주얼에서는 색깔 글자에 뜻 · 색 힌트, 방금 그거!에 앞 친구 그림이 나오고, 다른 하나 찾기 힌트가 빨리 나와요."]],
+    ] },
     { v: '4.9', date: '2026.12.21', title: '미니게임 갈래 · 누르면 시작', secs: [
       ['🧭 다섯 갈래', ["게임을 ⏱ 타이밍 · 🎮 조종 · 🎯 힘 · 겨냥 · ⚡ 순발력 · 🧠 판단 다섯 갈래로 나눴어요. 게임 고르기에서 갈래별로 골라 보고, 시작 화면에서 갈래와 끝나는 방식을 알 수 있어요.","가만히 있으면 금방 쓰러지는 7종(줄넘기 · 달려라 폴짝 · 벽 타기 · 둥실 풍선 · 꿀벌 지그재그 · 외줄 타기 · 모양 맞추기)은 혼자 할 때 카운트다운 대신 내가 누르면 시작해요."]],
       ['🔧 다듬은 점', ["가위바위보: \"져라 · 비겨라\"가 처음 나올 때 뜻과 정답 손을 알려 줘요. 점수가 오를수록 생각할 시간이 줄어드는 규칙이 빠져 있던 것을 고쳤어요 (1초 밑으로는 안 줄어요).","게임 설명을 짧게 다듬었어요. 통계 페이지에 갈래별 표가 생겼어요."]],
@@ -691,7 +695,7 @@
   // 게임 고르기 키보드: 화살표로 고르고 스페이스 · 엔터로 시작 화면
   let selIdx = 0, kbSel = false;
   function moveSel(dx, dy) {   // 보이는 카드(갈래로 거른 것) 안에서만 움직인다
-    const vis = GAMES.map((m, i) => i).filter(i => !kindF || GAMES[i].kind === kindF), cols = 5, n = vis.length;
+    const vis = GAMES.map((m, i) => i).filter(i => !kindF || GAMES[i].kind === kindF), cols = 6, n = vis.length;
     let p = vis.indexOf(selIdx); if (p < 0) p = 0;
     if (!kbSel) kbSel = true;
     else if (dx) p = (p + dx + n) % n;
