@@ -44,7 +44,7 @@ GAMES.push({
   ctl: '누르기 = 막대 잡기',
   make(E) {
     const R = E.rng, N = 8, LEN = 40, FALL = 36, PXC = 8.5, LP = LEN * PXC, TOP = 150, HY = TOP + LP;
-    const FR = (E.ci + 5) % NC, HE = charOf(FR).body, MY = charOf(E.ci).body;
+    const FR = friend(0, E.ci + 5), HE = charOf(FR).body, MY = charOf(E.ci).body;
     let rd = 0, ph = 0, pt = 0, wait = 0, fakeAt = -1, cm = 0, t = 0, msg = '', msgCol = '#fff', got = 0, face = 'n', grip = 0;
     const res = [], why = [];
     function setup() {
@@ -121,7 +121,7 @@ GAMES.push({
   how: '친구 손이 내려오면 재빨리 손을 빼요! 번쩍 들기만 하는 가짜에 손을 빼면 하트가 줄어요.',
   ctl: '누르기 = 손 빼기',
   make(E) {
-    const R = E.rng, DUR = 45 * 60, OPP = (E.ci + 7) % NC, HE = charOf(OPP).body, MY = charOf(E.ci).body;
+    const R = E.rng, DUR = 45 * 60, OPP = friend(0, E.ci + 7), HE = charOf(OPP).body, MY = charOf(E.ci).body;
     const REST = 385, UP = 270, HIT = 530, WU = 10;   // 친구 손: 쉬는 높이 · 치켜든 높이 · 내 손 높이, 치켜드는 데 10프레임
     let t = 0, hearts = 3, n = 0, st = 'wait', pt = 0, len = 80, P = null, pull = 0, po = 0, oy = REST, face = 'n', oface = 'n';
     let shake = 0, msg = '', msgT = 0, msgCol = '#fff', squish = 0;
@@ -227,7 +227,7 @@ GAMES.push({
   make(E) {
     const R = E.rng, DUR = 45 * 60, HOT = 54, PX = 640, PY = 525;
     const FX6 = [190, 410, 640, 870, 1090], FY6 = [430, 345, 315, 345, 430];
-    const FR = [0, 1, 2, 3, 4].map(i => (E.ci + 2 + i * 3) % NC), MY = charOf(E.ci).body;
+    const FR = [0, 1, 2, 3, 4].map(i => friend(i, E.ci + 2 + i * 3)), MY = charOf(E.ci).body;
     let t = 0, hearts = 3, n = 0, st = 'hold', pt = 0, who = 2, to = 0, P = null, len = 70, lock = 0, msg = '', msgT = 0, msgCol = '#fff', shake = 0, lastPts = 0;
     // 한 차례 계획: 들고 있기 · 던지는 척 횟수 · 날아오는 시간 · 다음 친구
     function plan() {
@@ -496,6 +496,7 @@ GAMES.push({
     const R = E.rng, DUR = 50 * 60, WIN = 90, GAP = 24, SWITCH = 12;
     const LOOK = [0, 1, 2, 6, 7, 8, 10, 11, 15, 19];   // 서로 잘 구별되는 친구들
     const POOL = []; while (POOL.length < 4) { const c = LOOK[Math.floor(R() * LOOK.length)]; if (!POOL.includes(c)) POOL.push(c); }
+    const FAR = castFar(4), who = c => FAR ? FAR[POOL.indexOf(c)] : c;   // 고른 캐릭터들로 바꿔 그린다 (문제는 그대로)
     const NOTE = [
       ['규칙', ['바로 앞 친구와 같으면 콕!', '다르면 꾹 참아요'], 110],
       ['규칙이 바뀌어요!', ['이제는 두 번 앞 친구와 비교!', '두 번 앞과 같으면 콕'], 200],
@@ -544,15 +545,15 @@ GAMES.push({
           const k = st === 'card' ? Math.min(1, pt / 7) : 1 - Math.min(1, pt / GAP);
           const y = 600 - (st === 'gap' ? 0 : (1 - k) * -40);
           g.save(); g.globalAlpha = Math.max(0, k);
-          drawChar(g, 640, y, seq[n], { s: 2.4 * (0.8 + 0.2 * k), face: st === 'gap' && last > 0 ? 'h' : 'n' });
-          nameTag(g, 640, 392, CHARS[seq[n]].name, CHARS[seq[n]].col);
+          drawChar(g, 640, y, who(seq[n]), { s: 2.4 * (0.8 + 0.2 * k), face: st === 'gap' && last > 0 ? 'h' : 'n' });
+          nameTag(g, 640, 392, charOf(who(seq[n])).name, charOf(who(seq[n])).col);
           g.restore();
           if (st === 'card') { const left = 1 - pt / WIN; g.fillStyle = 'rgba(255,255,255,.25)'; rr(g, 460, 660, 360, 14, 7); g.fill(); g.fillStyle = left < 0.3 ? '#FF8A8A' : '#D0BFFF'; rr(g, 460, 660, Math.max(10, 360 * left), 14, 7); g.fill(); }
         }
         // 캐주얼 도우미: 앞에 나온 친구를 작게 보여 준다
         if (E.assist && st === 'card') {
           txt(g, '앞에 나온 친구', 1180, 210, 20, '#fff', 'center', OL, 5);
-          for (let j = 1; j <= kBack(); j++) if (n - j >= 0) { drawChar(g, 1180, 230 + j * 120, seq[n - j], { s: 0.7, alpha: 0.85 }); txt(g, j === 1 ? '바로 앞' : '두 번 앞', 1180, 250 + j * 120, 18, '#fff', 'center', OL, 4); }
+          for (let j = 1; j <= kBack(); j++) if (n - j >= 0) { drawChar(g, 1180, 230 + j * 120, who(seq[n - j]), { s: 0.7, alpha: 0.85 }); txt(g, j === 1 ? '바로 앞' : '두 번 앞', 1180, 250 + j * 120, 18, '#fff', 'center', OL, 4); }
         }
         drawChar(g, 1200, 615, E.ci, { s: 0.95, face });
         g.restore();
@@ -563,7 +564,7 @@ GAMES.push({
           const N = NOTE[nk];
           rule6(g, pt, N[2], N[0], N[1], nk ? '#FF7A3D' : '#7048E8', nk === 1 ? (gg, y0) => {
             const P = [POOL[0], POOL[1], POOL[0]];
-            P.forEach((c, i) => drawChar(gg, 520 + i * 120, y0 + 290, c, { s: 0.62 }));
+            P.forEach((c, i) => drawChar(gg, 520 + i * 120, y0 + 290, who(c), { s: 0.62 }));
             txt(gg, '← 콕!', 800, y0 + 262, 30, '#FF7A3D', 'left', OL, 5);
           } : null);
         }

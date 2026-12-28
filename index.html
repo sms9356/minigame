@@ -178,7 +178,7 @@ input.inp:focus { border-color: var(--pink); }
 .sep { width: 100%; height: 4px; background: #e6dcc8; border-radius: 2px; }
 /* 친구랑 하기: 왼쪽 방 만들기 · 오른쪽 공개 방 목록 */
 #mpL { position: absolute; left: 30px; top: 24px; width: 470px; height: 610px; padding: 22px 26px; gap: 12px; justify-content: center; }
-#mpL > .btn:not(.sm) { width: 100%; padding: 12px 16px; font-size: 27px; }
+#mpL > .btn:not(.sm) { width: 100%; padding: 5px 14px; font-size: 24px; } #mpL { gap: 8px; padding: 14px 26px; }
 #mpL .err { max-width: 100%; }
 #mpR { position: absolute; left: 520px; top: 24px; width: 730px; height: 610px; padding: 20px 22px; gap: 12px; align-items: stretch; }
 #pubhead { display: flex; align-items: center; gap: 14px; }
@@ -196,12 +196,21 @@ input.inp:focus { border-color: var(--pink); }
 #l-kind { font-size: 20px; padding: 3px 14px; border: 3px solid var(--ink); border-radius: 14px; background: var(--mint); cursor: default; }
 #l-kind.priv { background: var(--sky); }
 #l-kind.host { cursor: pointer; }
-#lobbyL { position: absolute; left: 30px; top: 100px; width: 340px; height: 500px; padding: 16px; gap: 6px; }
 #lobbyR { position: absolute; left: 390px; top: 100px; width: 860px; height: 500px; padding: 22px; }
-#code { font-size: 66px; letter-spacing: 6px; line-height: 1; color: var(--pink); -webkit-text-stroke: 3px var(--ink); user-select: text; -webkit-user-select: text; }
-#qr { width: 150px; height: 150px; background: #fff; border: 4px solid var(--ink); border-radius: 14px; padding: 6px; }
+#code { flex: 1; text-align: center; font-size: 27px; letter-spacing: 2px; line-height: 1.2; color: #C2255C; user-select: text; -webkit-user-select: text; }
+#qr { width: 270px; height: 270px; background: #fff; border: 4px solid var(--ink); border-radius: 14px; padding: 12px; }
+#qrpop, #roompop { position: absolute; inset: 0; background: rgba(59, 42, 74, .55); display: none; align-items: center; justify-content: center; z-index: 46; } #qrpop.on, #roompop.on { display: flex; } #qrpop .panel, #roompop .panel { gap: 14px; padding: 24px 44px; } #roompop .panel { width: 620px; }
+#rp-kinds { gap: 12px; } #rp-kinds .btn { background: #fff; } #rp-kinds .btn.on { background: var(--yellow); } #rp-msg { font-size: 20px; text-align: center; } #rp-in { width: 340px; text-align: center; -webkit-text-security: disc; } #m-code:not(.show):not(:placeholder-shown) { -webkit-text-security: disc; } #rp-in:placeholder-shown { -webkit-text-security: none; } #m-eye { font-size: 24px; width: 50px; height: 50px; border: 4px solid var(--ink); border-radius: 14px; background: #fff; cursor: pointer; margin: 0 -2px 0 -4px; padding: 0; } #m-code.show + #m-eye { background: var(--yellow); }
+#lobbyT { gap: 14px; } #lobbyT > * { flex: none; }
+#codebar { display: flex; align-items: center; gap: 8px; width: 308px; background: #fff; border: 3px solid var(--ink); border-radius: 14px; padding: 3px 6px 3px 12px; } #codebar .lbl { font-size: 17px; white-space: nowrap; } #b-eye { font: inherit; font-size: 16px; color: var(--ink); background: var(--yellow); border: 3px solid var(--ink); border-radius: 10px; padding: 2px 8px; cursor: pointer; white-space: nowrap; }
+#l-inv { gap: 8px; } #l-inv .btn { font-size: 19px; padding: 6px 14px; min-width: 0; }
+#chattop { display: none; } #chatpop.dock { left: 30px; right: auto; top: 100px; width: 340px; height: 500px; padding: 0 0 12px; gap: 8px; border-width: 5px; border-radius: 26px; box-shadow: 0 8px 0 var(--ink); background: #fff; z-index: 20; overflow: hidden; }
+#chatpop.dock #chattop { display: block; background: var(--ink); color: #fff; font-size: 22px; line-height: 44px; padding: 0 18px 3px; text-align: left; flex: none; } #chatpop.dock #chathist { flex: 1; height: auto; min-height: 0; padding: 0 12px; font-size: 20px; } #chatpop.dock #chatquick { margin: 0 8px; flex: none; } #chatpop.dock #chatquick button { font-size: 15px; padding: 2px 9px; } #chatpop.dock .row { padding: 0 8px; flex: none; } #chatpop.dock #chat-in { font-size: 18px; padding: 5px 10px; border-width: 3px; } #chatpop.dock .row .btn { font-size: 17px; padding: 5px 10px; min-width: 0; } #chatpop.dock #chat-x { display: none; } #comm.low #b-chat { display: none; }
+i.fc { background-size: cover; background-color: #FFF6E5; } #mscore .r i.fc { width: 25px; height: 25px; border-width: 2px; margin: 0 -2px 0 -5px; } .rtab .r .n i.fc { width: 32px; height: 32px; border-width: 2px; } #mres-tab.cmp .r .n i.fc { width: 24px; height: 24px; } #chatlog i.fc, #chathist i.fc { width: 26px; height: 26px; border-width: 2px; vertical-align: -7px; }
+#mr-line { position: absolute; left: 215px; right: 215px; bottom: 6px; display: flex; justify-content: center; align-items: flex-end; gap: 4px; } #mr-line .lp { flex: 0 1 72px; min-width: 0; display: flex; flex-direction: column; align-items: center; } #mr-line .lp span { max-width: 100%; font-size: 14px; color: #fff; background: rgba(59, 42, 74, .85); border-radius: 8px; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #mr-line .lp.me span { background: var(--pink); } #mr-line .lp.gh { opacity: .5; } #mr-line b { font-weight: normal; font-size: 30px; color: var(--yellow); -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; margin: 0 8px 22px; }
+#mr-line .lp { animation: lphop .7s infinite alternate ease-in-out; } #mr-line .lp:nth-child(even) { animation-delay: -.35s; } @keyframes lphop { to { transform: translateY(-7px); } }
+#s-mresult .panel { position: relative; } #mres-win { position: absolute; right: 34px; top: 10px; display: flex; pointer-events: none; } #mres-win canvas { width: 72px !important; height: auto !important; }
 #qr svg, #qr img { width: 100%; height: 100%; display: block; }
-#share { font-size: 17px; text-align: center; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; line-height: 1.25; color: #6b5a80; }
 #slots { display: grid; grid-template-columns: repeat(6, 124px); gap: 12px; }
 .slot { height: 190px; border: 4px dashed #cbbfd9; border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 22px; color: #b3a6c4; position: relative; }
 .slot.in { border: 4px solid var(--ink); background: #fff; color: var(--ink); }
@@ -312,7 +321,7 @@ input.inp:focus { border-color: var(--pink); }
 /* 채팅 · 음성 */
 #comm { position: absolute; left: 16px; top: 98px; display: none; gap: 8px; z-index: 35; align-items: center; }
 #comm.on { display: flex; }
-#comm.low { left: auto; right: 166px; top: 18px; flex-direction: row-reverse; }
+#comm.low { left: auto; right: 924px; top: 106px; flex-direction: row-reverse; } #comm.low .btn { width: 38px; height: 38px; font-size: 18px; box-shadow: none; } #comm.low #b-vx { width: 34px; height: 34px; font-size: 15px; } #comm.low .vn { font-size: 16px; -webkit-text-stroke: 0; }
 #comm .btn { width: 54px; height: 54px; padding: 0; font-size: 25px; border-radius: 50%; box-shadow: 0 4px 0 var(--ink); background: #fff; }
 #comm #b-mic.live { background: var(--mint); } #comm #b-mic.mute { background: #FFB3B3; } #comm #b-mic.wait { filter: grayscale(.6) opacity(.7); }
 #comm #b-vx { width: 38px; height: 38px; font-size: 17px; display: none; } #comm #b-vx.on { display: block; }
@@ -330,7 +339,6 @@ input.inp:focus { border-color: var(--pink); }
 @keyframes chatfade { 0%, 86% { opacity: 1; } 100% { opacity: 0; } }
 #chatpop { position: absolute; left: 16px; top: 160px; width: 440px; background: rgba(255, 249, 238, .94); display: none; flex-direction: column; gap: 8px; z-index: 45; border: 4px solid var(--ink); border-radius: 22px; box-shadow: 0 6px 0 var(--ink); padding: 12px; }
 #chatpop.on { display: flex; }
-#chatpop.low { left: auto; right: 30px; top: 84px; }
 #chathist { height: 112px; overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column; gap: 3px; font-size: 20px; text-align: left; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; padding-right: 4px; }
 #chathist > div { flex: none; }
 #chathist .e { color: #8a7a9c; text-align: center; margin-top: 30px; }
@@ -553,9 +561,10 @@ input.inp:focus { border-color: var(--pink); }
       <p class="lbl" id="m-who"></p>
       <button class="btn pink" data-act="createpub">🌐 공개 방 만들기<small>누구나 목록에서 들어올 수 있어요</small></button>
       <button class="btn sky" data-act="create">🔒 친구 전용 방 만들기<small>초대 코드를 아는 친구만 들어와요</small></button>
+      <button class="btn mint" data-act="createpw">🔑 비밀번호 방 만들기<small>목록에 보이지만 비밀번호가 있어야 들어와요</small></button>
       <div class="sep"></div>
       <div class="lbl">초대 코드를 받았다면</div>
-      <div class="row" style="gap:12px"><input class="inp" id="m-code" maxlength="6" placeholder="코드 6자리" autocomplete="off" autocapitalize="characters" style="width:230px;text-transform:uppercase"><button class="btn sky" data-act="join">참가</button></div>
+      <div class="row" style="gap:12px"><input class="inp" id="m-code" maxlength="6" placeholder="코드 6자리" autocomplete="off" autocapitalize="characters" spellcheck="false" style="width:200px;text-transform:uppercase"><button id="m-eye" data-act="mcodeeye" aria-label="코드 보기">👁</button><button class="btn sky" data-act="join">참가</button></div>
       <div class="err" id="m-err"></div>
       <button class="btn sm white" data-act="home">← 처음으로</button>
     </div>
@@ -566,15 +575,11 @@ input.inp:focus { border-color: var(--pink); }
   </section>
 
   <section id="s-lobby" class="scr">
-    <div class="topbar"><button class="btn sm white" data-act="leave">← 방 나가기</button><h2>파티 대기실</h2><div class="pill" id="l-count">1 / 12명</div></div>
-    <div class="panel" id="lobbyL">
+    <div class="topbar" id="lobbyT"><button class="btn sm white" data-act="leave">← 나가기</button>
       <div id="l-kind"></div>
-      <div class="lbl">초대 코드</div>
-      <div id="code">······</div>
-      <button class="btn sm mint" data-act="copy">🔗 초대 링크 복사</button>
-      <div id="qr"></div>
-      <div id="share"></div>
-    </div>
+      <div id="codebar"><span class="lbl">초대 코드</span><div id="code">••••••</div><button id="b-eye" data-act="codeeye">👁 보기</button></div>
+      <div class="row" id="l-inv"><button class="btn sm mint" data-act="copy">🔗 링크 복사</button><button class="btn sm white" data-act="qr">QR 만들기</button></div>
+      <div class="pill" id="l-count">1 / 12명</div></div>
     <div class="panel" id="lobbyR"><div id="slots"></div><div id="l-teams"></div><div class="lbl" id="l-hint" style="font-size:21px;text-align:center"></div></div>
     <div id="lobbyB">
       <div class="seg" id="l-mode"></div>
@@ -595,6 +600,7 @@ input.inp:focus { border-color: var(--pink); }
       <p class="keys">버튼 = 스페이스바 · 마우스 클릭 · 화면 터치</p>
       <p class="keys" id="mr-item"></p>
     </div>
+    <div id="mr-line"></div>
   </section>
 
   <section id="s-mwait" class="scr dim">
@@ -603,6 +609,7 @@ input.inp:focus { border-color: var(--pink); }
 
   <section id="s-mresult" class="scr dim">
     <div class="panel" style="padding:20px 34px;gap:10px">
+      <div id="mres-win"></div>
       <h2 id="mres-title" style="font-size:36px"></h2>
       <div id="mres-teams"></div>
       <div class="rtab" id="mres-tab"></div>
@@ -655,6 +662,14 @@ input.inp:focus { border-color: var(--pink); }
       <div class="row"><button class="btn sm white" data-act="gpall">전부 고르기</button><button class="btn sm white" data-act="gpnone">모두 빼기</button><button class="btn pink" data-act="gpok">완료</button></div>
     </div>
   </div>
+  <div id="qrpop"><div class="panel"><h2>📱 QR 초대</h2><div id="qr"></div><p class="lbl">휴대폰 카메라로 비추면 이 방으로 들어와요</p><button class="btn white sm" data-act="qrclose">닫기 (QR 지우기)</button></div></div>
+  <div id="roompop"><div class="panel">
+    <h2 id="rp-title"></h2>
+    <div class="row" id="rp-kinds"><button class="btn sm" id="rp-pub" data-act="rppub">🌐 공개 방</button><button class="btn sm" id="rp-priv" data-act="rppriv">🔒 친구 전용</button></div>
+    <p class="lbl" id="rp-msg"></p>
+    <input class="inp" id="rp-in" maxlength="12" placeholder="비밀번호 (12자까지)" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div class="row"><button class="btn pink" id="rp-ok" data-act="rpok">만들기</button><button class="btn sm white" data-act="rpclose">닫기</button></div>
+  </div></div>
   <div id="cpick">
     <div class="panel" id="cpanel">
       <h2 id="cp-title">🚩 크루 고르기</h2>
@@ -677,9 +692,10 @@ input.inp:focus { border-color: var(--pink); }
   <div id="comm"><button class="btn" id="b-chat" data-act="chat" title="채팅 (Enter)">💬</button><button class="btn" id="b-mic" data-act="mic" title="음성 채팅">🎤</button><button class="btn" id="b-vx" data-act="micoff" title="음성 채팅 끄기">✕</button><span class="vn" id="vn"></span></div>
   <div id="chatlog"></div>
   <div id="chatpop">
+    <div id="chattop">💬 채팅</div>
     <div id="chathist"></div>
     <div id="chatquick"></div>
-    <div class="row"><input id="chat-in" maxlength="80" placeholder="메시지 입력 (Enter로 보내기)" autocomplete="off" enterkeyhint="send"><button class="btn sm" data-act="chatsend">보내기</button><button class="btn sm white" data-act="chatclose">✕</button></div>
+    <div class="row"><input id="chat-in" maxlength="80" placeholder="메시지 입력" autocomplete="off" enterkeyhint="send"><button class="btn sm" data-act="chatsend">보내기</button><button class="btn sm white" id="chat-x" data-act="chatclose">✕</button></div>
   </div>
   <div id="news"></div>
   <div id="achpop"></div>

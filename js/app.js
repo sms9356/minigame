@@ -26,7 +26,7 @@
   const NOSERVER = '멀티·랭킹 서버에 연결할 수 없어요. PC에서 "게임 시작.bat"으로 서버를 켠 뒤, 그 주소로 들어와 주세요.';
 
   // ── 버전·패치노트 ──
-  const VERSION = '5.2';
+  const VERSION = '5.3';
   // 오늘의 도전: 날짜(한국 시간)로 정해지는 게임 하나. 서버가 알려 주는 값이 우선, 서버가 없으면 같은 방식으로 계산
   const kday = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   function dailyGameOf(day) {
@@ -40,6 +40,11 @@
   const dailyGame = () => (dailyFromServer && dailyFromServer.day === kday() && GAME_BY_ID[dailyFromServer.game]) || dailyGameOf(kday());
   const seenNow = () => (parseFloat(Save.d.seen) || 0) >= parseFloat(VERSION);   // 이미 본 버전이 더 높아도(예전 2.2) 본 것으로
   const NOTES = [
+    { v: '5.3', date: '2026.12.28', title: '비밀번호 방 · 대기실 채팅 · 캐릭터 활용', secs: [
+      ["🔑 비밀번호 방", ["비밀번호 방을 만들 수 있어요. 공개 방 목록에 🔑로 보이고, 비밀번호를 아는 친구만 들어와요. 방장은 대기실에서 공개 · 친구 전용 · 비밀번호를 언제든 바꿀 수 있어요."]],
+      ["🏠 대기실", ["초대 코드는 가려져 있고 👁 를 누르면 보여요. 주소는 더 이상 화면에 나오지 않고, QR은 버튼을 눌렀을 때만 만들어요.","초대 코드를 넣을 때도 ••••••로 가려져요. 👁 를 누르면 확인할 수 있고, 초대 링크로 들어오면 주소창에서도 코드가 사라져요.","대기실 왼쪽 한 칸이 통째로 채팅창이에요. 따로 열지 않아도 바로 이야기할 수 있어요."]],
+      ["🎭 캐릭터가 더 많이 나와요", ["커스텀 캐릭터를 쓰면 게임 속 상대 · 술래 · 친구 · 관중도 같은 크루로 나와요. 대결에서는 함께 하는 친구들이 직접 등장해요.","대결 라운드 시작 화면과 점수판 · 결과표 · 채팅에 캐릭터 얼굴이 나오고, 협동에서는 스테이지 시작 · 클리어 때 모두가 함께 나와요."]],
+    ] },
     { v: '5.2', date: '2026.12.28', title: '크루전 · 대결 파티 새 놀이 · 새 크루 5곳', secs: [
       ['🚩 크루전 · 팀전 인원 맞대결', ["팀전을 2:2 · 3:3 · 4:4 · 5:5 · 6:6 맞대결로 할 수 있어요. 대기실이 양쪽으로 나뉘고, 빈자리를 누르면 팀을 옮겨요. 인원이 안 맞으면 \"자유\"를 골라요.","일반 팀전은 청팀과 백팀, 🚩 크루전은 A 크루와 B 크루로 겨뤄요. 크루전에서는 팀원이 자기 크루 캐릭터로 나오고, 목록에 없는 크루는 이름을 직접 적을 수 있어요."]],
       ['😈 장난 아이템', ["게임 중에 아이템이 와요. 오른쪽 아래 버튼이나 C 키로 쓰면 지금 1등(팀전은 상대 팀 1등)에게 🐙 먹물 · 🔬 작아져라 · 🌀 어질어질 · 📣 응원단을 보내요. 🛡️ 방패는 장난을 한 번 막아 줘요.","먼저 탈락해도 기다리는 동안 계속 장난을 걸 수 있어요. 장난은 화면만 어지럽히고 게임 규칙은 그대로예요."]],
@@ -382,6 +387,39 @@
   // 그리기 번호 (그림 캐릭터면 1000 이상, 아니면 기본 동물 번호)
   const myCi = () => Skin.drawId(Save.d.ci, Save.d.sk, 'me');
   const pci = p => p ? Skin.drawId(p.ci, p.sk, p.id === Net.id ? 'me' : p.id) : 0;
+  // 캐릭터 얼굴 아이콘: 한 번 그려 CSS 로 등록해 두고 이름표 · 점수판 · 결과표 · 채팅에서 함께 쓴다
+  const FACES = new Map(); let faceCss = null, faceN = 0;
+  function faceCls(ci) {
+    const e = ci >= 1000 ? SKINS.get(ci) : null; if (ci >= 1000 && !skinReady(ci)) return '';
+    const key = e ? e.src : 'a' + ci; if (FACES.has(key)) return FACES.get(key);
+    let cls = '';
+    try {
+      const c = document.createElement('canvas'); c.width = c.height = 56; const x = c.getContext('2d');
+      if (e) drawChar(x, 28, 97, ci, { s: 1.14 }); else drawChar(x, 28, 53, ci, { s: 0.56 });
+      const url = c.toDataURL(); cls = 'fc fc' + (++faceN);
+      if (!faceCss) { faceCss = document.createElement('style'); document.head.appendChild(faceCss); }
+      faceCss.sheet.insertRule('.fc' + faceN + '{background-image:url(' + url + ')}', faceCss.sheet.cssRules.length);
+    } catch (err) { cls = ''; }
+    FACES.set(key, cls); return cls;
+  }
+  const faceDot = ci => { const c = faceCls(ci); return c ? '<i class="' + c + '"></i>' : '<i style="background:' + charOf(ci).body + '"></i>'; };
+  // 이 판에 함께 나올 캐릭터들. 대결: 방 친구들 → 그 크루들, 혼자: 내 크루. 기본 동물만 쓰면 null (예전 그대로)
+  function castFor(seed, my) {
+    const r = Play.multi || mstate === 'coop' ? Net.room : null, R = mulberry32((seed ^ 0x5bd1e995) | 0), all = [], add = c => { if (!all.includes(c)) all.push(c); };
+    const mix = l => { l = l.slice(); for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
+    const crewIds = sk => { const c = Skin.crews().find(c => c.id === String(sk || '').split(':')[1]); return c && String(sk)[0] === 'c' ? c.chars.map(h => h.id) : []; };
+    if (r) {
+      const ps = r.players.slice().sort((a, b) => a.id - b.id); mix(ps).forEach(p => add(pci(p)));
+      if (ps.length < 2 || !all.some(c => c >= 1000)) return ps.length >= 5 ? all : null;
+      mix([...new Set(ps.flatMap(p => crewIds(p.sk)))]).slice(0, 12).forEach(add);
+    } else {
+      if (my < 1000) return null;
+      let ids = crewIds(Save.d.sk); if (!ids.length) { const cs = Skin.crews(); if (cs.length) ids = cs[Math.floor(R() * cs.length)].chars.map(h => h.id); }   // 올린 그림: 크루 하나가 함께 나온다
+      add(my); mix(ids).forEach(add);
+    }
+    for (let i = 0; all.length < 6; i++) add(i);
+    return all;
+  }
   function syncTitle() {
     const b = $('#me-pill'); b.innerHTML = '';
     b.appendChild(charCanvas(myCi(), 104, 'h'));
@@ -411,6 +449,7 @@
       this.meta = meta; this.ci = o.ci; this.multi = !!o.multi; this.label = o.label || ''; this.best = o.best || 0;
       this.others = o.others || null; this.onOver = o.onOver || null; this.onEnd = o.onEnd || null;
       this.casual = !!o.casual; this.assist = this.casual; this.goal = o.goal || 0;   // 캐주얼: 처음 도우미가 판 내내 켜져 있다
+      castSet(castFor(seed, o.ci), o.ci);
       this.g = meta.make({ rng: mulberry32(seed), ci: o.ci, assist: this.assist });
       Prank.clear(o.card); this.item = !!o.item;
       this.speed = this.casual ? 0.8 : o.speed || 1; this.acc = 0; this.lives = this.casual ? 3 : 1; this.bank = 0; this.rv = 0; this.reT = 0; this.seed = seed;
@@ -550,6 +589,13 @@
 
   // ── 메뉴 배경 ──
   let menuT = 0;
+  let march = null, marchSk = null;
+  function marchList() {
+    if (march && marchSk === Save.d.sk) return march;
+    marchSk = Save.d.sk; const cs = Skin.crews(), mine = cs.find(c => c.id === String(Save.d.sk || '').split(':')[1]), pool = (mine ? mine.chars : cs.flatMap(c => c.chars)).slice(), my = myCi();
+    march = CHARS.map((c, i) => { if (i === Save.d.ci) return my; if (i % 2 === Save.d.ci % 2 || !pool.length) return i; const h = pool.splice(Math.floor(Math.random() * pool.length), 1)[0]; return h.id === my ? i : h.id; });
+    return march;
+  }
   function drawMenu(g) {
     sky(g, '#7FD4FF', '#E6F8FF'); clouds(g, menuT * 0.4, 50);
     hills(g, menuT * 0.3, 500, '#BFECAC', 46, 260); hills(g, menuT * 0.6, 548, '#98DB7C', 30, 170);
@@ -560,7 +606,7 @@
         const x = ((i * 99 + menuT * 0.6) % span) - 60;
         if (x < -60 || x > W + 60) continue;
         const hop = Math.abs(Math.sin(menuT * 0.07 + i * 0.9)) * 38;
-        drawChar(g, x, 612 - hop, i === Save.d.ci ? myCi() : i, { face: hop > 22 ? 'h' : 'n', run: menuT * 0.2 + i, s: i === Save.d.ci ? 1.25 : 1 });
+        drawChar(g, x, 612 - hop, marchList()[i], { face: hop > 22 ? 'h' : 'n', run: menuT * 0.2 + i, s: i === Save.d.ci ? 1.25 : 1 });
       }
     }
     FX.draw(g);
@@ -571,7 +617,7 @@
   let mstate = '', introTimer = 0, finalTimer = 0, info = null, lastRows = null, pending = null, retryT = 0;
   function send(o) { if (Net.ws && Net.ws.readyState === 1) Net.ws.send(JSON.stringify(o)); }
   function hello() {
-    send({ t: 'hello', pv: 2, uid: Save.d.uid, name: Save.d.name || '손님', ci: Save.d.ci, sk: Save.d.sk || '' });
+    send({ t: 'hello', pv: 3, uid: Save.d.uid, name: Save.d.name || '손님', ci: Save.d.ci, sk: Save.d.sk || '' });
     // 서버 기록이 지워졌더라도 이 기기에 남은 최고 기록으로 랭킹을 되살린다
     const best = {}; let n = 0;
     for (const m of GAMES) { const v = bestOf(m); if (v > 0) { best[m.id] = v; n++; } }
@@ -1015,7 +1061,7 @@
       row.innerHTML = '<span class="t"></span><span class="m">' + (r.mode === 'coop' ? '🤝 협동 모험' : r.tag ? '⚔ ' + esc(r.tag) : '⚔ 대결 파티') + '</span>' +
         '<span class="st' + (full ? ' full' : r.play ? ' play' : '') + '">' + (full ? '가득 참' : r.play ? '게임 중' : '대기 중') + '</span>' +
         '<span class="n">' + r.n + ' / ' + r.max + '</span><button class="btn sm sky"' + (full ? ' disabled' : '') + '>참가</button>';
-      row.querySelector('.t').textContent = r.title;
+      row.querySelector('.t').textContent = (r.pw ? '🔑 ' : '') + r.title;
       row.querySelector('button').onclick = () => { if (full) return; S.click(); needNet(() => send({ t: 'join', code: r.code })); };
       box.appendChild(row);
     }
@@ -1025,7 +1071,7 @@
     if (!silent) send({ t: 'leave' });
     clearTimeout(Net.rejoinT); Net.rejoin = null; Net.key = '';
     voiceLeave(true); chatHist = [];
-    closeCPick(); moveId = 0; Net.room = null; Net.id = 0; mstate = ''; Net.skSent = ''; Skin.clearRemote();
+    closeCPick(); closeQR(); closeRoomPop(); moveId = 0; Net.room = null; Net.id = 0; mstate = ''; Net.skSent = ''; Skin.clearRemote();
     CV.on = false; setInp(0, 0, 0);
     $('#mscore').classList.remove('on');
     Play.stop(); BGM.play('menu'); show('title');
@@ -1054,7 +1100,9 @@
         else if (m.kind === 'coop') news('🤝 ' + m.name + ' 팀이 협동 모험 ' + fmtTime(m.ms) + ' 기록으로 ' + m.place + '등!');
         else { const gm = GAME_BY_ID[m.game]; if (gm) news('🏆 ' + m.name + ' 님이 ' + gm.name + ' ' + m.score + gm.unit + '(으)로 ' + m.place + '등!'); }
         break;
+      case 'needpw': openRoomPop('join', m.code, m.bad); break;
       case 'joined':
+        closeRoomPop();
         Net.id = m.id; Net.key = m.key;
         Skin.clearRemote(); Net.skSent = '';   // 다시 이어졌을 때도: 끊긴 사이 지워진 그림이 남지 않게. 서버가 지금 그림을 다시 보내 준다
         if (m.re) { clearTimeout(Net.rejoinT); Net.rejoin = null; break; }   // 같은 자리로 돌아옴: 채팅 기록 유지
@@ -1068,7 +1116,7 @@
         if (screen === 'lobby') renderLobby();
         break;
       }
-      case 'chat': addChat(m.sys ? { sys: true, msg: m.msg } : { name: m.name, ci: m.ci, msg: m.msg }); break;
+      case 'chat': addChat(m.sys ? { sys: true, msg: m.msg } : { name: m.name, ci: pci((Net.room && Net.room.players.find(p => p.id === m.id)) || { id: 0, ci: m.ci, sk: '' }), msg: m.msg }); break;
       case 'rtc': onRtc(m); break;
       case 'mine': { // 서버에 보관된 내 개인 기록 → 이 기기 기록이 지워졌거나 낮으면 되살린다
         let ch = 0;
@@ -1124,7 +1172,33 @@
     return location.origin + location.pathname.replace(/\/(index\.html)?$/i, '');   // /minigame/ 같은 하위 경로 유지
   }
   const inviteLink = () => Net.room ? shareUrl() + '/?room=' + Net.room.code : '';
-  let qrFor = '';
+  // QR 은 버튼을 눌렀을 때만 만든다 (화면을 보여 주며 방송하는 사람도 있으므로 평소에는 코드 · 주소가 보이지 않게)
+  function openQR() {
+    const full = inviteLink(); if (!full || typeof qrcode !== 'function') return toast('QR을 만들 수 없어요. 초대 링크를 복사해 주세요!');
+    try { const q = qrcode(0, 'M'); q.addData(full); q.make(); $('#qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); $('#qrpop').classList.add('on'); } catch (e) { toast('QR을 만들 수 없어요. 초대 링크를 복사해 주세요!'); }
+  }
+  function closeQR() { $('#qrpop').classList.remove('on'); $('#qr').innerHTML = ''; }
+  // 초대 코드 · 비밀번호 칸은 가려서 보여 준다. 글자 가리기를 모르는 브라우저에서는 비밀번호 칸으로 바꾼다
+  const TXTSEC = !!(window.CSS && CSS.supports && CSS.supports('-webkit-text-security', 'disc'));
+  function maskCode(show) { const i = $('#m-code'); i.classList.toggle('show', show); if (!TXTSEC) i.type = show ? 'text' : 'password'; }
+  if (!TXTSEC) { maskCode(false); $('#rp-in').type = 'password'; }
+  // 방 공개 설정 창: make 비밀번호 방 만들기 · set 대기실에서 바꾸기 · join 비밀번호 넣고 들어가기
+  let rpMode = '', rpCode = '';
+  function openRoomPop(mode, code, bad) {
+    rpMode = mode; rpCode = code || ''; const r = Net.room;
+    $('#rp-title').textContent = mode === 'make' ? '🔑 비밀번호 방 만들기' : mode === 'join' ? '🔑 비밀번호 방이에요' : '🚪 누가 들어올 수 있나요?';
+    $('#rp-kinds').style.display = mode === 'set' ? 'flex' : 'none';
+    if (mode === 'set' && r) { $('#rp-pub').classList.toggle('on', !!r.pub && !r.pw); $('#rp-priv').classList.toggle('on', !r.pub); }
+    $('#rp-msg').textContent = mode === 'join' ? (bad === 2 ? '여러 번 틀렸어요. 잠시 뒤에 다시 해 주세요!' : bad ? '비밀번호가 달라요. 다시 넣어 주세요!' : '방장에게 받은 비밀번호를 넣어 주세요.') : mode === 'make' ? '공개 방 목록에 🔑로 보이고, 비밀번호를 아는 친구만 들어와요.' : r && r.pw ? '지금은 비밀번호 방이에요. 새 비밀번호를 넣으면 바뀌어요.' : '또는 비밀번호를 정해요 (목록에 🔑로 보여요)';
+    $('#rp-ok').textContent = mode === 'make' ? '만들기' : mode === 'join' ? '들어가기' : '비밀번호 방으로';
+    const i = $('#rp-in'); i.value = ''; $('#roompop').classList.add('on'); setTimeout(() => i.focus(), 0);
+  }
+  function closeRoomPop() { $('#roompop').classList.remove('on'); $('#rp-in').value = ''; $('#rp-in').blur(); }
+  function roomPopOk() {
+    const pw = $('#rp-in').value.trim(); if (!pw) return toast('비밀번호를 적어 주세요!');
+    const m = rpMode, code = rpCode; S.click(); closeRoomPop();
+    if (m === 'make') needNet(() => send({ t: 'create', pub: true, pw })); else if (m === 'join') needNet(() => send({ t: 'join', code, pw })); else send({ t: 'cfg', pw });
+  }
   // 대결 파티 팀전: 일반(청팀 · 백팀) / 크루전(A 크루 · B 크루). 크루 이름은 직접 적은 것일 수 있으니 화면에 넣을 때 esc() 를 거친다
   const TEAM = ['🔵 청팀', '⚪ 백팀'], isCrew = r => !!(r && r.team && r.tk === 'crew' && r.tc);
   const crewOf = v => Skin.crews().find(c => c.id === v), crewNm = v => String(v)[0] === '~' ? String(v).slice(1) : (crewOf(v) || { name: '크루' }).name;
@@ -1182,17 +1256,12 @@
     const r = Net.room; if (!r) return;
     loadInfo();
     const host = r.host === Net.id, coop = r.mode === 'coop', team = !coop && !!r.team;
-    $('#code').textContent = r.code;
+    const shown = Save.d.codeShow === 1; $('#code').textContent = shown ? r.code : '••••••'; $('#code').classList.toggle('hid', !shown); $('#b-eye').textContent = shown ? '🙈 가리기' : '👁 보기';
     const kind = $('#l-kind');
-    kind.textContent = (r.pub ? '🌐 공개 방' : '🔒 친구 전용') + (host ? ' · 눌러서 바꾸기' : '');
+    kind.textContent = (r.pw ? '🔑 비밀번호 방' : r.pub ? '🌐 공개 방' : '🔒 친구 전용') + (host ? ' · 바꾸기' : '');
     kind.className = (r.pub ? '' : 'priv') + (host ? ' host' : '');
-    kind.onclick = host ? () => { S.click(); send({ t: 'cfg', pub: !r.pub }); } : null;
+    kind.onclick = host ? () => { S.click(); openRoomPop('set'); } : null;
     $('#l-count').textContent = r.players.length + ' / ' + roomMax(r) + '명';
-    const full = inviteLink();
-    $('#share').textContent = full.replace(/^https?:\/\//, '').replace('?room=', '\u200b?room=');   // 줄이 넘치면 코드 앞에서 끊는다
-    if (qrFor !== full && typeof qrcode === 'function') {
-      try { const q = qrcode(0, 'M'); q.addData(full); q.make(); $('#qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); qrFor = full; } catch (e) { }
-    }
     const slots = $('#slots'); slots.innerHTML = '';
     const slotEl = p => {
       const d = document.createElement('div');
@@ -1243,7 +1312,7 @@
         if (host) btn('🔀 팀 섞기', false, () => send({ t: 'shuffle' }));
       }
     }
-    const who = r.pub ? '공개 방이라 누구나 목록에서 들어올 수 있어요.' : '초대 코드나 링크를 친구에게 보내 주세요.';
+    const who = r.pw ? '비밀번호를 아는 친구만 들어올 수 있어요.' : r.pub ? '공개 방이라 누구나 목록에서 들어올 수 있어요.' : '초대 코드나 링크를 친구에게 보내 주세요.';
     $('#l-hint').textContent = r.ep && !r.pub && String(Save.d.sk).startsWith('u:') ? '📷 공개였던 방이라 올린 그림은 친구에게 안 보여요 · 새 친구 전용 방을 만들면 보여요'
       : coop
       ? (ct ? '🤝 ' + Coop.WORLDS[ct - 1].icon + ' ' + Coop.WORLDS[ct - 1].name + ' 테마 5스테이지만 해요 · 기록은 랭킹의 테마별 최고 기록에 올라가요' : '🤝 50스테이지를 처음부터 다 깨면 협동 랭킹에 올라가요 · 짧게 하려면 테마를 골라요 (2~12명)')
@@ -1271,8 +1340,8 @@
   }
   function copyInvite() {
     const link = inviteLink(), msg = '뿅뿅 미니게임 파티에서 같이 놀자! 초대 코드 ' + (Net.room ? Net.room.code : '') + ' → ' + link;
-    const ok = () => toast('초대 링크를 복사했어요! 친구에게 붙여 넣어 보내세요.');
-    const fail = () => toast('복사가 막혀 있어요. 초대 코드 ' + (Net.room ? Net.room.code : '') + ' 를 알려 주세요.');
+    const ok = () => toast('초대 링크를 복사했어요! 친구에게 붙여 넣어 보내세요.' + (Net.room && Net.room.pw ? ' 비밀번호도 함께 알려 주세요.' : ''));
+    const fail = () => toast('복사가 막혀 있어요. 👁 보기를 눌러 초대 코드를 알려 주세요.');
     try { navigator.clipboard.writeText(msg).then(ok, fail); } catch (e) { fail(); }
   }
   function hostStart() {
@@ -1350,6 +1419,9 @@
       ci: pci(I), cap: m.cap, delay: m.delay, multi: true, label: m.n + ' / ' + m.of + ' 라운드', others: getOthers,
       onOver: (score, why) => send({ t: 'done', s: score, d: why === 'dead' ? 1 : 0 }),
     });
+    const ln = $('#mr-line'), rr0 = Net.room, tm = rr0.team, ps = rr0.players.filter(p => p.playing); ln.innerHTML = '';
+    const col = l => l.forEach(p => { const d = document.createElement('div'); d.className = 'lp' + (p.id === Net.id ? ' me' : '') + (rr0.sv && !(p.hp | 0) ? ' gh' : ''); d.appendChild(charCanvas(pci(p), 62, 'h')); const n = document.createElement('span'); n.textContent = p.name; d.appendChild(n); ln.appendChild(d); });
+    if (tm) { col(ps.filter(p => !p.tm)); const v = document.createElement('b'); v.textContent = 'VS'; ln.appendChild(v); col(ps.filter(p => p.tm)); } else col(ps);
     show('mround');
     introTimer = setTimeout(() => { if (screen === 'mround') show('play'); }, Math.max(500, m.delay - 3200));
     $('#mscore').classList.add('on'); renderScore();
@@ -1370,7 +1442,7 @@
       const lead = sum[0] === sum[1] ? -1 : sum[0] > sum[1] ? 0 : 1;
       head = [0, 1].map(k => '<div class="tr t' + k + (lead === k ? ' lead' : '') + '"><b>' + esc(tnm(k)) + (lead === k ? ' 👑' : '') + '</b><span>' + sum[k] + '</span></div>').join('');
     }
-    $('#mscore').innerHTML = head + rows.map((q, i) => '<div class="r' + (q.mine ? ' me' : '') + (q.out ? ' out' : '') + (r.team ? ' t' + q.tm : '') + '"><i style="background:' + charOf(q.ci).body + '"></i><b>' + (i + 1) + '. ' + esc(q.name) + '</b>' + (q.tag ? '<em>' + q.tag + '</em>' : '') + '<span>' + q.sc + '</span></div>').join('');
+    $('#mscore').innerHTML = head + rows.map((q, i) => '<div class="r' + (q.mine ? ' me' : '') + (q.out ? ' out' : '') + (r.team ? ' t' + q.tm : '') + '">' + faceDot(q.ci) + '<b>' + (i + 1) + '. ' + esc(q.name) + '</b>' + (q.tag ? '<em>' + q.tag + '</em>' : '') + '<span>' + q.sc + '</span></div>').join('');
   }
   setInterval(() => {
     const now = performance.now();
@@ -1403,7 +1475,8 @@
           '<div>⭐ 에이스 ' + (b ? esc(b.name) + ' ' + t.best.score + meta.unit : '-') + '</div></div>'; }).join('');
     }
     $('#mres-tab').innerHTML = '<div class="hd"><span>순위</span><span>이름</span><span>기록</span>' + (sv ? '<span class="hv">서바이벌</span>' : '<span>승점</span><span>합계</span>') + '</div>' +
-      m.rows.map(q => { const p = by(q.id); if (!p) return ''; return '<div class="r' + (q.id === Net.id ? ' me' : '') + '"><span class="rk">' + q.rank + '등</span><span class="n"><i style="background:' + charOf(pci(p)).body + '"></i>' + (tms ? '<span class="tg t' + (q.tm | 0) + '">' + tch(q.tm | 0) + '</span>' : '') + esc(p.name) + '</span><span class="sc">' + q.score + meta.unit + '</span>' + (sv ? '<span class="hv ' + (q.ev || '') + '">' + ({ lose: '하트 -1 ', out: '탈락! ', back: '부활! ' }[q.ev] || '') + (q.hp ? '♥'.repeat(q.hp) : '👻') + '</span>' : '<span class="pt">+' + q.pts + '</span><span class="tt">' + q.total + '점</span>') + '</div>'; }).join('');
+      m.rows.map(q => { const p = by(q.id); if (!p) return ''; return '<div class="r' + (q.id === Net.id ? ' me' : '') + '"><span class="rk">' + q.rank + '등</span><span class="n">' + faceDot(pci(p)) + (tms ? '<span class="tg t' + (q.tm | 0) + '">' + tch(q.tm | 0) + '</span>' : '') + esc(p.name) + '</span><span class="sc">' + q.score + meta.unit + '</span>' + (sv ? '<span class="hv ' + (q.ev || '') + '">' + ({ lose: '하트 -1 ', out: '탈락! ', back: '부활! ' }[q.ev] || '') + (q.hp ? '♥'.repeat(q.hp) : '👻') + '</span>' : '<span class="pt">+' + q.pts + '</span><span class="tt">' + q.total + '점</span>') + '</div>'; }).join('');
+    const wn = $('#mres-win'); wn.innerHTML = ''; m.rows.filter(q => q.rank === 1).slice(0, 2).forEach(q => { const p = by(q.id); if (p) wn.appendChild(charCanvas(pci(p), 84, 'h')); });
     $('#mres-next').textContent = m.last ? '잠시 후 최종 순위 발표!' : '잠시 후 다음 라운드가 시작돼요';
     const mine = m.rows.find(q => q.id === Net.id);
     if (tms ? mine && (mine.tm | 0) === tw : mine && mine.rank === 1) S.fanfare(); else S.win();
@@ -2760,6 +2833,7 @@
         const hi = y - 48 < 70, lx = hi ? x - 58 : x + e.w / 2, ly = hi ? y + 8 : y - 48;   // 문이 화면 맨 위에 있으면 위쪽 버튼에 가리지 않게 문 왼쪽에 적는다
         g.fillStyle = '#fff'; rr(g, lx - 44, ly, 88, 30, 13); g.fill(); g.lineWidth = 3; g.stroke();
         txt(g, '🚪 ' + d[1] + ' / ' + act, lx, ly + 16, 19, OL, 'center');
+        if (!hi) { const inn = s.p.filter(q => q[3] & 8).slice(0, 12); inn.forEach((q, k) => { const row = k / 6 | 0, cnt = Math.min(6, inn.length - row * 6); drawChar(g, lx + (k % 6 - (cnt - 1) / 2) * 27, ly - 3 - row * 30 - Math.abs(Math.sin(CV.t * 0.12 + k)) * 5, ciOf[q[0]] | 0, { s: 0.36, face: 'h' }); }); }   // 먼저 도착한 친구들이 문 위에서 응원한다
       }
     });
     // 친구들 → 나 (내 캐릭터가 맨 앞)
@@ -2816,6 +2890,7 @@
     if (since < 2600) {
       txt(g, WD.icon + ' ' + (L.world + 1) + '테마 · ' + WD.name, 640, 172, 42, '#fff', 'center', OL, 10);
       txt(g, 'STAGE ' + tag, 640, 256, 96, '#FFD93B', 'center', OL, 20); txt(g, CV.name, 640, 344, 54, '#fff', 'center', OL, 12);
+      teamLine(g, 478, since < 2200 ? 1 : (2600 - since) / 400);
     }
     if (s && mv && (mv.f & 4)) txt(g, '아이쿠! 곧 다시 시작해요', 640, 300, 44, '#FF8A8A', 'center', OL);
     if (s && mv && (mv.f & 8) && !CV.clear) txt(g, '도착! 친구들을 응원해 주세요', 640, 300, 44, '#FFD93B', 'center', OL);
@@ -2825,18 +2900,25 @@
       const wEnd = !CV.clear.last && L.no === WD.n - 1, nx = Coop.WORLDS[L.world + 1];
       txt(g, CV.clear.last ? (CV.ct ? WD.name + ' 테마 클리어!' : '모험 성공!') : wEnd ? WD.name + ' 테마 클리어!' : 'STAGE CLEAR!', 640, 290, (wEnd ? 60 : 70) + 50 * k, '#FFD93B', 'center', OL, 22);
       txt(g, '이번 스테이지 ' + fmtTime(CV.clear.ms) + ' · 전체 ' + fmtTime(CV.clear.total), 640, 390, 36, '#fff', 'center', OL);
+      teamLine(g, wEnd && nx ? 590 : 560, k);
       if (wEnd && nx) txt(g, '다음은 ' + nx.icon + ' ' + nx.name + ' 테마!', 640, 448, 34, '#FFE9A8', 'center', OL);
     }
   }
 
+  // 협동: 방 친구들이 한 줄로 서서 폴짝폴짝
+  function teamLine(g, y, a) {
+    const ps = Net.room ? Net.room.players : [], gap = Math.min(96, 1000 / Math.max(1, ps.length)); g.save(); g.globalAlpha = clamp(a, 0, 1);
+    ps.forEach((p, i) => { const x = 640 + (i - (ps.length - 1) / 2) * gap; drawChar(g, x, y - Math.abs(Math.sin(CV.t * 0.13 + i * 0.7)) * 16, pci(p), { s: 0.95, face: 'h' }); });
+    g.restore();
+  }
   // ── 버튼 ──
   // ───────── 방 채팅 ─────────
   const QUICK = ['ㅋㅋㅋ', '좋아!', '잠깐만!', '이쪽이야!', '점프!', '미안 ㅠㅠ', '한 번 더!'];
   const COMM_SCR = new Set(['lobby', 'mround', 'mwait', 'mresult', 'final', 'cend', 'coop']);
-  let chatHist = [], chatOpen = false;
+  let chatHist = [], chatOpen = false, dockOn = false;   // dockOn: 대기실에서는 채팅창이 늘 보인다
   function chatNode(m, cls) {
     const d = document.createElement('div'); d.className = cls + (m.sys ? ' sys' : '');
-    if (!m.sys) { const i = document.createElement('i'); i.style.background = charOf(m.ci).body; d.appendChild(i); const b = document.createElement('b'); b.textContent = m.name; d.appendChild(b); }
+    if (!m.sys) { const i = document.createElement('i'), f = faceCls(m.ci); if (f) i.className = f; else i.style.background = charOf(m.ci).body; d.appendChild(i); const b = document.createElement('b'); b.textContent = m.name; d.appendChild(b); }
     d.appendChild(document.createTextNode(m.msg));
     return d;
   }
@@ -2848,7 +2930,7 @@
   }
   function addChat(m) {
     chatHist.push(m); if (chatHist.length > 40) chatHist.shift();
-    if (chatOpen) return renderHist();
+    if (chatOpen || dockOn) { renderHist(); if (dockOn && !m.sys) S.tick(); return; }
     if (!$('#comm').classList.contains('on')) return;
     const log = $('#chatlog'), d = chatNode(m, 'm');
     log.appendChild(d); while (log.children.length > 4) log.firstChild.remove();
@@ -2857,13 +2939,14 @@
   }
   function openChat() {
     if (!Net.room || chatOpen) return;
+    if (dockOn) return $('#chat-in').focus();
     chatOpen = true; $('#chatlog').innerHTML = ''; renderHist();
     $('#chatpop').classList.add('on');
     held.l.clear(); held.r.clear(); held.j.clear(); if (screen === 'coop') setInp(0, 0, 0);
     Input.release();
     setTimeout(() => $('#chat-in').focus(), 0);
   }
-  function closeChat() { chatOpen = false; $('#chatpop').classList.remove('on'); $('#chat-in').blur(); }
+  function closeChat() { chatOpen = false; if (!dockOn) $('#chatpop').classList.remove('on'); $('#chat-in').blur(); }
   function sendChat(text) {
     const s = String(text == null ? $('#chat-in').value : text).trim().slice(0, 80);
     if (text == null) $('#chat-in').value = '';
@@ -2872,8 +2955,13 @@
   }
   function syncComm() {
     const inRoom = !!Net.room && (COMM_SCR.has(screen) || (screen === 'play' && Play.multi)), low = screen === 'lobby';
-    for (const id of ['#comm', '#chatlog', '#chatpop']) $(id).classList.toggle('low', low);
+    for (const id of ['#comm', '#chatlog']) $(id).classList.toggle('low', low);
     $('#comm').classList.toggle('on', inRoom);
+    const dock = inRoom && low;
+    if (dock !== dockOn) {
+      dockOn = dock; chatOpen = false; $('#chatpop').classList.toggle('dock', dock); $('#chatpop').classList.toggle('on', dock); $('#chatlog').innerHTML = '';
+      if (dock) renderHist(); else { $('#chat-in').blur(); closeQR(); closeRoomPop(); }
+    }
     if (!inRoom) { closeChat(); $('#chatlog').innerHTML = ''; }
     syncMic();
   }
@@ -3010,10 +3098,16 @@
     $('#gp-n').textContent = gpSel.size + '종 골랐어요 · 라운드마다 이 중에서 무작위로 나와요 (2종 이상)';
   }
   $('#gpick').addEventListener('click', e => { if (e.target.id === 'gpick') closeGPick(); });
+  for (const [id, fn] of [['qrpop', closeQR], ['roompop', closeRoomPop]]) $('#' + id).addEventListener('click', e => { if (e.target.id === id) fn(); });
+  $('#rp-in').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing) roomPopOk(); else if (e.key === 'Escape') closeRoomPop(); });
   $('#cpick').addEventListener('click', e => { if (e.target.id === 'cpick') closeCPick(); });
   $('#cp-in').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing) cpickOwn(); else if (e.key === 'Escape') closeCPick(); });
   const ACT = {
-    cpown: cpickOwn, cpclose: closeCPick,
+    cpown: cpickOwn, cpclose: closeCPick, qr: openQR, qrclose: closeQR,
+    codeeye() { Save.d.codeShow = Save.d.codeShow === 1 ? 0 : 1; Save.store(); renderLobby(); },
+    mcodeeye() { const i = $('#m-code'); maskCode(!i.classList.contains('show')); },
+    createpw() { openRoomPop('make'); }, rpok: roomPopOk, rpclose: closeRoomPop,
+    rppub() { send({ t: 'cfg', pub: true, pw: '' }); closeRoomPop(); }, rppriv() { send({ t: 'cfg', pub: false, pw: '' }); closeRoomPop(); },
     solo() { kbSel = false; selIdx = 0; openSelect(); }, chars: openChars, multi: openMp, rank() { openRank('total'); }, notes: openNotes, ach: openAch,
     daily() { openIntro(dailyGame()); },
     chat() { if (chatOpen) closeChat(); else openChat(); }, chatsend() { sendChat(); }, chatclose: closeChat, mic: toggleMic, micoff() { voiceLeave(false); },
@@ -3184,8 +3278,10 @@
   BGM.play('menu');
   Ach.check(true);   // 예전부터 모은 별·기록으로 이미 이룬 업적 (조용히 저장, 첫 화면 업적 버튼에 숫자로 표시)
   connect();
-  const qRoom = (location.search.match(/[?&]room=([A-Za-z0-9]{6})/) || [])[1];
-  const joinInvite = () => { if (!qRoom) return; openMp(); $('#m-code').value = qRoom.toUpperCase(); ACT.join(); };
+  const qRoom = (location.search.match(/[?&]room=([A-Za-z0-9]{6})/) || [])[1] || (history.state && /^[A-Za-z0-9]{6}$/.test(history.state.room) ? history.state.room : undefined);
+  // 초대 링크의 코드를 주소창에서 지운다 (화면을 보여 주며 하는 사람도 있으므로). 새로고침하면 그대로 다시 들어온다
+  if (qRoom && /[?&]room=/.test(location.search)) try { history.replaceState({ room: qRoom }, '', location.pathname + location.search.replace(/([?&])room=[^&]*&?/, '$1').replace(/[?&]$/, '') + location.hash); } catch (e) { }
+  const joinInvite = () => { if (!qRoom) return; openMp(); maskCode(false); $('#m-code').value = qRoom.toUpperCase(); ACT.join(); };
   const boot = () => {
     if (!Save.d.name) { afterNick = joinInvite; openNick(true); }
     else { show('title'); joinInvite(); }
