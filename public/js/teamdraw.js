@@ -171,6 +171,30 @@ const TEAMG = {
   },
 };
 // ── 1:1 대표전 응원석: 두 대표의 점수를 크게 보여 주고, 누르면 응원한다 ──
+// 관전석: 각자 하기 판에서 모두의 점수를 막대로 (순위가 바뀌면 줄이 오르내린다)
+const SPECB = {
+  make() {
+    let t = 0; const ys = {}, vs = {}, tm = !!TPX.nm[0];
+    return {
+      dead: false, fin: false, score: 0, update() { t++; },
+      draw(g) {
+        g.fillStyle = '#4A3A78'; g.fillRect(0, 0, W, H); g.fillStyle = 'rgba(255,255,255,.05)'; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(i * 170 - 60, 0); g.lineTo(i * 170 + 20, 0); g.lineTo(i * 170 - 120, H); g.lineTo(i * 170 - 200, H); g.closePath(); g.fill(); }
+        const l = [0, 1].flatMap(k => TPX.teams[k].map(p => ({ p, k, s: TPX.sts[p.id] }))).filter(q => q.s).sort((a, b) => b.s.s - a.s.s), top = Math.max(1, ...l.map(q => q.s.s)), rh = Math.min(74, 560 / Math.max(1, l.length)), y0 = 106;
+        if (!l.length) txt(g, '곧 시작해요!', 640, 360, 50, '#fff', 'center', OL, 12);
+        if (tm) { const sum = [0, 1].map(k => l.filter(q => q.k === k).reduce((a, q) => a + q.s.s, 0)); tpHead(g, sum[0] + '점', sum[1] + '점'); }
+        l.forEach((q, i) => {
+          const id = q.p.id, y = ys[id] = ys[id] === undefined ? i * rh : ys[id] + (i * rh - ys[id]) * 0.14, v = vs[id] = vs[id] === undefined ? 0 : vs[id] + (q.s.s - vs[id]) * 0.2, cy = y0 + y + rh / 2, first = q.s.s === l[0].s.s && q.s.s > 0;
+          g.fillStyle = 'rgba(43,28,64,.55)'; rr(g, 150, cy - rh / 2 + 3, 980, rh - 6, 16); g.fill();
+          g.fillStyle = tm ? TCOL[q.k] : charOf(q.p.ci).col; if (v / top > 0.01) { rr(g, 420, cy - rh * 0.2, 560 * v / top, rh * 0.4, rh * 0.2); g.fill(); }
+          txt(g, (1 + l.filter(o => o.s.s > q.s.s).length) + '', 180, cy, Math.min(34, rh * 0.6), first ? '#FFD93B' : '#fff', 'center', OL, 6);
+          drawChar(g, 236, cy + rh * 0.42 - (q.s.d ? 0 : Math.abs(Math.sin(t * 0.12 + i)) * rh * 0.08), q.p.ci, { s: rh / 100, face: q.s.d ? 'd' : first ? 'h' : 'n' });
+          txt(g, q.p.name, 280, cy, Math.min(26, rh * 0.5), '#fff', 'left', OL, 5); txt(g, String(q.s.s), 1108, cy, Math.min(40, rh * 0.7), first ? '#FFD93B' : '#fff', 'right', OL, 7); if (q.s.d) txt(g, '끝', 994, cy, Math.min(24, rh * 0.45), '#FF8A8A', 'left', OL, 5);
+        });
+      },
+      ghost() { return [0, 0]; }, dbg() { return { t }; },
+    };
+  },
+};
 const WATCH = {
   make() {
     let t = 0, sent = 0, hop = 0, c = [0, 0], jump = [0, 0], old = [0, 0], boost = [0, 0]; const me = tpFind(TPX.me), my = me ? me.k : 0, fl = [];
@@ -178,7 +202,7 @@ const WATCH = {
     return {
       dead: false, fin: false, get score() { return R()[my].s; },
       update(inp) {
-        t++; if (hop) hop--; if (inp.pressed) { hop = 16; S.pop(); fl.push({ x: (my ? 920 : 360) + (Math.random() - 0.5) * 240, t: 0, s: ['📣', '💖', '⭐', '🔥'][fl.length % 4] }); if (fl.length > 24) fl.shift(); if (t - sent >= 8) { sent = t; TPX.send({ t: 'cheer' }); } }
+        t++; if (hop) hop--; if (me && inp.pressed) { hop = 16; S.pop(); fl.push({ x: (my ? 920 : 360) + (Math.random() - 0.5) * 240, t: 0, s: ['📣', '💖', '⭐', '🔥'][fl.length % 4] }); if (fl.length > 24) fl.shift(); if (t - sent >= 8) { sent = t; TPX.send({ t: 'cheer' }); } }
         for (const f of fl) f.t++; while (fl.length && fl[0].t > 60) fl.shift();
         R().forEach((q, k) => { if (q.s > old[k]) jump[k] = 18; old[k] = q.s; if (jump[k]) jump[k]--; if (boost[k]) boost[k]--; });
       },
@@ -197,7 +221,7 @@ const WATCH = {
           const ms = TPX.teams[k].filter(p => p.id !== e.r.id); ms.forEach((p, i) => { const px = x + (i - (ms.length - 1) / 2) * 74, mine = p.id === TPX.me; drawChar(g, px, 712 - (mine ? Math.sin(hop / 16 * Math.PI) * 24 : Math.abs(Math.sin(t * 0.11 + i)) * 8), p.ci, { s: 0.72, face: 'h' }); if (mine) txt(g, '▼', px, 640, 20, '#FFD93B', 'center', OL, 5); });
         }
         for (const f of fl) { g.save(); g.globalAlpha = 1 - f.t / 60; g.font = '34px sans-serif'; g.textAlign = 'center'; g.fillText(f.s, f.x + Math.sin(f.t * 0.15) * 12, 600 - f.t * 4.4); g.restore(); }
-        tpHead(g); txt(g, 'VS', 640, 380, 72, '#FFD93B', 'center', OL, 16); txt(g, '눌러서 응원!', 640, 460, 34, '#fff', 'center', OL, 9);
+        tpHead(g); txt(g, 'VS', 640, 380, 72, '#FFD93B', 'center', OL, 16); if (me) txt(g, '눌러서 응원!', 640, 460, 34, '#fff', 'center', OL, 9);
       },
       ghost() { return [0, 0]; }, dbg() { return { t, c }; },
     };
