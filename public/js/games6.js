@@ -16,7 +16,7 @@ function paw6(g, x, y, s, col, down, grip, rot, sy) {
   g.fillStyle = 'rgba(255,255,255,0.38)'; ell(g, 0, 8, 20, 14); g.fill();
   g.restore();
 }
-function hearts6(g, n) { txt(g, '♥'.repeat(Math.max(0, n)) + '♡'.repeat(3 - Math.max(0, n)), W - 30, 60, 40, '#FF6B8B', 'right', OL); }
+function hearts6(g, n) { txt(g, '♥'.repeat(Math.max(0, n)) + '♡'.repeat(3 - Math.max(0, n)), 1046, 38, 40, '#FF6B8B', 'right', OL); }
 function bar6(g, left) {
   g.fillStyle = OL; rr(g, 390, 22, 500, 26, 13); g.fill();
   g.fillStyle = left < 0.2 ? '#FF6B6B' : '#8BE04E'; rr(g, 395, 27, Math.max(12, 490 * left), 16, 8); g.fill();

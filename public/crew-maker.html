@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>크루 파일 만들기 · 뿅뿅 미니게임 파티</title>
+<link rel="icon" href="icons/icon-192.png">
+<style>
+@font-face { font-family: Jua; src: url(fonts/Jua-Regular.ttf) format('truetype'); font-display: swap; }
+:root { --ink: #3b2a4a; --paper: #FFF9EE; --yellow: #FFD93B; --pink: #FF7FA8; --sky: #6EC6FF; --mint: #6FE0B5; --purple: #9B7BFF; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #7FD4FF; font-family: Jua, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; color: var(--ink); }
+main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 60px; }
+h1 { margin: 0 0 6px; font-size: 38px; font-weight: normal; }
+.sub { margin: 0 0 18px; font-size: 18px; color: #3b4f6b; }
+.panel { background: var(--paper); border: 4px solid var(--ink); border-radius: 24px; box-shadow: 0 7px 0 var(--ink); padding: 18px 22px; margin-bottom: 20px; }
+.panel h2 { margin: 0 0 10px; font-size: 24px; font-weight: normal; }
+.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+label { font-size: 18px; }
+input[type=text], select { font: inherit; font-size: 19px; color: var(--ink); border: 3px solid var(--ink); border-radius: 12px; padding: 5px 10px; background: #fff; }
+.btn { font: inherit; font-size: 20px; color: var(--ink); border: 3px solid var(--ink); border-radius: 14px; background: var(--yellow); box-shadow: 0 4px 0 var(--ink); padding: 7px 18px; cursor: pointer; }
+.btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.btn.sky { background: var(--sky); } .btn.mint { background: var(--mint); } .btn.white { background: #fff; } .btn.pink { background: var(--pink); color: #fff; }
+.btn:disabled { opacity: .45; cursor: default; }
+#drop { border: 4px dashed #8a7aa8; border-radius: 20px; padding: 26px; text-align: center; font-size: 21px; background: #fff; cursor: pointer; }
+#drop.over { background: #FFF3B0; border-color: var(--ink); }
+#drop small { display: block; font-size: 16px; color: #6b5d80; margin-top: 6px; }
+#status { font-size: 18px; min-height: 26px; margin-top: 10px; color: #5f4b8b; }
+#grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.card { background: #fff; border: 3px solid var(--ink); border-radius: 16px; padding: 8px; display: flex; flex-direction: column; gap: 6px; align-items: center; position: relative; }
+.card .pic { width: 100%; height: 150px; display: flex; align-items: flex-end; justify-content: center; border-radius: 10px; background: repeating-conic-gradient(#eee 0 25%, #fafafa 0 50%) 0 0 / 16px 16px; }
+.card img { max-width: 100%; max-height: 146px; }
+.card input { width: 100%; font-size: 17px; text-align: center; padding: 3px 6px; }
+.card .no { position: absolute; left: 8px; top: 6px; font-size: 14px; background: var(--ink); color: #fff; border-radius: 10px; padding: 1px 7px; }
+.card .x { position: absolute; right: 6px; top: 6px; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--ink); background: #fff; font: inherit; font-size: 15px; cursor: pointer; line-height: 1; }
+.card .mv { display: flex; gap: 6px; }
+.card .mv button { font: inherit; font-size: 14px; border: 2px solid var(--ink); border-radius: 8px; background: #F3EEFA; cursor: pointer; padding: 0 8px; }
+.help { font-size: 17px; line-height: 1.6; margin: 0; padding-left: 20px; }
+.empty { font-size: 18px; color: #7a6c90; text-align: center; padding: 18px; grid-column: 1 / -1; }
+a { color: #5a3fc0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🛠 크루 파일 만들기</h1>
+  <p class="sub">캐릭터 그림(여러 명이 그려진 시트도 OK)을 넣으면 한 명씩 잘라 <b>크루 파일</b>로 만들어 줘요. 만든 파일은 게임의 캐릭터 → ✨ 커스텀 → 📦 크루 파일 불러오기로 넣어요. 그림은 이 컴퓨터 안에서만 처리돼요.</p>
+
+  <section class="panel">
+    <h2>1. 크루 이름</h2>
+    <div class="row">
+      <label>이름 <input type="text" id="crewName" maxlength="12" placeholder="예) 우리 반" value=""></label>
+      <label>배경 지우기
+        <select id="bg">
+          <option value="auto">자동 (투명한 곳이 없을 때만)</option>
+          <option value="on">항상 지우기</option>
+          <option value="off">지우지 않기</option>
+        </select>
+      </label>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>2. 그림 넣기</h2>
+    <div id="drop" tabindex="0">📷 여기를 눌러 그림 고르기 · 끌어다 놓기
+      <small>PNG · JPG · WEBP · 여러 장 한꺼번에 가능 · 이름표(크림색 띠)가 있는 시트는 이름표 순서대로 잘라요</small>
+    </div>
+    <input type="file" id="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+    <div id="status"></div>
+  </section>
+
+  <section class="panel">
+    <h2>3. 이름 붙이기 · 다듬기</h2>
+    <div id="grid"><div class="empty">아직 캐릭터가 없어요</div></div>
+  </section>
+
+  <section class="panel">
+    <h2>4. 저장하기</h2>
+    <div class="row">
+      <button class="btn mint" id="saveJson" disabled>📦 게임용 크루 파일 (.json)</button>
+      <button class="btn white" id="saveZip" disabled>🗂 개발용 묶음 (.zip)</button>
+      <a href="./">← 게임으로 돌아가기</a>
+    </div>
+    <ul class="help" style="margin-top:12px">
+      <li>게임용 크루 파일: 게임에서 바로 불러와 고를 수 있어요 (한 명당 그림 하나, 내 기기에만 저장).</li>
+      <li>개발용 묶음: <code>crew/&lt;이름&gt;/01.webp …</code> 그림과 목록(crew.json)이 들어 있어 게임에 기본 크루로 넣을 때 써요.</li>
+      <li>잘못 잘린 그림은 ✕ 로 빼고, 그 캐릭터만 따로 그린 그림을 다시 넣으면 돼요.</li>
+    </ul>
+  </section>
+</main>
+<script src="js/skinkit.js"></script>
+<script>
+'use strict';
+// 한 명 = { n: 이름, c: 캔버스(다듬은 원본 크기), body, col }
+const chars = [];
+const $ = id => document.getElementById(id);
+const EXPORT_H = 256;          // 게임 그림 높이
+const JSON_MAX = 60000;        // 한 명 그림 글자 수 한도 (크루 파일이 너무 커지지 않게)
+
+function status(t) { $('status').textContent = t; }
+function render() {
+  const g = $('grid'); g.innerHTML = '';
+  if (!chars.length) g.innerHTML = '<div class="empty">아직 캐릭터가 없어요</div>';
+  chars.forEach((ch, i) => {
+    const d = document.createElement('div'); d.className = 'card';
+    d.innerHTML = '<span class="no">' + (i + 1) + '</span><button class="x" title="빼기">✕</button><div class="pic"><img alt=""></div><input type="text" maxlength="10" placeholder="이름"><div class="mv"><button data-m="-1">◀</button><button data-m="1">▶</button></div>';
+    d.querySelector('img').src = ch.prev || (ch.prev = SkinKit.fit(ch.c, 300).toDataURL());
+    const inp = d.querySelector('input'); inp.value = ch.n; inp.oninput = () => { ch.n = inp.value; };
+    d.querySelector('.x').onclick = () => { chars.splice(i, 1); render(); };
+    d.querySelectorAll('.mv button').forEach(b => b.onclick = () => { const j = i + +b.dataset.m; if (j < 0 || j >= chars.length) return; [chars[i], chars[j]] = [chars[j], chars[i]]; render(); });
+    g.appendChild(d);
+  });
+  $('saveJson').disabled = $('saveZip').disabled = !chars.length;
+}
+// 그림 파일들 → 캐릭터들. 시트면 여러 명, 한 명짜리면 한 명
+async function addFiles(files) {
+  let added = 0;
+  for (const f of files) {
+    status('「' + f.name + '」 자르는 중…');
+    await new Promise(r => setTimeout(r, 20));
+    try {
+      const im = await SkinKit.load(f), src = SkinKit.toCanvas(im, 4096);
+      const r = SkinKit.cutSheet(src, { noLabel: false });
+      let list = r.chars.map(x => x.c);
+      // 이름표가 없고 한 덩어리 정도면 한 명짜리 그림으로 본다 (배경 지우기 설정을 따른다)
+      if (r.mode !== 'label' && list.length <= 1) { const one = SkinKit.prepSingle(src, { bg: $('bg').value }); list = one ? [one] : []; }
+      const base = f.name.replace(/\.[^.]+$/, '').slice(0, 10);
+      list.forEach((c, k) => { const t = SkinKit.trim(c, 2); if (!t) return; chars.push({ n: list.length === 1 ? base : '', c: t, ...SkinKit.colors(t) }); added++; });
+    } catch (e) { status('「' + f.name + '」을(를) 읽지 못했어요'); }
+  }
+  render();
+  status(added ? added + '명을 찾았어요. 이름을 붙여 주세요.' : '캐릭터를 찾지 못했어요');
+  return added;
+}
+const crewTitle = () => ($('crewName').value.trim() || '내 크루').slice(0, 12);
+// 게임용 크루 파일
+function buildJson() {
+  return { type: 'pyong-crew', v: 1, name: crewTitle(), chars: chars.map((ch, i) => ({ n: (ch.n.trim() || ('캐릭터' + (i + 1))).slice(0, 10), d: SkinKit.encode(SkinKit.fit(ch.c, EXPORT_H, EXPORT_H * 1.4), JSON_MAX, 0.88), body: ch.body, col: ch.col })) };
+}
+// 개발용 묶음 (id 는 영문·숫자만)
+function buildZip(id) {
+  id = (id || 'crew').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16) || 'crew';
+  const files = [], list = [];
+  chars.forEach((ch, i) => {
+    const f = String(i + 1).padStart(2, '0') + '.webp', d = SkinKit.encode(SkinKit.fit(ch.c, EXPORT_H, EXPORT_H * 1.4), 0, 0.88);
+    files.push({ name: 'crew/' + id + '/' + f, data: SkinKit.bytesOf(d) });
+    list.push({ n: (ch.n.trim() || ('캐릭터' + (i + 1))).slice(0, 10), f: id + '/' + f, body: ch.body, col: ch.col });
+  });
+  files.push({ name: 'crew/' + id + '/crew.json', data: new TextEncoder().encode(JSON.stringify({ id, name: crewTitle(), chars: list }, null, 1)) });
+  return SkinKit.zip(files);
+}
+function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+$('saveJson').onclick = () => { const j = buildJson(); download(new Blob([JSON.stringify(j)], { type: 'application/json' }), crewTitle() + '.crew.json'); status('크루 파일을 저장했어요. 게임에서 불러와 보세요!'); };
+$('saveZip').onclick = () => { const id = prompt('폴더 이름(영문·숫자)', 'mycrew'); if (id == null) return; download(buildZip(id), (id || 'crew') + '.zip'); };
+const drop = $('drop');
+drop.onclick = () => $('file').click();
+drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } };
+$('file').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); addFiles([...e.dataTransfer.files].filter(f => /^image\//.test(f.type))); };
+// 자동화용 (같은 도구로 기본 크루를 만들 때 씀)
+window.crewMaker = {
+  addFiles, chars, render,
+  setName: t => { $('crewName').value = t; },
+  setNames: names => { names.forEach((n, i) => { if (chars[i]) chars[i].n = n; }); render(); },
+  clear: () => { chars.length = 0; render(); },
+  // 한 명씩 webp(base64) + 색 → 저장소에 넣을 때 사용
+  exportFiles: (h, q) => chars.map(ch => ({ n: ch.n, body: ch.body, col: ch.col, d: SkinKit.encode(SkinKit.fit(ch.c, h || EXPORT_H, (h || EXPORT_H) * 1.4), 0, q || 0.88) })),
+  buildJson,
+};
+render();
+</script>
+</body>
+</html>

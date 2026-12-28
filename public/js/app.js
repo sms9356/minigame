@@ -1,6 +1,13 @@
 'use strict';
 // ───────── 화면 흐름 · 혼자 하기 · 실시간 랭킹 · 멀티(협동 모험 / 대결 파티) 클라이언트 ─────────
 (function () {
+  // 업데이트 직후 예전 화면(index.html)과 새 파일이 섞여 열렸으면 잠시 뒤 다시 연다 (세 번까지)
+  if (typeof Skin === 'undefined') {
+    let n = 9; try { n = +sessionStorage.getItem('pyong_reload') || 0; sessionStorage.setItem('pyong_reload', n + 1); } catch (e) { }
+    if (n < 3) setTimeout(() => location.reload(), 800 + n * 2000);
+    return;
+  }
+  try { sessionStorage.removeItem('pyong_reload'); } catch (e) { }
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const board = $('#board'), cv = $('#cv'), g = cv.getContext('2d');
   const NEED = [0, 0, 0, 2, 4, 6, 8, 10, 13, 16, 20, 24, 27, 30, 33, 36, 39, 42, 45, 48, 52, 56]; // 캐릭터를 여는 데 필요한 별 (최대 60)
@@ -19,7 +26,7 @@
   const NOSERVER = '멀티·랭킹 서버에 연결할 수 없어요. PC에서 "게임 시작.bat"으로 서버를 켠 뒤, 그 주소로 들어와 주세요.';
 
   // ── 버전·패치노트 ──
-  const VERSION = '5.0';
+  const VERSION = '5.1';
   // 오늘의 도전: 날짜(한국 시간)로 정해지는 게임 하나. 서버가 알려 주는 값이 우선, 서버가 없으면 같은 방식으로 계산
   const kday = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   function dailyGameOf(day) {
@@ -33,6 +40,10 @@
   const dailyGame = () => (dailyFromServer && dailyFromServer.day === kday() && GAME_BY_ID[dailyFromServer.game]) || dailyGameOf(kday());
   const seenNow = () => (parseFloat(Save.d.seen) || 0) >= parseFloat(VERSION);   // 이미 본 버전이 더 높아도(예전 2.2) 본 것으로
   const NOTES = [
+    { v: '5.1', date: '2026.12.27', title: '커스텀 캐릭터 · 크루 10곳', secs: [
+      ['✨ 커스텀 캐릭터', ["캐릭터 고르기가 🐾 기본 동물 · ✨ 커스텀으로 나뉘었어요. 커스텀에는 크루 10곳의 캐릭터 115명이 있고, 별 없이 바로 고를 수 있어요. 게임 · 협동 · 대결 · 랭킹에 모두 나와요.","📷 이미지 올리기: 내 그림이 바로 캐릭터가 돼요. 배경은 자동으로 지워요. 그림은 내 기기에만 저장되고, 친구 전용 방에서만 친구에게 보여요. 공개 방(공개였던 방 포함)에서는 기본 동물로 보여요.","🛠 크루 파일 만들기: 여러 명이 그려진 그림을 넣으면 한 명씩 잘라 크루 파일로 만들어 줘요. 친구에게 파일을 주면 📦 불러오기로 함께 쓸 수 있어요."]],
+      ['🔧 고친 점', ["새 게임 6종(막대 잡기 · 손바닥 피하기 · 뜨거운 감자 · 색깔 글자 · 다른 하나 찾기 · 방금 그거!)의 기록이 랭킹에 오르지 않던 문제를 고쳤어요. 이미 낸 최고 기록도 랭킹에 올라가요.","대결 파티에서 점수판이 하트를 가리던 문제를 고쳤어요."]],
+    ] },
     { v: '5.0', date: '2026.12.22', title: '순발력 · 판단 새 게임 6종', secs: [
       ['⚡🧠 새 미니게임 6종', ["⚡ 순발력: 🪵 막대 잡기(떨어지는 막대를 바로 꽉) · 🖐️ 손바닥 피하기(진짜로 내려칠 때만 손 빼기) · 🥔 뜨거운 감자(손에 오자마자 넘기기). 가짜 동작에 속으면 손해예요!","🧠 판단: 🎨 색깔 글자(뜻과 색이 같을 때만 콕) · 🔍 다른 하나 찾기(아홉 중 하나만 달라요) · 🧠 방금 그거!(앞에 나온 친구 기억하기). 규칙이 바뀔 때마다 알림판이 알려 줘요."]],
       ['🔧 함께 바뀐 점', ["모두 36종, 별은 108개까지! 게임 고르기를 한 줄에 6칸으로 바꿨어요. 대결 파티에도 나오고, 오늘의 도전에는 12월 23일부터 들어가요.","캐주얼에서는 색깔 글자에 뜻 · 색 힌트, 방금 그거!에 앞 친구 그림이 나오고, 다른 하나 찾기 힌트가 빨리 나와요."]],
@@ -186,6 +197,7 @@
       for (const k of ['last', 'lastz', 'sprout']) if (!this.d[k] || typeof this.d[k] !== 'object') this.d[k] = {};   // 게임별 지난 판 점수 (챌린지 · 캐주얼)   // 게임별로 해 본 판 수 (처음 해 본 판인지 알려고)
       if (this.d.mode !== 'casual') this.d.mode = 'challenge';
       this.d.ci = (((this.d.ci | 0) % NC) + NC) % NC;
+      if (typeof this.d.sk !== 'string' || (this.d.sk[0] === 'c' && !Skin.crewId(this.d.sk))) this.d.sk = '';   // 커스텀 캐릭터 (그림은 Skin.ready 뒤에 다시 확인)
       if (!/^[a-z0-9]{8,32}$/.test(this.d.uid || '')) {
         let u = ''; for (let i = 0; i < 16; i++) u += 'abcdefghijklmnopqrstuvwxyz0123456789'[Math.floor(Math.random() * 36)];
         this.d.uid = u; this.store();
@@ -200,6 +212,14 @@
     },
   };
   Save.load();
+  // 이 기기에 저장된 그림을 다 읽으면: 지워진 그림이면 기본으로, 고른 그림을 1999 번으로 올린다
+  Skin.ready.then(() => {
+    const v = Skin.valid(Save.d.sk); if (v !== Save.d.sk) { Save.d.sk = v; Save.store(); hello(); }
+    Skin.useMine(Save.d.sk, Save.d.ci);
+    if (screen === 'title') syncTitle(); else if (screen === 'chars') openChars();
+    if (Net.room) { shareSkin(Net.room); if (screen === 'lobby') renderLobby(); }   // 초대 링크로 먼저 들어와 있었으면 이제 그림을 나눈다
+  });
+  if (!HTTP && REMOTE) $('#cu-mk').href = REMOTE + '/crew-maker.html';   // 단일 HTML 파일에는 만들기 화면이 없다
   AU.on = Save.d.snd !== false; AU.bgmOn = Save.d.bgm !== false;
   // 설정: 소리 크기(0~10) · 진동 · 화면 흔들림 · 색약 모드
   const lv = (v, d) => v == null || isNaN(v) ? d : Math.max(0, Math.min(10, v | 0));
@@ -348,12 +368,16 @@
   function news(s) { const t = $('#news'); t.textContent = s; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); clearTimeout(newsT); newsT = setTimeout(() => t.classList.remove('on'), 4500); }
   function charCanvas(ci, size, face, wide) { // wide: 꼬리·날개가 잘리지 않게 가로를 넓힘
     const c = document.createElement('canvas'); c.height = size; c.width = Math.round(size * (wide || 1));
-    const s = size / 100; drawChar(c.getContext('2d'), c.width / 2, size * 0.92, ci, { s: s * 1.05, face: face || 'n' });
+    const s = size / 100, draw = () => { const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); drawChar(x, c.width / 2, size * 0.92, ci, { s: s * 1.05, face: face || 'n' }); };
+    draw(); if (ci >= 1000) skinReady(ci, draw);   // 그림 캐릭터: 그림이 오면 다시 그린다
     return c;
   }
+  // 그리기 번호 (그림 캐릭터면 1000 이상, 아니면 기본 동물 번호)
+  const myCi = () => Skin.drawId(Save.d.ci, Save.d.sk, 'me');
+  const pci = p => p ? Skin.drawId(p.ci, p.sk, p.id === Net.id ? 'me' : p.id) : 0;
   function syncTitle() {
     const b = $('#me-pill'); b.innerHTML = '';
-    b.appendChild(charCanvas(Save.d.ci, 104, 'h'));
+    b.appendChild(charCanvas(myCi(), 104, 'h'));
     const n = document.createElement('span'); n.textContent = Save.d.name || '닉네임 만들기'; b.appendChild(n);
     const e = document.createElement('small'); e.textContent = '✎ 바꾸기'; b.appendChild(e);
     $('#online').classList.toggle('on', Net.ok);
@@ -522,7 +546,7 @@
         const x = ((i * 99 + menuT * 0.6) % span) - 60;
         if (x < -60 || x > W + 60) continue;
         const hop = Math.abs(Math.sin(menuT * 0.07 + i * 0.9)) * 38;
-        drawChar(g, x, 612 - hop, i, { face: hop > 22 ? 'h' : 'n', run: menuT * 0.2 + i, s: i === Save.d.ci ? 1.25 : 1 });
+        drawChar(g, x, 612 - hop, i === Save.d.ci ? myCi() : i, { face: hop > 22 ? 'h' : 'n', run: menuT * 0.2 + i, s: i === Save.d.ci ? 1.25 : 1 });
       }
     }
     FX.draw(g);
@@ -533,7 +557,7 @@
   let mstate = '', introTimer = 0, finalTimer = 0, info = null, lastRows = null, pending = null, retryT = 0;
   function send(o) { if (Net.ws && Net.ws.readyState === 1) Net.ws.send(JSON.stringify(o)); }
   function hello() {
-    send({ t: 'hello', uid: Save.d.uid, name: Save.d.name || '손님', ci: Save.d.ci });
+    send({ t: 'hello', uid: Save.d.uid, name: Save.d.name || '손님', ci: Save.d.ci, sk: Save.d.sk || '' });
     // 서버 기록이 지워졌더라도 이 기기에 남은 최고 기록으로 랭킹을 되살린다
     const best = {}; let n = 0;
     for (const m of GAMES) { const v = bestOf(m); if (v > 0) { best[m.id] = v; n++; } }
@@ -607,7 +631,7 @@
     $('#n-title').textContent = first ? '반가워요! 닉네임을 정해 주세요' : '닉네임 바꾸기';
     $('#n-name').value = Save.d.name || '';
     $('#n-err').textContent = '';
-    const c = $('#n-char'), x = c.getContext('2d'); x.clearRect(0, 0, 150, 150); drawChar(x, 75, 138, Save.d.ci, { s: 1.6, face: 'h' });
+    const c = $('#n-char'), x = c.getContext('2d'), mc = myCi(), dr = () => { x.clearRect(0, 0, 150, 150); drawChar(x, 75, 138, mc, { s: 1.6, face: 'h' }); }; dr(); if (mc >= 1000) skinReady(mc, dr);
     show('nick');
     setTimeout(() => { try { $('#n-name').focus(); } catch (e) { } }, 50);
   }
@@ -705,7 +729,7 @@
   }
   function startSolo() {
     const ca = casual();
-    Play.start(cur, (Math.random() * 2147483647) | 0, { ci: Save.d.ci, cap: cur.soloCap || 0, delay: 1800, best: ca ? cbestOf(cur) : bestOf(cur), casual: ca, goal: ca ? cur.stars[0] : 0, tapStart: cur.tapStart, onEnd: ca ? casualResult : soloResult });
+    Play.start(cur, (Math.random() * 2147483647) | 0, { ci: myCi(), cap: cur.soloCap || 0, delay: 1800, best: ca ? cbestOf(cur) : bestOf(cur), casual: ca, goal: ca ? cur.stars[0] : 0, tapStart: cur.tapStart, onEnd: ca ? casualResult : soloResult });
     show('play');
   }
   function playStat(score, ca) { // 난이도 점검용: 점수만 서버 통계로 (이름 없이). 처음 해 본 판인지도 함께.
@@ -768,22 +792,131 @@
     resultAt = performance.now();
     show('result');
   }
-  function openChars() {
+  // ── 캐릭터 고르기: 🐾 기본(그려진 동물, 별로 열기) · ✨ 커스텀(크루 캐릭터 · 내가 올린 그림 · 불러온 크루 파일) ──
+  let charTab = 'base', cuTab = null;
+  function pickSkin(sk) { Save.d.sk = sk; Skin.useMine(sk, Save.d.ci); Save.store(); hello(); S.pop(); openChars(); }
+  function openChars(tab) {
+    if (tab) charTab = tab;
     const ts = totalStars();
     $('#starsum2').textContent = '⭐ ' + ts + ' / ' + GAMES.length * 3;
+    document.querySelectorAll('#chartabs .kt').forEach(b => { b.classList.toggle('on', b.dataset.ct === charTab); b.onclick = () => { S.click(); openChars(b.dataset.ct); }; });
     const grid = $('#chargrid'); grid.innerHTML = '';
+    grid.style.display = charTab === 'base' ? '' : 'none';
+    $('#custombox').style.display = charTab === 'custom' ? '' : 'none';
+    if (charTab === 'custom') { renderCustom(); show('chars'); return; }
     CHARS.forEach((c, i) => {
-      const lock = ts < NEED[i], d = document.createElement('div');
-      d.className = 'cc' + (lock ? ' lock' : '') + (i === Save.d.ci ? ' sel' : '');
-      d.appendChild(charCanvas(i, 100, i === Save.d.ci ? 'h' : 'n', 1.24));
+      const lock = ts < NEED[i], d = document.createElement('div'), sel = i === Save.d.ci && !Save.d.sk;
+      d.className = 'cc' + (lock ? ' lock' : '') + (sel ? ' sel' : '');
+      d.appendChild(charCanvas(i, 100, sel ? 'h' : 'n', 1.24));
       const n = document.createElement('div'); n.textContent = lock ? '???' : c.name; d.appendChild(n);
       if (i >= 12) { const b = document.createElement('span'); b.className = 'nw'; b.textContent = 'NEW'; d.appendChild(b); }
       if (lock) { const q = document.createElement('div'); q.className = 'need'; q.textContent = '⭐ ' + NEED[i] + '개 필요'; d.appendChild(q); }
-      else d.onclick = () => { Save.d.ci = i; Save.store(); hello(); S.pop(); openChars(); };
+      else d.onclick = () => { Save.d.ci = i; Save.d.sk = ''; Skin.useMine('', i); Save.store(); hello(); S.pop(); openChars(); };
       grid.appendChild(d);
     });
     show('chars');
   }
+  // 커스텀 탭: 위에 묶음(내 그림 · 불러온 크루 · 기본 크루), 아래에 고른 묶음의 캐릭터들
+  function renderCustom() {
+    const groups = Skin.groups(), crews = Skin.crews(), chips = [];
+    for (const [g, list] of groups) chips.push({ k: 'u:' + g, label: (g ? '📦 ' + g : '📷 내 캐릭터'), n: list.length, local: true, g });
+    for (const c of crews) chips.push({ k: 'c:' + c.id, label: '👥 ' + c.name, n: c.chars.length, crew: c });
+    // 처음 열면 지금 고른 캐릭터가 있는 묶음
+    if (!cuTab || !chips.some(c => c.k === cuTab)) {
+      const sk = Save.d.sk || '';
+      if (sk[0] === 'c') cuTab = 'c:' + sk.split(':')[1];
+      else if (sk[0] === 'u') { const r = Skin.local.get(sk.slice(2)); cuTab = 'u:' + (r ? r.grp || '' : ''); }
+      if (!chips.some(c => c.k === cuTab)) cuTab = chips[0] ? chips[0].k : null;
+    }
+    const box = $('#cu-chips'); box.innerHTML = '';
+    for (const c of chips) {
+      const b = document.createElement('button'); b.className = 'btn chip' + (c.k === cuTab ? ' on' : '') + (c.local ? ' loc' : '');
+      b.textContent = c.label + ' ' + c.n;
+      b.onclick = () => { S.click(); cuTab = c.k; renderCustom(); };
+      box.appendChild(b);
+    }
+    const grid = $('#cu-grid'); grid.innerHTML = '';
+    const cur = chips.find(c => c.k === cuTab);
+    const card = (src, name, sel, onPick, onDel) => {
+      const d = document.createElement('div'); d.className = 'cc sk' + (sel ? ' sel' : '');
+      const im = document.createElement('img'); im.loading = 'lazy'; im.decoding = 'async'; im.src = src; im.alt = ''; im.draggable = false; d.appendChild(im);
+      const n = document.createElement('div'); n.className = 'nm'; n.textContent = name; d.appendChild(n);
+      d.onclick = onPick;
+      if (onDel) { const x = document.createElement('button'); x.className = 'del'; x.textContent = '✕'; x.title = '지우기'; x.onclick = e => { e.stopPropagation(); onDel(); }; d.appendChild(x); }
+      grid.appendChild(d);
+    };
+    if (cur && cur.crew) cur.crew.chars.forEach(ch => card(ch.src, ch.n, Save.d.sk === ch.key, () => pickSkin(ch.key)));
+    else if (cur && cur.local) {
+      for (const r of groups.get(cur.g) || []) card(r.d, r.name, Save.d.sk === 'u:' + r.id, () => pickSkin('u:' + r.id), () => {
+        if (!confirm('「' + r.name + '」 그림을 이 기기에서 지울까요?')) return;
+        Skin.del(r.id).then(() => { if (Save.d.sk === 'u:' + r.id) { Save.d.sk = ''; Skin.useMine('', Save.d.ci); Save.store(); hello(); } renderCustom(); });
+      });
+      if (cur.g) { const x = document.createElement('button'); x.className = 'btn sm white grpdel'; x.textContent = '🗑 「' + cur.g + '」 크루 모두 지우기'; x.onclick = async () => {
+        if (!confirm('불러온 「' + cur.g + '」 크루 ' + cur.n + '명을 이 기기에서 지울까요?')) return;
+        for (const r of groups.get(cur.g) || []) { await Skin.del(r.id); if (Save.d.sk === 'u:' + r.id) { Save.d.sk = ''; Skin.useMine('', Save.d.ci); Save.store(); hello(); } }
+        cuTab = null; renderCustom();
+      }; const w = document.createElement('div'); w.className = 'grpwrap'; w.appendChild(x); grid.appendChild(w); }
+    }
+    const now = Save.d.sk ? (Save.d.sk[0] === 'c' ? '지금: ' + charOf(myCi()).name + ' (크루 캐릭터 · 어디서나 보여요)' : '지금: ' + (Skin.local.get(Save.d.sk.slice(2)) || {}).name + ' (내 그림 · 친구 전용 방에서만 친구에게 보이고, 공개 방 · 랭킹에선 ' + CHARS[Save.d.ci].name + '(으)로 보여요)') : '지금: 기본 동물 ' + CHARS[Save.d.ci].name;
+    $('#cu-note').textContent = now + (Skin.saved() ? '' : ' · ⚠ 이 브라우저는 그림을 저장하지 못해서 다시 열면 사라져요');
+  }
+  // 📷 이미지 올리기 → 미리보기에서 배경 지우기 · 이름 → 저장하고 고르기
+  const SU = { src: null, c: null, bg: 'auto' };
+  function suDraw() {
+    const c = SU.c = SKinPrep(SU.src, SU.bg), pv = $('#su-c'), x = pv.getContext('2d');
+    x.clearRect(0, 0, pv.width, pv.height);
+    if (!c) { $('#su-msg').textContent = '캐릭터를 찾지 못했어요. 다른 그림을 골라 주세요.'; $('#su-ok').disabled = true; return; }
+    const k = Math.min(pv.width / c.width, pv.height / c.height, 2), w = c.width * k, h = c.height * k;
+    x.imageSmoothingQuality = 'high'; x.drawImage(c, (pv.width - w) / 2, pv.height - h, w, h);
+    $('#su-ok').disabled = false;
+    document.querySelectorAll('#su-bg .btn').forEach(b => b.classList.toggle('on', b.dataset.bg === SU.bg));
+  }
+  function SKinPrep(src, bg) { try { return SkinKit.prepSingle(src, { bg }); } catch (e) { return null; } }
+  async function suOpen(file) {
+    if (!file) return;
+    if (!/^image\//.test(file.type)) return toast('그림 파일(PNG · JPG · WEBP)을 골라 주세요');
+    if (file.size > 15 * 1024 * 1024) return toast('그림이 너무 커요 (15MB까지)');
+    try {
+      const im = await SkinKit.load(file), src = SkinKit.toCanvas(im, 1400);
+      const cut = SkinKit.cutSheet(src);
+      if (cut.mode === 'label' && cut.chars.length >= 2) { toast('여러 명이 그려진 시트예요 · 🛠 크루 파일 만들기에서 잘라 주세요'); return; }
+      SU.src = src; SU.bg = 'auto';
+      $('#su-name').value = file.name.replace(/\.[^.]+$/, '').slice(0, 10) || '내 캐릭터';
+      $('#su-msg').textContent = '배경이 남아 있으면 「지우기」, 너무 많이 지워지면 「그대로」를 눌러 보세요.';
+      $('#skinup').classList.add('on');
+      suDraw();
+    } catch (e) { toast('그림을 읽지 못했어요'); }
+  }
+  function suClose() { $('#skinup').classList.remove('on'); SU.src = SU.c = null; }
+  async function suSave() {
+    if (!SU.c) return;
+    $('#su-ok').disabled = true;
+    try {
+      const rec = Skin.makeRec(SU.c, $('#su-name').value.trim() || '내 캐릭터', '');
+      await Skin.put(rec);
+      suClose(); cuTab = 'u:'; pickSkin('u:' + rec.id);
+      toast('✨ 내 캐릭터로 정했어요!');
+    } catch (e) { $('#su-ok').disabled = false; toast('저장하지 못했어요'); }
+  }
+  // 📦 크루 파일(.json) 불러오기
+  async function importCrewFile(file) {
+    if (!file) return;
+    if (file.size > 12 * 1024 * 1024) return toast('크루 파일이 너무 커요');
+    try {
+      const o = JSON.parse(await file.text()), k = await Skin.importCrew(o);
+      if (!k) return toast('불러올 캐릭터가 없어요');
+      cuTab = 'u:' + (String(o.name || '불러온 크루').slice(0, 12) || '불러온 크루');
+      toast('📦 「' + (o.name || '불러온 크루') + '」 ' + k + '명을 불러왔어요! 골라 보세요');
+      openChars('custom');
+    } catch (e) { toast('크루 파일을 읽지 못했어요 (🛠 크루 파일 만들기에서 만든 .json 파일)'); }
+  }
+  $('#cu-up').onclick = () => { S.click(); $('#cu-file').click(); };
+  $('#cu-imp').onclick = () => { S.click(); $('#cu-json').click(); };
+  $('#cu-file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; suOpen(f); };
+  $('#cu-json').onchange = e => { const f = e.target.files[0]; e.target.value = ''; importCrewFile(f); };
+  $('#su-no').onclick = () => { S.click(); suClose(); };
+  $('#su-ok').onclick = () => { S.click(); suSave(); };
+  document.querySelectorAll('#su-bg .btn').forEach(b => b.onclick = () => { S.click(); SU.bg = b.dataset.bg; suDraw(); });
 
   // ───────── 실시간 랭킹 ─────────
   let rankTab = 'total', rankSeen = {};
@@ -803,6 +936,8 @@
     renderRank();
     if (Net.ok) subscribe(rankTab); else { Net.sub = rankTab; Net.fails = 0; connect(); }
   }
+  // 랭킹 줄 앞 표시: 기본 크루 캐릭터면 작은 그림, 아니면 캐릭터 색 동그라미
+  function rankDot(r) { const src = r.sk ? Skin.srcOf(r.sk) : ''; return src ? '<img class="sk" src="' + src + '" alt="">' : '<i style="background:' + charOf(r.ci).body + '"></i>'; }
   function renderRank() {
     const label = TABS().find(t => t[0] === rankTab)[1], list = $('#ranklist'), b = Net.boards[rankTab];
     const dgb = rankTab === 'daily' ? ((b && GAME_BY_ID[b.game]) || dailyGame()) : null;
@@ -835,7 +970,7 @@
       const unit = rankTab === 'total' ? '점' : dgb ? dgb.unit : GAME_BY_ID[rankTab].unit;
       b.rows.forEach((r, i) => {
         const key = r.name + '|' + r.score;
-        html += '<div class="' + cls(i, r.me, key) + '"><span class="rk">' + (i + 1) + '등</span><span class="n"><i style="background:' + charOf(r.ci).body + '"></i>' + esc(r.name) + '</span>' +
+        html += '<div class="' + cls(i, r.me, key) + '"><span class="rk">' + (i + 1) + '등</span><span class="n">' + rankDot(r) + esc(r.name) + '</span>' +
           (rankTab === 'total' ? '<span class="ex">' + r.n + '개 게임 기록</span>' : '') + '<span class="sc">' + r.score + unit + '</span></div>';
         seen.add(key);
       });
@@ -876,12 +1011,20 @@
     if (!silent) send({ t: 'leave' });
     clearTimeout(Net.rejoinT); Net.rejoin = null; Net.key = '';
     voiceLeave(true); chatHist = [];
-    Net.room = null; Net.id = 0; mstate = '';
+    Net.room = null; Net.id = 0; mstate = ''; Net.skSent = ''; Skin.clearRemote();
     CV.on = false; setInp(0, 0, 0);
     $('#mscore').classList.remove('on');
     Play.stop(); BGM.play('menu'); show('title');
   }
   const me = () => Net.room && Net.room.players.find(p => p.id === Net.id);
+  // 친구 전용 방이면 내가 올린 그림(작은 것)을 방 사람들에게 한 번 보낸다. 공개 방이나 공개였던 방(ep)에서는 보내지 않는다 (다른 사람에겐 기본 동물로 보임)
+  function shareSkin(r) {
+    const want = r && !r.pub && !r.ep && String(Save.d.sk).startsWith('u:') ? Save.d.sk : '';
+    const rec = want && Skin.local.get(want.slice(2)), key = rec ? r.code + '|' + want + '|' + rec.at : '';
+    if (key === (Net.skSent || '')) return;
+    Net.skSent = key;
+    if (rec && rec.share) send({ t: 'skimg', d: rec.share });
+  }
   function onMsg(m) {
     switch (m.t) {
       case 'online': Net.online = m.n; if (screen === 'title') syncTitle(); break;
@@ -899,10 +1042,18 @@
         break;
       case 'joined':
         Net.id = m.id; Net.key = m.key;
+        Skin.clearRemote(); Net.skSent = '';   // 다시 이어졌을 때도: 끊긴 사이 지워진 그림이 남지 않게. 서버가 지금 그림을 다시 보내 준다
         if (m.re) { clearTimeout(Net.rejoinT); Net.rejoin = null; break; }   // 같은 자리로 돌아옴: 채팅 기록 유지
         chatHist = []; $('#chatlog').innerHTML = ''; renderHist(); break;
       case 'rejoinfail': clearTimeout(Net.rejoinT); if (Net.rejoin) { Net.rejoin = null; toast('연결이 끊겨 방에서 나왔어요'); leaveMulti(true); } break;
       case 'kicked': clearTimeout(Net.rejoinT); Net.rejoin = null; leaveMulti(true); toast('방장이 방에서 내보냈어요'); break;
+      case 'skimg': { // 친구 전용 방: 다른 사람이 올린 캐릭터 그림 (빈 글자 = 지움)
+        if (m.id === Net.id) break;
+        const p = Net.room && Net.room.players.find(q => q.id === m.id);
+        Skin.setRemote(m.id | 0, typeof m.d === 'string' ? m.d : '', p ? p.ci : 0);
+        if (screen === 'lobby') renderLobby();
+        break;
+      }
       case 'chat': addChat(m.sys ? { sys: true, msg: m.msg } : { name: m.name, ci: m.ci, msg: m.msg }); break;
       case 'rtc': onRtc(m); break;
       case 'mine': { // 서버에 보관된 내 개인 기록 → 이 기기 기록이 지워졌거나 낮으면 되살린다
@@ -918,6 +1069,7 @@
         const old = Net.room;
         Net.room = m;
         const I = me(); if (!I) break;
+        shareSkin(m);
         if ((!old || old.code !== m.code) && m.host === Net.id && m.players.length === 1 && m.state === 'lobby') { Ach.add('hosts'); Ach.check(); }
         if (old && old.code === m.code) { // 들어오고 나간 사람, 음성 참여를 채팅창에 알린다
           const was = new Map(old.players.map(p => [p.id, p]));
@@ -983,10 +1135,10 @@
           d.appendChild(k);
         }
         if (p.id === r.host) { const c = document.createElement('div'); c.className = 'crown'; c.textContent = '👑'; d.appendChild(c); }
-        d.appendChild(charCanvas(p.ci, 100, p.id === Net.id ? 'h' : 'n', 1.16));
+        d.appendChild(charCanvas(pci(p), 100, p.id === Net.id ? 'h' : 'n', 1.16));
         const n = document.createElement('div'); n.textContent = p.name; d.appendChild(n);
         if (p.voice) { const v = document.createElement('div'); v.className = 'mic'; v.textContent = '🎤'; d.appendChild(v); }
-        if (p.id === Net.id) { const t = document.createElement('div'); t.className = 'tap'; t.textContent = '눌러서 바꾸기'; d.appendChild(t); d.onclick = () => { S.pop(); send({ t: 'char', ci: p.ci + 1 }); }; }
+        if (p.id === Net.id) { const t = document.createElement('div'); t.className = 'tap'; t.textContent = '눌러서 바꾸기'; d.appendChild(t); d.onclick = () => { S.pop(); if (Save.d.sk) toast('✨ 커스텀 캐릭터를 쓰는 중이에요 · 처음 화면 → 캐릭터에서 바꿀 수 있어요'); else send({ t: 'char', ci: p.ci + 1 }); }; }
       } else { d.className = 'slot'; d.textContent = '빈자리'; }
       slots.appendChild(d);
     }
@@ -1012,7 +1164,8 @@
       }
     }
     const who = r.pub ? '공개 방이라 누구나 목록에서 들어올 수 있어요.' : '초대 코드나 링크를 친구에게 보내 주세요.';
-    $('#l-hint').textContent = coop
+    $('#l-hint').textContent = r.ep && !r.pub && String(Save.d.sk).startsWith('u:') ? '📷 공개였던 방이라 올린 그림은 친구에게 안 보여요 · 새 친구 전용 방을 만들면 보여요'
+      : coop
       ? (ct ? '🤝 ' + Coop.WORLDS[ct - 1].icon + ' ' + Coop.WORLDS[ct - 1].name + ' 테마 5스테이지만 해요 · 기록은 랭킹의 테마별 최고 기록에 올라가요' : '🤝 50스테이지를 처음부터 다 깨면 협동 랭킹에 올라가요 · 짧게 하려면 테마를 골라요 (2~12명)')
       : team ? '⚔ 팀전: 청팀 · 백팀으로 나눠 팀원 승점을 더해 겨뤄요. ' + who
       : '⚔ 대결 파티: 같은 미니게임을 동시에 하고 순위로 승점을 겨뤄요. ' + who;
@@ -1066,7 +1219,7 @@
       const s = Net.sts[p.id]; if (!s) continue;
       const gm = Net.gm[p.id] || (Net.gm[p.id] = { a: s.a, b: s.b });
       gm.a += (s.a - gm.a) * 0.35; gm.b += (s.b - gm.b) * 0.35;
-      out.push({ slot: p.slot, ci: p.ci, name: p.name, a: gm.a, b: gm.b, dead: !!s.d, score: s.s });
+      out.push({ slot: p.slot, ci: pci(p), name: p.name, a: gm.a, b: gm.b, dead: !!s.d, score: s.s });
     }
     return out.sort((x, y) => x.slot - y.slot);
   }
@@ -1080,7 +1233,7 @@
     $('#mr-round').textContent = 'ROUND ' + m.n + ' / ' + m.of;
     $('#mr-name').textContent = meta.name; $('#mr-how').textContent = meta.how; $('#mr-ctl').textContent = meta.ctl;
     Play.start(meta, m.seed, {
-      ci: I.ci, cap: m.cap, delay: m.delay, multi: true, label: m.n + ' / ' + m.of + ' 라운드', others: getOthers,
+      ci: pci(I), cap: m.cap, delay: m.delay, multi: true, label: m.n + ' / ' + m.of + ' 라운드', others: getOthers,
       onOver: (score, why) => send({ t: 'done', s: score, d: why === 'dead' ? 1 : 0 }),
     });
     show('mround');
@@ -1093,7 +1246,7 @@
     for (const p of r.players) {
       const mine = p.id === Net.id, s = Net.sts[p.id];
       if (!mine && !s) continue;
-      rows.push({ name: p.name, ci: p.ci, mine, tm: p.tm | 0, sc: mine && Play.g ? Play.g.score : (s ? s.s : 0), out: mine ? Play.over && Play.why === 'dead' : !!(s && s.d) });
+      rows.push({ name: p.name, ci: pci(p), mine, tm: p.tm | 0, sc: mine && Play.g ? Play.g.score : (s ? s.s : 0), out: mine ? Play.over && Play.why === 'dead' : !!(s && s.d) });
     }
     rows.sort((a, b) => b.sc - a.sc);
     let head = '';
@@ -1134,7 +1287,7 @@
           '<div>⭐ 에이스 ' + (b ? esc(b.name) + ' ' + t.best.score + meta.unit : '-') + '</div></div>'; }).join('');
     }
     $('#mres-tab').innerHTML = '<div class="hd"><span>순위</span><span>이름</span><span>기록</span><span>승점</span><span>합계</span></div>' +
-      m.rows.map(q => { const p = by(q.id); if (!p) return ''; return '<div class="r' + (q.id === Net.id ? ' me' : '') + '"><span class="rk">' + q.rank + '등</span><span class="n"><i style="background:' + charOf(p.ci).body + '"></i>' + (tms ? '<span class="tg t' + (q.tm | 0) + '">' + (q.tm ? '백' : '청') + '</span>' : '') + esc(p.name) + '</span><span class="sc">' + q.score + meta.unit + '</span><span class="pt">+' + q.pts + '</span><span class="tt">' + q.total + '점</span></div>'; }).join('');
+      m.rows.map(q => { const p = by(q.id); if (!p) return ''; return '<div class="r' + (q.id === Net.id ? ' me' : '') + '"><span class="rk">' + q.rank + '등</span><span class="n"><i style="background:' + charOf(pci(p)).body + '"></i>' + (tms ? '<span class="tg t' + (q.tm | 0) + '">' + (q.tm ? '백' : '청') + '</span>' : '') + esc(p.name) + '</span><span class="sc">' + q.score + meta.unit + '</span><span class="pt">+' + q.pts + '</span><span class="tt">' + q.total + '점</span></div>'; }).join('');
     $('#mres-next').textContent = m.last ? '잠시 후 최종 순위 발표!' : '잠시 후 다음 라운드가 시작돼요';
     const mine = m.rows.find(q => q.id === Net.id);
     if (tms ? mine && (mine.tm | 0) === tw : mine && mine.rank === 1) S.fanfare(); else S.win();
@@ -1154,7 +1307,7 @@
     if (tmode) for (const k of [0, 1]) {   // 팀전: 두 팀 합계 · 팀원 · MVP
       const ms = ps.filter(p => (p.tm | 0) === k), d = document.createElement('div'); d.className = 'tfb t' + k + (tw === k ? ' win' : '');
       d.innerHTML = '<div class="nm">' + TEAM[k] + (tw === k ? ' 👑' : '') + '</div><div class="sc">' + tt[k] + '점</div>';
-      const ch = document.createElement('div'); ch.className = 'chars'; for (const p of ms.slice(0, 6)) ch.appendChild(charCanvas(p.ci, 54, tw === k || tw < 0 ? 'h' : 'n')); d.appendChild(ch);
+      const ch = document.createElement('div'); ch.className = 'chars'; for (const p of ms.slice(0, 6)) ch.appendChild(charCanvas(pci(p), 54, tw === k || tw < 0 ? 'h' : 'n')); d.appendChild(ch);
       const li = document.createElement('div'); li.className = 'ms'; li.innerHTML = ms.map((p, i) => '<span>' + (i ? '' : '⭐MVP ') + esc(p.name) + ' ' + p.total + '점' + esc(part(p)) + '</span>').join(''); d.appendChild(li);
       tf.appendChild(d);
     }
@@ -1163,7 +1316,7 @@
     for (const k of order) {
       const p = ps[k]; if (!p) continue;
       const d = document.createElement('div'); d.className = 'pod';
-      d.appendChild(charCanvas(p.ci, 110, 'h'));
+      d.appendChild(charCanvas(pci(p), 110, 'h'));
       const n = document.createElement('div'); n.textContent = p.name; d.appendChild(n);
       const pt = document.createElement('div'); pt.className = 'pts'; pt.textContent = p.total + '점' + part(p); d.appendChild(pt);
       const st = document.createElement('div'); st.className = 'st'; st.style.height = hs[k] + 'px'; st.style.background = cols[k]; st.textContent = medal[k]; d.appendChild(st);
@@ -2234,7 +2387,7 @@
     finalTimer = setTimeout(() => {
       mstate = 'coopend'; CV.on = false; setInp(0, 0, 0); BGM.play('menu'); S.fanfare();
       const team = $('#ce-team'); team.innerHTML = '';
-      for (const p of r.players) { const d = document.createElement('div'); d.appendChild(charCanvas(p.ci, 72, 'h')); const n = document.createElement('span'); n.textContent = p.name; d.appendChild(n); team.appendChild(d); }
+      for (const p of r.players) { const d = document.createElement('div'); d.appendChild(charCanvas(pci(p), 72, 'h')); const n = document.createElement('span'); n.textContent = p.name; d.appendChild(n); team.appendChild(d); }
       $('#ce-time').textContent = fmtTime(m.ms);
       $('#ce-info').textContent = m.n + '명이 함께 · 아이쿠 ' + m.deaths + '번';
       const W = m.ct ? Coop.WORLDS[m.ct - 1] : null;
@@ -2336,7 +2489,7 @@
     if (haunt && s) L.ents.forEach((e, i) => { if (e.k === 'pull') drawPull(g, e, s.e[i], cam); });
     if (candy && s) { let jk = 0; L.ents.forEach((e, i) => { if (e.k === 'goo') drawGoo(g, e, cam); else if (e.k === 'belt') drawBelt(g, e, s.e[i], cam); else if (e.k === 'jelly') drawJelly(g, e, s.e[i], jk++, cam); }); }
     const nameOf = {}, ciOf = {};
-    if (r) for (const p of r.players) { nameOf[p.id] = p.name; ciOf[p.id] = p.ci; }
+    if (r) for (const p of r.players) { nameOf[p.id] = p.name; ciOf[p.id] = pci(p); }
     // 장치
     if (s) L.ents.forEach((e, i) => {
       const d = s.e[i], v = CV.ve[i];

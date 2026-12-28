@@ -41,7 +41,72 @@ const CHARS = [
   { name: '로보', body: '#7C8A9C', belly: '#D5DCE6', ear: 'robot', bolts: 1, col: '#495057' },
 ];
 const NC = CHARS.length;
-const charOf = ci => CHARS[(((ci | 0) % NC) + NC) % NC];
+const charOf = ci => { if (ci >= 1000) { const e = SKINS.get(ci); return e ? e.meta : CHARS[0]; } return CHARS[(((ci | 0) % NC) + NC) % NC]; };
+
+// ───────── 그림 캐릭터 (크루 · 내가 올린 그림) ─────────
+// 그리기 번호 0~21 = 그려진 동물, 1000 이상 = 그림 캐릭터 (SKINS 에 등록, app.js 가 번호를 나눠 준다)
+// 그림이 아직 안 왔거나 못 읽으면 base 동물로 그린다
+const SKINS = new Map(), SKIN_WAIT = new Map();
+function skinSet(id, src, meta) {
+  meta = meta || {};
+  const old = SKINS.get(id);
+  if (old && old.src === src) { Object.assign(old.meta, meta); return old; }
+  const base = (((meta.base | 0) % NC) + NC) % NC;
+  const e = { src, img: null, ok: false, bad: false, base, meta: Object.assign({}, CHARS[base], { ear: 'none', skin: 1 }, meta) };
+  SKINS.set(id, e);
+  return e;
+}
+function skinDel(id) { SKINS.delete(id); SKIN_WAIT.delete(id); }
+// 그림이 준비됐으면 true. 아니면 불러오기를 시작하고, 다 되면 cb 를 부른다
+function skinReady(id, cb) {
+  const e = SKINS.get(id); if (!e || e.bad) return false;
+  if (e.ok) return true;
+  if (cb) { const l = SKIN_WAIT.get(id) || []; l.push(cb); SKIN_WAIT.set(id, l); }
+  if (!e.img && e.src && typeof Image !== 'undefined') {
+    const im = new Image(); e.img = im; im.decoding = 'async';
+    im.onload = () => { if (SKINS.get(id) !== e) return; if (im.naturalWidth > 1024 || im.naturalHeight > 1024) { e.bad = true; SKIN_WAIT.delete(id); return; } e.ok = true; const l = SKIN_WAIT.get(id) || []; SKIN_WAIT.delete(id); l.forEach(f => { try { f(); } catch (er) { } }); };
+    im.onerror = () => { // 파일이면 인터넷이 잠깐 끊긴 것일 수 있으니 조금 뒤(5초 → 최대 1분) 다시 받는다
+      e.bad = true; if (e.src.startsWith('data:')) { SKIN_WAIT.delete(id); return; }
+      e.tries = (e.tries || 0) + 1;
+      setTimeout(() => { if (SKINS.get(id) !== e) return; e.bad = false; e.img = null; if (SKIN_WAIT.has(id)) skinReady(id); }, Math.min(60000, 5000 * e.tries));
+    };
+    im.src = e.src;
+  }
+  return false;
+}
+// 크게 줄여 그리면 거칠어지므로 16px 단위로 줄인 그림을 만들어 둔다
+function skinBmp(e, h) {
+  const im = e.img, b = Math.min(im.height, Math.max(16, Math.ceil(h / 16) * 16));
+  if (b >= im.height || typeof document === 'undefined') return im;
+  const m = e.bm || (e.bm = new Map());
+  let c = m.get(b);
+  if (!c) {
+    c = document.createElement('canvas'); c.height = b; c.width = Math.max(1, Math.round(im.width * b / im.height));
+    const x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height);
+    if (m.size > 8) m.clear();
+    m.set(b, c);
+  }
+  return c;
+}
+// (x, y) = 발밑 가운데. 동물 캐릭터와 같은 크기(키 약 84)로, 표정 대신 작은 표시를 더한다
+function drawSkin(g, x, y, e, o) {
+  const s = o.s || 1, im = e.img, k = Math.min(84 * s / im.height, 104 * s / im.width), w = im.width * k, h = im.height * k, f = o.face;
+  g.save();
+  if (o.alpha != null) g.globalAlpha *= o.alpha;
+  g.translate(x, y);
+  if (o.rot) { g.translate(0, -30 * s); g.rotate(o.rot); g.translate(0, 30 * s); }
+  if (o.run != null) { g.translate(0, -Math.abs(Math.sin(o.run)) * 4 * s); g.rotate(Math.sin(o.run) * 0.07); }
+  const sx = (o.flip ? -1 : 1) * (o.sx || 1), sy = o.sy || 1;
+  g.scale(sx, sy);
+  const fl = 'filter' in g && (f === 'd' || f === 'b');
+  if (fl) g.filter = f === 'd' ? 'grayscale(.75)' : 'brightness(.45) saturate(.5)';
+  g.drawImage(skinBmp(e, h * Math.max(Math.abs(sx), Math.abs(sy))), -w / 2, -h, w, h);
+  if (fl) g.filter = 'none';
+  if (f === 'd') { star(g, -12 * s, -h - 4 * s, 6 * s, '#FFD93B', 0.3); star(g, 13 * s, -h - 8 * s, 5 * s, '#FFD93B', -0.4); }
+  else if (f === 'o') { g.fillStyle = '#74C0FC'; g.strokeStyle = OL; g.lineWidth = 2.5; g.beginPath(); const dx = w * 0.42, dy = -h * 0.78; g.moveTo(dx, dy - 9 * s); g.quadraticCurveTo(dx + 6 * s, dy, dx, dy + 3 * s); g.quadraticCurveTo(dx - 6 * s, dy, dx, dy - 9 * s); g.fill(); g.stroke(); }
+  g.restore();
+}
+
 
 function ell(g, x, y, rx, ry, rot) { g.beginPath(); g.ellipse(x, y, rx, ry, rot || 0, 0, TAU); }
 function rr(g, x, y, w, h, r) {
@@ -55,6 +120,7 @@ function tri(g, x1, y1, x2, y2, x3, y3) { g.beginPath(); g.moveTo(x1, y1); g.lin
 // (x, y) = 발밑 가운데. o: {s 크기, sx/sy 찌그러짐, face 'n'|'h'|'d'|'o', flip, alpha, rot, run 달리기 위상}
 function drawChar(g, x, y, ci, o) {
   o = o || {};
+  if (ci >= 1000) { const e = SKINS.get(ci); if (e && skinReady(ci)) return drawSkin(g, x, y, e, o); ci = e ? e.base : 0; }
   const c = charOf(ci), s = o.s || 1;
   g.save();
   if (o.alpha != null) g.globalAlpha *= o.alpha;

@@ -12,6 +12,11 @@ html = html.replace(/<link rel="(manifest|apple-touch-icon)"[^>]*>\n?/g, '');   
 html = html.replace(/<script src="([^"]+)"><\/script>/g, (m, src) => {
   const js = fs.readFileSync(path.join(PUB, src), 'utf8').replace(/<\/script/gi, '<\\/script');
   scripts++;
+  if (src === 'js/crews.js') { // 크루 캐릭터 그림도 파일 안에 넣는다
+    const data = {}, dir = path.join(PUB, 'crew');
+    for (const c of fs.readdirSync(dir)) for (const f of fs.readdirSync(path.join(dir, c))) if (f.endsWith('.webp')) data[c + '/' + f] = 'data:image/webp;base64,' + fs.readFileSync(path.join(dir, c, f)).toString('base64');
+    return '<script>\n// ── ' + src + ' ──\n' + js + '\nconst CREW_DATA = ' + JSON.stringify(data) + ';\n</script>';
+  }
   return '<script>\n// ── ' + src + ' ──\n' + js + '\n</script>';
 });
 html = html.replace(/url\((fonts\/[^)]+\.ttf)\)/g, (m, src) => {

@@ -14,6 +14,19 @@ const DATA = process.env.PYONG_DATA || path.join(__dirname, 'data');
 const RANK_FILE = path.join(DATA, 'rank.json');
 const MAX = 12;
 const NCHAR = 22;                                               // 캐릭터 수 (public/js/core.js CHARS)
+const MAX_GAME_TABLES = 80;                                      // 실시간 랭킹판(게임별) 최대 개수 — 게임 수보다 넉넉하게
+// 커스텀 캐릭터 sk: '' 기본 동물 · 'c:<크루>:<번호>' 기본 크루(public/js/crews.js) · 'u:<번호>' 내 기기에 있는 그림
+// 내 그림은 만들 때부터 줄곧 친구 전용인 방에서만 나눈다(skimg · room.ep = 한 번이라도 공개였던 방: 모르는 사람이 남아 있을 수 있다). 랭킹에는 기본 크루만 남는다 (내 그림은 다른 사람에게 보이지 않으므로)
+const CREW_KEYS = (() => {
+  try {
+    const t = fs.readFileSync(path.join(__dirname, 'public', 'js', 'crews.js'), 'utf8'), a = t.indexOf('= /*CREWS*/'), b = t.indexOf('/*END*/', a), set = new Set();
+    for (const c of JSON.parse(t.slice(a + 11, b))) c.chars.forEach((_, i) => set.add('c:' + c.id + ':' + (i + 1)));
+    return set;
+  } catch (e) { console.log('crews.js 를 읽지 못함:', e.message); return new Set(); }
+})();
+const cleanSk = v => { v = typeof v === 'string' ? v : ''; return CREW_KEYS.has(v) || /^u:[a-z0-9]{1,16}$/.test(v) ? v : ''; };
+const rankSk = v => (typeof v === 'string' && CREW_KEYS.has(v)) ? v : undefined;
+const SKIMG_RE = /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/, SKIMG_MAX = 16000;
 const MAX_CONN = 400, MAX_ROOMS = 100, MAX_MSG_PER_SEC = 60;   // 서버 안전 한도: 방은 공개·친구 전용 합쳐 100개까지
 const PTS = [12, 10, 8, 7, 6, 5, 4, 3, 2, 1, 1, 1];           // 대결 파티: 라운드 순위별 승점
 const SOLO_PTS = [100, 80, 65, 55, 50, 45, 40, 35, 30, 25];    // 종합 랭킹: 게임별 순위 점수
@@ -22,7 +35,7 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';        // 헷갈리는 0/
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.ttf': 'font/ttf', '.woff2': 'font/woff2',
-  '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json',
+  '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon', '.json': 'application/json',
   '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json; charset=utf-8',
 };
 
@@ -56,7 +69,7 @@ const server = http.createServer((req, res) => {
   fs.stat(file, (err, stat) => {
     if (err || !stat.isFile()) { res.writeHead(404); return res.end('not found'); }
     const ext = path.extname(file), tag = '"' + stat.size.toString(36) + '-' + Math.floor(stat.mtimeMs).toString(36) + '"';
-    const head = { 'content-type': MIME[ext] || 'application/octet-stream', 'cache-control': ext === '.ttf' || ext === '.woff2' ? 'public, max-age=2592000' : 'no-cache', etag: tag, vary: 'Accept-Encoding' };
+    const head = { 'content-type': MIME[ext] || 'application/octet-stream', 'cache-control': ext === '.ttf' || ext === '.woff2' ? 'public, max-age=2592000' : ext === '.webp' ? 'public, max-age=86400' : 'no-cache', etag: tag, vary: 'Accept-Encoding' };
     if (req.headers['if-none-match'] === tag) { res.writeHead(304, head); return res.end(); }
     getFile(file, tag, ext, (err2, f) => {
       if (err2) { res.writeHead(404); return res.end('not found'); }
@@ -81,7 +94,7 @@ function getFile(file, tag, ext, cb) {
   });
 }
 
-const wss = new WebSocketServer({ server, maxPayload: 20000 }); // 음성 연결 정보(SDP)가 몇 KB 된다
+const wss = new WebSocketServer({ server, maxPayload: 24000 }); // 음성 연결 정보(SDP) · 친구 방 캐릭터 그림(16KB까지)이 몇 KB 된다
 wss.on('error', () => {}); // 포트 충돌 같은 서버 오류는 아래 server.on('error')에서 처리
 function send(ws, o) { if (ws.readyState === 1) ws.send(JSON.stringify(o)); }
 function castAll(o) { const s = JSON.stringify(o); for (const ws of wss.clients) if (ws.readyState === 1) ws.send(s); }
@@ -120,7 +133,7 @@ function daily() {
   if (!rank.daily || rank.daily.day !== day) rank.daily = { day, game: dailyGame(day), tbl: {} };
   return rank.daily;
 }
-function dailyAll() { return Object.entries(daily().tbl).map(([uid, e]) => ({ uid, name: e.name, ci: e.ci, score: e.score, at: e.at })).sort((a, b) => b.score - a.score || a.at - b.at); }
+function dailyAll() { return Object.entries(daily().tbl).map(([uid, e]) => ({ uid, name: e.name, ci: e.ci, sk: e.sk, score: e.score, at: e.at })).sort((a, b) => b.score - a.score || a.at - b.at); }
 
 const K_RANK = process.env.PYONG_KV_KEY || 'pyong:rank', K_PLAYERS = process.env.PYONG_KV_PLAYERS || 'pyong:players', K_STATS = process.env.PYONG_KV_STATS || 'pyong:stats';
 const BK_EVERY = (+process.env.PYONG_BK_MIN || 30) * 60000, BK_KEEP = 45 * 86400, BK_LOOKBACK = 14;   // 백업: 30분에 한 번 갱신, 45일 보관, 복구할 때 최근 14일을 찾는다
@@ -245,7 +258,7 @@ function mergeRank(o) { // 양쪽 기록을 합친다: 사람마다 더 높은 �
   }
 }
 function person(uid) { // 개인 기록 칸 (없으면 만든다)
-  if (!players[uid]) { if (Object.keys(players).length >= MAX_PLAYERS) return null; players[uid] = { name: '', ci: 0, best: {}, bat: {}, coop: null, first: Date.now(), at: 0 }; }
+  if (!players[uid]) { if (Object.keys(players).length >= MAX_PLAYERS) return null; players[uid] = { name: '', ci: 0, sk: '', best: {}, bat: {}, coop: null, first: Date.now(), at: 0 }; }
   return players[uid];
 }
 function mergePlayers(o) { // 개인 기록을 합친다: 게임마다 더 높은 점수, 협동은 더 빠른 기록, 이름은 더 최근 것
@@ -253,7 +266,7 @@ function mergePlayers(o) { // 개인 기록을 합친다: 게임마다 더 높�
   for (const [uid, q] of Object.entries(o)) {
     if (!UID_RE.test(uid) || !q || typeof q !== 'object') continue;
     const p = person(uid); if (!p) break;
-    if ((+q.at || 0) >= p.at || !p.name) { if (q.name) p.name = cleanName(q.name); p.ci = ((q.ci | 0) % NCHAR + NCHAR) % NCHAR; }
+    if ((+q.at || 0) >= p.at || !p.name) { if (q.name) p.name = cleanName(q.name); p.ci = ((q.ci | 0) % NCHAR + NCHAR) % NCHAR; p.sk = rankSk(q.sk) || ''; }
     p.at = Math.max(p.at, +q.at || 0); p.first = Math.min(p.first, +q.first || p.first);
     for (const [g, v] of Object.entries(q.best || {})) { const sc = v | 0; if (okGame(g) && sc > 0 && sc <= 1e7 && sc > (p.best[g] | 0)) { p.best[g] = sc; p.bat[g] = +(q.bat && q.bat[g]) || +q.at || Date.now(); } }
     if (q.coop && Array.isArray(q.coop.names) && q.coop.ms > 0 && (!p.coop || coopBetter(q.coop, p.coop))) p.coop = coopRow(q.coop);
@@ -289,9 +302,9 @@ function reconcile() { // 개인 기록 ↔ 실시간 랭킹을 서로 맞춘다
   let toRank = 0, toP = 0;
   for (const [uid, p] of Object.entries(players)) {
     for (const [g, sc] of Object.entries(p.best)) {
-      if (!rank.solo[g] && Object.keys(rank.solo).length >= 30) continue;
+      if (!rank.solo[g] && Object.keys(rank.solo).length >= MAX_GAME_TABLES) continue;
       const tbl = rank.solo[g] || (rank.solo[g] = {});
-      if (!tbl[uid] || tbl[uid].score < sc) { tbl[uid] = { name: p.name || '손님', ci: p.ci, score: sc, at: p.bat[g] || p.at || Date.now() }; toRank++; }
+      if (!tbl[uid] || tbl[uid].score < sc) { tbl[uid] = { name: p.name || '손님', ci: p.ci, sk: rankSk(p.sk), score: sc, at: p.bat[g] || p.at || Date.now() }; toRank++; }
     }
     if (p.coop && !rank.coop.some(r => r.at === p.coop.at && r.ms === p.coop.ms)) { rank.coop.push(coopRow(p.coop)); toRank++; }
   }
@@ -299,7 +312,7 @@ function reconcile() { // 개인 기록 ↔ 실시간 랭킹을 서로 맞춘다
   for (const [g, tbl] of Object.entries(rank.solo)) for (const [uid, e] of Object.entries(tbl)) {
     if (!UID_RE.test(uid) || !okGame(g)) continue;
     const p = person(uid); if (!p) continue;
-    if ((p.best[g] | 0) < e.score) { p.best[g] = e.score; p.bat[g] = e.at; if (!p.name || e.at >= p.at) { p.name = e.name; p.ci = e.ci; } p.at = Math.max(p.at, e.at); markP(uid); toP++; }
+    if ((p.best[g] | 0) < e.score) { p.best[g] = e.score; p.bat[g] = e.at; if (!p.name || e.at >= p.at) { p.name = e.name; p.ci = e.ci; p.sk = rankSk(e.sk) || ''; } p.at = Math.max(p.at, e.at); markP(uid); toP++; }
   }
   for (const r of rank.coop) for (const uid of r.uids || []) {
     if (!UID_RE.test(uid)) continue;
@@ -312,7 +325,7 @@ function reconcile() { // 개인 기록 ↔ 실시간 랭킹을 서로 맞춘다
 function markP(uid) { for (const st of STORES) st.dirtyP.add(uid); }
 function notePersonal(u, game, sc) { // 개인 최고 기록 갱신 (랭킹판 500등 밖이어도 개인 기록은 남는다)
   const p = person(u.uid); if (!p) return;
-  p.name = u.name; p.ci = u.ci; p.at = Date.now();
+  p.name = u.name; p.ci = u.ci; p.sk = rankSk(u.sk) || ''; p.at = Date.now();
   if (sc > (p.best[game] | 0)) { p.best[game] = sc; p.bat[game] = p.at; }
   markP(u.uid);
 }
@@ -498,13 +511,13 @@ function statsOut() {
 try { statsMerge(JSON.parse(fs.readFileSync(STATS_FILE, 'utf8'))); } catch (e) { }
 STORES.forEach(st => statsLoad(st));
 function soloAll(game) {
-  return Object.entries(rank.solo[game] || {}).map(([uid, e]) => ({ uid, name: e.name, ci: e.ci, score: e.score, at: e.at }))
+  return Object.entries(rank.solo[game] || {}).map(([uid, e]) => ({ uid, name: e.name, ci: e.ci, sk: e.sk, score: e.score, at: e.at }))
     .sort((a, b) => b.score - a.score || a.at - b.at);
 }
 function totalAll() {
   const tot = {};
   for (const game of Object.keys(rank.solo)) soloAll(game).forEach((r, i) => {
-    const t = tot[r.uid] || (tot[r.uid] = { uid: r.uid, name: r.name, ci: r.ci, score: 0, n: 0, at: 0 });
+    const t = tot[r.uid] || (tot[r.uid] = { uid: r.uid, name: r.name, ci: r.ci, sk: r.sk, score: 0, n: 0, at: 0 });
     t.score += i < 10 ? SOLO_PTS[i] : i < 20 ? 20 : 10; t.n++; t.at = Math.max(t.at, r.at);
   });
   return Object.values(tot).sort((a, b) => b.score - a.score || a.at - b.at);
@@ -512,14 +525,14 @@ function totalAll() {
 function boardFor(board, uid) {
   if (board === 'daily') {
     const all = dailyAll(), mine = all.findIndex(r => r.uid === uid);
-    return { rows: all.slice(0, 50).map(r => ({ name: r.name, ci: r.ci, score: r.score, me: r.uid === uid })), mine: mine + 1, of: all.length, game: daily().game, day: daily().day };
+    return { rows: all.slice(0, 50).map(r => ({ name: r.name, ci: r.ci, sk: r.sk, score: r.score, me: r.uid === uid })), mine: mine + 1, of: all.length, game: daily().game, day: daily().day };
   }
   if (board === 'coop') {
     const row = r => ({ names: r.names, n: r.n, ms: r.ms, deaths: r.deaths, me: !!uid && (r.uids || []).includes(uid) });
     return { rows: coopNow().slice(0, 50).map(row), th: Coop.WORLDS.map(w => cthList(w.id).slice(0, 3).map(row)) };
   }
   const all = board === 'total' ? totalAll() : soloAll(board);
-  const rows = all.slice(0, 50).map(r => ({ name: r.name, ci: r.ci, score: r.score, n: r.n, me: r.uid === uid }));
+  const rows = all.slice(0, 50).map(r => ({ name: r.name, ci: r.ci, sk: r.sk, score: r.score, n: r.n, me: r.uid === uid }));
   const mine = all.findIndex(r => r.uid === uid);
   return { rows, mine: mine + 1, of: all.length };
 }
@@ -551,9 +564,9 @@ function cast(room, o) {
 }
 function roomInfo(room) {
   return {
-    t: 'room', code: room.code, state: room.state, host: room.host, mode: room.mode, ct: room.ct | 0, pool: room.pool || null, rounds: room.rounds, pub: !!room.pub, title: room.title, team: !!room.team, tt: room.tt || [0, 0],
+    t: 'room', code: room.code, state: room.state, host: room.host, mode: room.mode, ct: room.ct | 0, pool: room.pool || null, rounds: room.rounds, pub: !!room.pub, ep: !!room.ep, title: room.title, team: !!room.team, tt: room.tt || [0, 0],
     n: room.n, of: room.order.length,
-    players: room.players.map(p => ({ id: p.id, name: p.name, ci: p.ci, slot: p.slot, tm: p.tm, total: p.total, rp: p.rp | 0, playing: p.playing, voice: !!p.voice, away: !!p.away })),
+    players: room.players.map(p => ({ id: p.id, name: p.name, ci: p.ci, sk: p.sk || '', slot: p.slot, tm: p.tm, total: p.total, rp: p.rp | 0, playing: p.playing, voice: !!p.voice, away: !!p.away })),
   };
 }
 // 방 상태가 바뀌면 방 사람들에게 알리고, 공개 방 목록을 보고 있는 사람들에게도 (1초에 한 번 묶어서) 알린다
@@ -577,9 +590,9 @@ function freeChar(room, want, selfId) {
   return want;
 }
 function addPlayer(room, ws) {
-  const u = ws.user || { uid: '', name: '손님', ci: 0 };
+  const u = ws.user || { uid: '', name: '손님', ci: 0, sk: '' };
   const p = {
-    id: nextId++, ws, uid: u.uid, name: u.name, ci: 0, slot: freeSlot(room), total: 0,
+    id: nextId++, ws, uid: u.uid, name: u.name, ci: 0, sk: u.sk || '', skimg: '', slot: freeSlot(room), total: 0,
     playing: false, done: false, score: 0, a: 0, b: 0, dead: false, voice: false, chatAt: 0,
   };
   p.ci = freeChar(room, u.ci, p.id);
@@ -590,7 +603,11 @@ function addPlayer(room, ws) {
   p.key = Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 8);   // 다시 연결할 때 본인 확인용
   send(ws, { t: 'joined', id: p.id, code: room.code, key: p.key });
   castRoom(room);
+  sendSkins(ws, room);
 }
+// 친구 전용 방: 다른 사람들이 올린 캐릭터 그림을 새로 온 사람에게
+function sendSkins(ws, room) { if (room.ep) return; for (const q of room.players) if (q.skimg && q.ws !== ws) send(ws, { t: 'skimg', id: q.id, d: q.skimg }); }
+function dropSkins(room) { for (const q of room.players) if (q.skimg) { q.skimg = ''; cast(room, { t: 'skimg', id: q.id, d: '' }); } }
 function stopTimers(room) { clearTimeout(room.timer); clearInterval(room.tick); room.timer = room.tick = null; }
 
 // ── 대결 파티 ──
@@ -759,17 +776,22 @@ function leave(ws) {
 const HANDLERS = {
   hello(ws, m) {
     const uid = /^[a-z0-9]{8,32}$/.test(String(m.uid)) ? String(m.uid) : '';
-    ws.user = { uid, name: cleanName(m.name), ci: ((m.ci | 0) % NCHAR + NCHAR) % NCHAR };
+    ws.user = { uid, name: cleanName(m.name), ci: ((m.ci | 0) % NCHAR + NCHAR) % NCHAR, sk: cleanSk(m.sk) };
+    const rsk = rankSk(ws.user.sk);
     if (uid) { // 닉네임·캐릭터를 바꾸면 랭킹에도 반영
       let changed = false;
-      for (const tbl of Object.values(rank.solo)) { const e = tbl[uid]; if (e && (e.name !== ws.user.name || e.ci !== ws.user.ci)) { e.name = ws.user.name; e.ci = ws.user.ci; changed = true; } }
+      for (const tbl of Object.values(rank.solo)) { const e = tbl[uid]; if (e && (e.name !== ws.user.name || e.ci !== ws.user.ci || e.sk !== rsk)) { e.name = ws.user.name; e.ci = ws.user.ci; e.sk = rsk; changed = true; } }
       const p = players[uid];
-      if (p && (p.name !== ws.user.name || p.ci !== ws.user.ci)) { p.name = ws.user.name; p.ci = ws.user.ci; markP(uid); changed = true; }
+      if (p && (p.name !== ws.user.name || p.ci !== ws.user.ci || (p.sk || '') !== (rsk || ''))) { p.name = ws.user.name; p.ci = ws.user.ci; p.sk = rsk || ''; markP(uid); changed = true; }
       if (changed) { saveRank(); pushBoards(['total', ...Object.keys(rank.solo)]); }
       // 서버에 보관된 내 개인 기록을 돌려준다 (기기 쪽 기록이 지워졌거나 낮아졌을 때 되살리려고)
       if (p && (Object.keys(p.best).length || p.ach || p.st)) send(ws, { t: 'mine', best: p.best, ach: p.ach || {}, st: p.st || {} });
     }
-    if (ws.player && ws.room && ws.room.state === 'lobby') { ws.player.name = ws.user.name; castRoom(ws.room); }
+    if (ws.player && ws.room && ws.room.state === 'lobby') {
+      const p = ws.player; p.name = ws.user.name;
+      if (p.sk !== ws.user.sk) { p.sk = ws.user.sk; if (p.skimg) { p.skimg = ''; cast(ws.room, { t: 'skimg', id: p.id, d: '' }); } }
+      castRoom(ws.room);
+    }
     send(ws, { t: 'online', n: wss.clients.size });
     send(ws, { t: 'daily', day: daily().day, game: daily().game });
   },
@@ -797,10 +819,10 @@ const HANDLERS = {
       if (!okGame(game) || sc <= 0 || sc > 1e7) continue;
       if ((players[u.uid] ? players[u.uid].best[game] | 0 : 0) < sc) { notePersonal(u, game, sc); pTouched = true; }
       let tbl = rank.solo[game];
-      if (!tbl) { if (Object.keys(rank.solo).length >= 30) continue; tbl = rank.solo[game] = {}; }
+      if (!tbl) { if (Object.keys(rank.solo).length >= MAX_GAME_TABLES) continue; tbl = rank.solo[game] = {}; }
       const prev = tbl[u.uid];
       if (prev && prev.score >= sc) continue;
-      tbl[u.uid] = { name: u.name, ci: u.ci, score: sc, at: Date.now() };
+      tbl[u.uid] = { name: u.name, ci: u.ci, sk: rankSk(u.sk), score: sc, at: Date.now() };
       trimSolo(game);
       touched.push(game);
     }
@@ -825,7 +847,7 @@ const HANDLERS = {
     if (game === D.game) { // 오늘의 게임이면 오늘의 도전 랭킹에도
       const e = D.tbl[u.uid];
       if (!e || e.score < sc) {
-        D.tbl[u.uid] = { name: u.name, ci: u.ci, score: sc, at: Date.now() };
+        D.tbl[u.uid] = { name: u.name, ci: u.ci, sk: rankSk(u.sk), score: sc, at: Date.now() };
         const all = dailyAll();
         if (all.length > 1000) for (const r of all.slice(1000)) delete D.tbl[r.uid];
         dplace = all.findIndex(r => r.uid === u.uid) + 1;
@@ -834,10 +856,10 @@ const HANDLERS = {
       } else dplace = dailyAll().findIndex(r => r.uid === u.uid) + 1;
     }
     let tbl = rank.solo[game];
-    if (!tbl) { if (Object.keys(rank.solo).length >= 30) return; tbl = rank.solo[game] = {}; }
+    if (!tbl) { if (Object.keys(rank.solo).length >= MAX_GAME_TABLES) return; tbl = rank.solo[game] = {}; }
     const prev = tbl[u.uid];
     if (prev && prev.score >= sc) return send(ws, { t: 'myrank', game, place: soloAll(game).findIndex(r => r.uid === u.uid) + 1, best: prev.score, daily: dplace });
-    tbl[u.uid] = { name: u.name, ci: u.ci, score: sc, at: Date.now() };
+    tbl[u.uid] = { name: u.name, ci: u.ci, sk: rankSk(u.sk), score: sc, at: Date.now() };
     const all = soloAll(game);
     if (all.length > 500) for (const r of all.slice(500)) delete tbl[r.uid];
     const place = all.findIndex(r => r.uid === u.uid) + 1;
@@ -850,7 +872,7 @@ const HANDLERS = {
     if (ws.room) leave(ws);
     if (rooms.size >= MAX_ROOMS) return send(ws, { t: 'err', msg: '방이 꽉 찼어요 (최대 ' + MAX_ROOMS + '개). 공개 방에 참가하거나 잠시 뒤에 다시 만들어 주세요.' });
     const code = mkCode(), u = ws.user || { name: '손님' };
-    const room = { code, pub: !!(m && m.pub), title: u.name + ' 님의 방', state: 'lobby', host: 0, mode: 'coop', rounds: 5, team: false, tt: [0, 0], players: [], order: [], n: 0, seed: 0, timer: null, tick: null, sim: null, stage: 0, cticks: 0, cdeaths: 0, acc: 0, last: 0 };
+    const room = { code, pub: !!(m && m.pub), ep: !!(m && m.pub), title: u.name + ' 님의 방', state: 'lobby', host: 0, mode: 'coop', rounds: 5, team: false, tt: [0, 0], players: [], order: [], n: 0, seed: 0, timer: null, tick: null, sim: null, stage: 0, cticks: 0, cdeaths: 0, acc: 0, last: 0 };
     rooms.set(code, room);
     ws.listing = false;
     addPlayer(room, ws);
@@ -879,6 +901,15 @@ const HANDLERS = {
       send(ws, cstageMsg(room));
     }
   },
+  // 친구 전용 방에서 내 캐릭터 그림 나누기 (빈 글자 = 지우기)
+  skimg(ws, m) {
+    const room = ws.room, p = ws.player; if (!room || !p) return;
+    const d = typeof m.d === 'string' ? m.d : '';
+    if (d && (room.ep || !String(p.sk).startsWith('u:') || d.length > SKIMG_MAX || !SKIMG_RE.test(d))) return;
+    if (d === p.skimg || (p.skimgN = (p.skimgN || 0) + 1) > 40) return;   // 너무 자주 바꾸지 않게
+    p.skimg = d;
+    cast(room, { t: 'skimg', id: p.id, d });
+  },
   char(ws, m) {
     const room = ws.room; if (!room || room.state !== 'lobby') return;
     ws.player.ci = freeChar(room, m.ci, ws.player.id);
@@ -889,7 +920,7 @@ const HANDLERS = {
     const r = m.rounds | 0;
     if (r >= 1 && r <= 20) room.rounds = r;
     if (m.mode === 'coop' || m.mode === 'party') room.mode = m.mode;
-    if (typeof m.pub === 'boolean') room.pub = m.pub;
+    if (typeof m.pub === 'boolean') { room.pub = m.pub; if (room.pub) { room.ep = true; dropSkins(room); } }
     if (typeof m.team === 'boolean') room.team = m.team;
     if (Number.isInteger(m.ct) && m.ct >= 0 && m.ct <= Coop.WORLDS.length) room.ct = m.ct;
     if (m.pool === null) room.pool = null;
@@ -965,6 +996,7 @@ const HANDLERS = {
     p.ws = ws; ws.room = room; ws.player = p; ws.listing = false;
     send(ws, { t: 'joined', id: p.id, code: room.code, key: p.key, re: 1 });
     castRoom(room);
+    sendSkins(ws, room);
     if (room.state === 'coop' && room.sim) send(ws, cstageMsg(room));
     else if ((room.state === 'result' || room.state === 'final') && room.lastResult) send(ws, room.lastResult);
     else if (room.state === 'coopend' && room.lastCend) send(ws, room.lastCend);
