@@ -26,7 +26,7 @@
   const NOSERVER = '멀티·랭킹 서버에 연결할 수 없어요. PC에서 "게임 시작.bat"으로 서버를 켠 뒤, 그 주소로 들어와 주세요.';
 
   // ── 버전·패치노트 ──
-  const VERSION = '5.5';
+  const VERSION = '5.6';
   // 오늘의 도전: 날짜(한국 시간)로 정해지는 게임 하나. 서버가 알려 주는 값이 우선, 서버가 없으면 같은 방식으로 계산
   const kday = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   function dailyGameOf(day) {
@@ -40,6 +40,9 @@
   const dailyGame = () => (dailyFromServer && dailyFromServer.day === kday() && GAME_BY_ID[dailyFromServer.game]) || dailyGameOf(kday());
   const seenNow = () => (parseFloat(Save.d.seen) || 0) >= parseFloat(VERSION);   // 이미 본 버전이 더 높아도(예전 2.2) 본 것으로
   const NOTES = [
+    { v: '5.6', date: '2026.12.28', title: '새 크루 천타버스', secs: [
+      ['✨ 새 크루', ["새 크루 「천타버스」 13명이 들어왔어요: 천양 · 김웰로 · 나나문 · 달타 · 마다옴 · 모카 · 문모모 · 빙밍 · 임하밍 · 체비 · 카푸 · 캬앙 · 플리.","캐릭터 고르기의 ✨ 커스텀과 크루전에서 고를 수 있어요. 이제 크루는 16곳, 캐릭터는 188명이에요."]],
+    ] },
     { v: '5.5', date: '2026.12.28', title: '모험 대결 · 관전석', secs: [
       ["🏁 모험 대결", ["협동 모험을 팀 대 팀으로 겨뤄요. 두 팀이 같은 맵을 동시에 달리고, 팀원이 모두 먼저 문에 들어가면 세트를 따요. 상대 팀은 흐린 그림자로 보이고, 화면 위에서 두 팀이 어디까지 갔는지 볼 수 있어요.","단판 · 3판 2선승 · 5판 3선승 · 7판 4선승, 2:2부터 6:6까지, 크루전도 돼요. 다음 맵은 무작위로 나오거나 진 팀이 셋 중에 골라요.","막히면 \"우리 팀 다시\"를 눌러요. 팀의 절반이 넘게 누르면 우리 팀만 처음부터 해요."]],
       ["📺 방송 · 대회용 기능", ["방장은 ⏸ 퍼즈로 두 팀을 함께 멈추고, 그 세트를 처음부터 다시 시킬 수 있어요. 결과가 잘못됐으면 ↩ 버튼으로 그 세트를 무르고 다시 할 수 있어요. 누군가 연결이 끊기면 저절로 멈추고 기다려요. 새로고침해도 자기 자리로 돌아오고, 오래 못 돌아오면 어떻게 할지 방장이 정해요.","👀 관전석이 생겼어요 (4명까지). 방장이 진행만 맡을 수도 있어요. 모험 대결은 두 팀 화면을 나란히 보여 주고, 숫자 1 · 2 · 3 으로 한 팀만 크게 볼 수 있어요."]],
@@ -1262,7 +1265,7 @@
     const box = $('#cp-grid'); box.innerHTML = '';
     for (const c of Skin.crews()) {
       const b = document.createElement('button'), at = r.tc.indexOf(c.id); b.className = 'btn sm' + (at === k ? ' on' : '');
-      b.appendChild(charCanvas(c.chars[0].id, 54, 'h')); const n = document.createElement('span'); n.textContent = c.name + (at === 1 - k ? ' (' + 'AB'[1 - k] + '팀)' : ''); b.appendChild(n);
+      b.appendChild(charCanvas(c.chars[0].id, 54, 'h')); const n = document.createElement('span'); n.textContent = c.name; b.appendChild(n); if (at === 1 - k) { const m = document.createElement('small'); m.textContent = 'AB'[at] + '팀'; b.appendChild(m); }
       b.onclick = () => { S.click(); send({ t: 'cfg', tc: [k, c.id] }); closeCPick(); };
       box.appendChild(b);
     }
