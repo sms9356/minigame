@@ -209,7 +209,11 @@ input.inp:focus { border-color: var(--pink); }
 i.fc { background-size: cover; background-color: #FFF6E5; } #mscore .r i.fc { width: 25px; height: 25px; border-width: 2px; margin: 0 -2px 0 -5px; } .rtab .r .n i.fc { width: 32px; height: 32px; border-width: 2px; } #mres-tab.cmp .r .n i.fc { width: 24px; height: 24px; } #chatlog i.fc, #chathist i.fc { width: 26px; height: 26px; border-width: 2px; vertical-align: -7px; }
 #mr-line { position: absolute; left: 215px; right: 215px; bottom: 6px; display: flex; justify-content: center; align-items: flex-end; gap: 4px; } #mr-line .lp { flex: 0 1 72px; min-width: 0; display: flex; flex-direction: column; align-items: center; } #mr-line .lp span { max-width: 100%; font-size: 14px; color: #fff; background: rgba(59, 42, 74, .85); border-radius: 8px; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #mr-line .lp.me span { background: var(--pink); } #mr-line .lp.gh { opacity: .5; } #mr-line b { font-weight: normal; font-size: 30px; color: var(--yellow); -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; margin: 0 8px 22px; }
 #mr-line .lp { animation: lphop .7s infinite alternate ease-in-out; } #mr-line .lp:nth-child(even) { animation-delay: -.35s; } @keyframes lphop { to { transform: translateY(-7px); } }
-#s-mresult .panel { position: relative; } #mres-win { position: absolute; right: 34px; top: 10px; display: flex; pointer-events: none; } #mres-win canvas { width: 72px !important; height: auto !important; }
+#s-mresult .panel { position: relative; } #kpop { position: absolute; inset: 0; background: rgba(59, 42, 74, .55); display: none; align-items: center; justify-content: center; z-index: 45; } #kpop.on { display: flex; } #kpop .panel { gap: 12px; padding: 22px 36px; width: 760px; } #kp-list { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.kp { font: inherit; color: var(--ink); display: grid; grid-template-columns: 1fr auto; text-align: left; align-items: center; background: #eee6f5; border: 4px solid var(--ink); border-radius: 18px; padding: 8px 18px; cursor: pointer; } .kp:disabled { cursor: default; } .kp b { font-weight: normal; font-size: 27px; } .kp small { grid-column: 1; font-size: 19px; color: #6b5a80; } .kp i { grid-column: 2; grid-row: 1 / 3; font-style: normal; font-size: 21px; color: #8a7a9c; } .kp.on { background: #FFF0A8; } .kp.on i { color: #2B8A3E; } #kp-rep { gap: 10px; } #kp-rep .btn { background: #fff; } #kp-rep .btn.on { background: var(--yellow); } #kp-rep.off { opacity: .45; }
+#pkpanel { width: 1080px; gap: 12px; padding: 22px 28px; } #pk-box { display: flex; gap: 16px; width: 100%; } .pks { flex: 1; border: 4px solid var(--ink); border-radius: 22px; padding: 10px 12px; background: #fff; opacity: .75; } .pks.t0 { background: #DCEBFF; } .pks.mine { opacity: 1; box-shadow: 0 0 0 5px var(--yellow); } .pks .h { font-size: 25px; text-align: center; margin-bottom: 8px; } .pks .g { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.pkc { font: inherit; color: var(--ink); position: relative; display: flex; flex-direction: column; align-items: center; background: #fff; border: 4px solid var(--ink); border-radius: 16px; padding: 6px 4px; min-width: 0; cursor: pointer; } .pkc:disabled { cursor: default; } .pkc span { font-size: 18px; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .pkc.on { background: var(--yellow); } .pkc i { position: absolute; right: -6px; top: -8px; font-style: normal; font-size: 19px; background: var(--pink); color: #fff; border: 3px solid var(--ink); border-radius: 12px; padding: 0 8px; }
+#mres-win { position: absolute; right: 34px; top: 10px; display: flex; pointer-events: none; } #mres-win canvas { width: 72px !important; height: auto !important; }
 #qr svg, #qr img { width: 100%; height: 100%; display: block; }
 #slots { display: grid; grid-template-columns: repeat(6, 124px); gap: 12px; }
 .slot { height: 190px; border: 4px dashed #cbbfd9; border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 22px; color: #b3a6c4; position: relative; }
@@ -589,6 +593,14 @@ i.fc { background-size: cover; background-color: #FFF6E5; } #mscore .r i.fc { wi
     </div>
   </section>
 
+  <section id="s-pick" class="scr dim">
+    <div class="panel" id="pkpanel">
+      <div class="pill" id="pk-round"></div>
+      <h2>🗳️ 우리 팀 대표를 뽑아요!</h2>
+      <div id="pk-box"></div>
+      <p class="keys">누르면 한 표! 바꿔도 돼요 · 남은 시간 <b id="pk-t"></b></p>
+    </div>
+  </section>
   <section id="s-mround" class="scr dim">
     <div class="panel" style="min-width:640px">
       <div class="gicon" id="mr-icon"></div>
@@ -670,6 +682,7 @@ i.fc { background-size: cover; background-color: #FFF6E5; } #mscore .r i.fc { wi
     <input class="inp" id="rp-in" maxlength="12" placeholder="비밀번호 (12자까지)" autocomplete="off" autocapitalize="off" spellcheck="false">
     <div class="row"><button class="btn pink" id="rp-ok" data-act="rpok">만들기</button><button class="btn sm white" data-act="rpclose">닫기</button></div>
   </div></div>
+  <div id="kpop"><div class="panel"><h2>🎪 팀전 판 종류</h2><div id="kp-list"></div><div class="lbl">🥊 대표 뽑는 방법</div><div class="row" id="kp-rep"></div><button class="btn pink" data-act="kpclose">완료</button></div></div>
   <div id="cpick">
     <div class="panel" id="cpanel">
       <h2 id="cp-title">🚩 크루 고르기</h2>
@@ -715,6 +728,8 @@ i.fc { background-size: cover; background-color: #FFF6E5; } #mscore .r i.fc { wi
 <script src="js/games6.js"></script>
 <script src="js/kinds.js"></script>
 <script src="js/battle.js"></script>
+<script src="js/teamplay.js"></script>
+<script src="js/teamdraw.js"></script>
 <script src="js/coop.js"></script>
 <script src="js/config.js"></script>
 <script src="js/app.js"></script>

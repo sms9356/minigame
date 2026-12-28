@@ -182,7 +182,7 @@ details table { margin-top: 8px; max-width: 420px; }
     const rounds = rows.reduce((a, r) => a + r.v.n, 0);
     let h = '<h2>대결 파티</h2><p class="sub">"시간 초과"는 누군가 끝까지 안 끝나서 제한 시간이 다 된 라운드예요. 높으면 먼저 끝난 친구들이 오래 기다린 게임이에요.</p>' +
       '<div class="tiles">' + tile(fmt(s), '시작한 파티') + tile(fmt(f), '끝까지 한 파티') + tile(fmt(q), '중간에 그만둔 파티') + tile(fmt(rounds), '라운드') + '</div>';
-    const o = P.o || {}; h += '<p class="sub">v5.2부터 센 시작 설정: 😈 장난 아이템 ' + fmt(o.it | 0) + ' · 🃏 깜짝 카드 ' + fmt(o.cd | 0) + ' · 👑 서바이벌 ' + fmt(o.sv | 0) + ' · 🔵⚪ 팀전 ' + fmt(o.tm | 0) + ' (그중 🚩 크루전 ' + fmt(o.cr | 0) + ')' + '</p>';
+    const o = P.o || {}; h += '<p class="sub">v5.2부터 센 시작 설정: 😈 장난 아이템 ' + fmt(o.it | 0) + ' · 🃏 깜짝 카드 ' + fmt(o.cd | 0) + ' · 👑 서바이벌 ' + fmt(o.sv | 0) + ' · 🔵⚪ 팀전 ' + fmt(o.tm | 0) + ' (그중 🚩 크루전 ' + fmt(o.cr | 0) + ') · 🪢 팀 대 팀 라운드 ' + fmt(o.tg | 0) + ' · 🥊 대표전 라운드 ' + fmt(o.dl | 0) + '</p>';
     if (!rows.length) return h + '<div class="card"><p class="sub">아직 모은 대결 파티 기록이 없어요.</p></div>';
     h += '<div class="card"><div class="tw"><table><tr><th>게임</th><th class="num">라운드</th><th class="num">인원 (평균)</th><th class="num">시간 초과</th><th class="num">라운드 길이 (중앙값)</th><th class="num hide-sm">제한 시간</th></tr>' +
       rows.map(r => { const v = r.v, m = med(v.t);
