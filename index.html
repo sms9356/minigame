@@ -56,6 +56,7 @@ h2 { font-size: 44px; font-weight: normal; }
 #snd .btn { width: 56px; height: 56px; padding: 0; font-size: 26px; border-radius: 50%; box-shadow: 0 4px 0 var(--ink); background: #fff; }
 #snd .btn.off { background: #bbb; opacity: .7; }
 #snd .btn.hide { display: none; }
+#l-wait:not(:empty) { margin-right: 64px !important; white-space: nowrap; }   /* 오른쪽 아래 소리 버튼에 가리지 않게 */
 #quit { position: absolute; left: 20px; bottom: 18px; z-index: 30; display: none; }
 #quit.on { display: block; }
 /* 혼자 하기 일시정지 */
@@ -107,6 +108,39 @@ h2 { font-size: 44px; font-weight: normal; }
 .cc.lock { background: #cfc6da; cursor: default; }
 .cc.lock canvas { filter: brightness(0) opacity(.45); }
 .cc .need { font-size: 17px; color: #6b5a80; }
+/* 캐릭터 고르기 탭 · 커스텀 */
+#s-chars #chargrid { margin-top: 14px; }
+#chartabs { display: flex; gap: 10px; justify-content: center; margin-top: 8px; }
+#chartabs .btn.kt, #su-bg .btn.kt { font-size: 21px; padding: 4px 22px; background: #fff; box-shadow: 0 3px 0 var(--ink); border-width: 3px; }
+#chartabs .btn.kt.on, #su-bg .btn.kt.on { background: #FFD93B; }
+#custombox { width: 1220px; height: 515px; margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+#cu-acts { display: flex; gap: 12px; justify-content: center; align-items: center; }
+#cu-acts .btn { font-size: 21px; padding: 6px 18px; text-decoration: none; color: var(--ink); }
+#cu-chips { display: flex; flex-wrap: wrap; gap: 6px 8px; justify-content: center; }
+#cu-chips .chip { font-size: 17px; padding: 3px 12px; border-width: 3px; border-radius: 14px; box-shadow: 0 3px 0 var(--ink); background: #fff; }
+#cu-chips .chip.loc { background: #E9FBF3; }
+#cu-chips .chip.on { background: #FFD93B; }
+#cu-grid { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: center; gap: 12px; padding: 6px 4px 10px; }
+.cc.sk { width: 132px; height: 162px; justify-content: flex-end; padding-bottom: 6px; overflow: hidden; }
+.cc.sk img { width: 118px; height: 118px; object-fit: contain; object-position: center bottom; pointer-events: none; }
+.cc.sk .nm { font-size: 19px; white-space: nowrap; max-width: 124px; overflow: hidden; text-overflow: ellipsis; }
+.cc.sk .del { position: absolute; right: 4px; top: 4px; width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--ink); background: #fff; font-family: inherit; font-size: 14px; line-height: 1; cursor: pointer; padding: 0; }
+#cu-grid .grpwrap { flex-basis: 100%; display: flex; justify-content: center; margin-top: 4px; }
+#cu-grid .grpdel { font-size: 18px; padding: 5px 16px; }
+#cu-note { text-align: center; font-size: 18px; color: #4b3a63; background: rgba(255,255,255,.75); border-radius: 14px; padding: 4px 14px; align-self: center; max-width: 1200px; }
+#skinup { position: absolute; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center; background: rgba(59, 42, 74, .6); }
+#skinup.on { display: flex; }
+#skinup .panel { width: 760px; }
+#skinup h2 { margin: 0; font-size: 34px; font-weight: normal; }
+.surow { display: flex; gap: 24px; align-items: center; }
+#su-pv { width: 300px; height: 300px; border: 4px solid var(--ink); border-radius: 20px; overflow: hidden; background: repeating-conic-gradient(#e8e2f0 0 25%, #fff 0 50%) 0 0 / 20px 20px; flex: none; }
+.sucol { display: flex; flex-direction: column; gap: 14px; font-size: 22px; flex: 1; }
+.sucol label { display: flex; gap: 10px; align-items: center; }
+#su-name { font-size: 24px; border: 4px solid var(--ink); border-radius: 14px; padding: 4px 12px; width: 230px; user-select: text; -webkit-user-select: text; }
+#su-bg { display: flex; gap: 8px; align-items: center; }
+#su-msg { font-size: 18px; color: #5f4b8b; min-height: 46px; }
+.su-tip { font-size: 16px; color: #7a6c90; }
+#ranklist .n img.sk, .rtab .r .n img.sk { width: 30px; height: 30px; object-fit: contain; object-position: center bottom; flex: none; margin: -6px 0; }
 
 /* 업적 */
 #achgrid { position: absolute; left: 30px; right: 30px; top: 102px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 12px; }
@@ -411,7 +445,35 @@ input.inp:focus { border-color: var(--pink); }
 
   <section id="s-chars" class="scr">
     <div class="topbar"><button class="btn sm white" data-act="home">← 처음으로</button><h2>캐릭터 고르기</h2><div class="pill" id="starsum2">⭐ 0 / 30</div></div>
+    <div id="chartabs"><button class="btn kt" data-ct="base">🐾 기본 동물</button><button class="btn kt" data-ct="custom">✨ 커스텀</button></div>
     <div id="chargrid"></div>
+    <div id="custombox" style="display:none">
+      <div id="cu-acts">
+        <button class="btn sm mint" id="cu-up">📷 이미지 올리기</button>
+        <button class="btn sm sky" id="cu-imp">📦 크루 파일 불러오기</button>
+        <a class="btn sm white" id="cu-mk" href="crew-maker.html" target="_blank" rel="noopener">🛠 크루 파일 만들기</a>
+        <input type="file" id="cu-file" accept="image/png,image/jpeg,image/webp" hidden>
+        <input type="file" id="cu-json" accept=".json,application/json" hidden>
+      </div>
+      <div id="cu-chips"></div>
+      <div id="cu-grid"></div>
+      <div id="cu-note"></div>
+    </div>
+    <div id="skinup">
+      <div class="panel">
+        <h2>📷 내 캐릭터 만들기</h2>
+        <div class="surow">
+          <div id="su-pv"><canvas id="su-c" width="300" height="300"></canvas></div>
+          <div class="sucol">
+            <label>이름 <input id="su-name" maxlength="10" autocomplete="off"></label>
+            <div id="su-bg">배경 <button class="btn kt" data-bg="auto">자동</button><button class="btn kt" data-bg="on">지우기</button><button class="btn kt" data-bg="off">그대로</button></div>
+            <div id="su-msg"></div>
+            <div class="su-tip">그림은 이 기기에만 저장돼요. 친구 전용 방에서는 친구에게도 보여요.</div>
+          </div>
+        </div>
+        <div class="row"><button class="btn white" id="su-no">취소</button><button class="btn pink" id="su-ok">저장하고 고르기</button></div>
+      </div>
+    </div>
   </section>
 
   <section id="s-rank" class="scr">
@@ -582,6 +644,9 @@ input.inp:focus { border-color: var(--pink); }
 <div id="rot">휴대폰을 가로로 돌리면 더 크게 보여요</div>
 <script src="js/qrcode.js"></script>
 <script src="js/core.js"></script>
+<script src="js/crews.js"></script>
+<script src="js/skinkit.js"></script>
+<script src="js/skins.js"></script>
 <script src="js/games.js"></script>
 <script src="js/games2.js"></script>
 <script src="js/games3.js"></script>
