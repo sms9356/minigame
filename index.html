@@ -385,7 +385,7 @@ i.fc { background-size: cover; background-color: #FFF6E5; } #mscore .r i.fc { wi
 .slot .mv { position: absolute; right: 4px; top: 4px; width: 28px; height: 28px; padding: 0; border: 3px solid var(--ink); border-radius: 50%; background: #fff; font-size: 14px; line-height: 1; cursor: pointer; color: var(--ink); } .slot .mv.on { background: var(--yellow); }
 .slot .want { position: absolute; top: -12px; right: 4px; font-size: 13px; line-height: 1.2; background: var(--yellow); border: 2px solid var(--ink); border-radius: 9px; padding: 1px 6px; }
 .vs { align-self: center; font-size: 27px; color: #E64980; width: 36px; text-align: center; } #l-teams .br { flex-basis: 100%; height: 0; }
-#slots.duo ~ #l-teams .btn { font-size: 17px; padding: 3px 10px; }
+#slots.duo ~ #l-teams { gap: 7px 6px; } #slots.duo ~ #l-teams .btn { font-size: 17px; padding: 3px 8px; }
 #cpick { position: absolute; inset: 0; background: rgba(59, 42, 74, .55); display: none; align-items: center; justify-content: center; z-index: 45; } #cpick.on { display: flex; }
 #cpanel { width: 1040px; gap: 14px; padding: 20px 28px 22px; } #cp-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; width: 100%; } #cp-grid .btn { display: flex; align-items: center; gap: 6px; font-size: 20px; padding: 4px 8px; min-width: 0; background: #fff; white-space: nowrap; overflow: hidden; } #cp-grid .btn.on { background: var(--yellow); } #cp-in { width: 260px; font-size: 24px; }
 #cpanel .row { align-items: center; }
@@ -415,6 +415,22 @@ i.fc { background-size: cover; background-color: #FFF6E5; } #mscore .r i.fc { wi
 .tfb .nm { font-size: 34px; } .tfb .sc { font-size: 46px; color: #E64980; line-height: 1.1; }
 .tfb .ms { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; font-size: 19px; color: #6b5a80; }
 .tfb .chars { display: flex; justify-content: center; flex-wrap: wrap; max-width: 360px; }
+/* 모험 대결 · 관전석 */
+#rpause, #wpop, #spop { position: absolute; inset: 0; background: rgba(59, 42, 74, .55); display: none; align-items: center; justify-content: center; z-index: 32; } #wpop, #spop { z-index: 45; } #rpause.on, #wpop.on, #spop.on { display: flex; }
+#rpause .panel, #wpop .panel, #spop .panel { gap: 14px; padding: 24px 40px; max-width: 900px; text-align: center; } #rh-host, #wpop .row, #spop .row { align-items: center; } #rpause .panel { max-width: 1040px; } #rh-host .btn { white-space: nowrap; flex: none; } #rh-go { font-size: 28px; }
+#wp-grid { display: grid; grid-template-columns: repeat(5, 150px); gap: 10px; } #wp-grid .btn { background: #fff; padding: 10px 6px; min-width: 0; } #wp-grid .btn.on { background: var(--yellow); }
+#sp-list { display: flex; gap: 12px; min-height: 96px; align-items: center; } .spc { position: relative; width: 130px; background: #fff; border: 4px solid var(--ink); border-radius: 18px; padding: 6px; display: flex; flex-direction: column; align-items: center; font-size: 18px; } .spc.me { background: #FFF0A8; } .spc span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .spc .x { position: absolute; left: 4px; top: 4px; width: 28px; height: 28px; padding: 0; border: 3px solid var(--ink); border-radius: 50%; background: #fff; font-size: 14px; line-height: 1; cursor: pointer; color: var(--ink); }
+#cbar .btn { padding: 8px 14px; font-size: 20px; } #cbar .btn.on { background: var(--yellow); } #cbar.low { top: auto; bottom: 12px; } #cbar .rv, #c-redo, #c-hold, #c-sit { display: none; }
+#comm.rs { top: auto; bottom: 8px; } #chatlog.rs { top: auto; left: 84px; bottom: 14px; max-width: 560px; } #chatlog.rs > :not(:last-child) { display: none; } #chatlog.rs > * { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#rkpanel { width: 1000px; gap: 14px; padding: 24px 28px; } #rk-box { display: flex; gap: 18px; width: 100%; }
+.rkc { font: inherit; color: var(--ink); flex: 1; height: 330px; background: #fff; border: 5px solid var(--ink); border-radius: 26px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 12px; font-size: 24px; } .rkc:not(:disabled) { cursor: pointer; box-shadow: 0 6px 0 var(--ink); } .rkc.on { background: #FFF0A8; } .rkc b { font-weight: normal; font-size: 30px; } .rkc .ic { font-size: 78px; line-height: 1.1; } .rkc .df { color: #E8A100; font-size: 21px; } .rkc .vs2 { display: flex; flex-wrap: wrap; justify-content: center; min-height: 48px; }
+#rrpanel { width: 940px; gap: 12px; padding: 22px 34px; } #rr-cards { display: flex; gap: 14px; width: 100%; } #rr-score { width: 100%; }
+.sbig { display: flex; align-items: center; justify-content: center; gap: 24px; width: 100%; } .sbig .sn { font-size: 92px; line-height: 1; color: #E64980; white-space: nowrap; } .sbig .s0, .sbig .s1 { flex: 1; min-width: 0; font-size: 34px; display: flex; flex-direction: column; gap: 8px; align-items: center; } .sbig b { font-weight: normal; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pips { display: flex; gap: 8px; } .pips i { width: 24px; height: 24px; border: 4px solid var(--ink); border-radius: 50%; background: #fff; } .pips i.on { background: var(--yellow); }
+#repanel { gap: 9px; padding: 18px 36px; } #repanel .sbig .sn { font-size: 74px; } #re-teams { display: flex; gap: 20px; } #re-teams .tfb { width: 460px; } #re-teams .chars { max-width: 440px; } .rc1 { width: 67px; display: flex; flex-direction: column; align-items: center; font-size: 15px; } .rc1 span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#re-sets { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 8px; max-width: 960px; font-size: 17px; } #re-sets span { border: 3px solid var(--ink); border-radius: 12px; padding: 1px 10px; background: #eee; } #re-sets .t0 { background: #DCEBFF; } #re-sets .t1 { background: #fff; } #re-sets b { font-weight: normal; color: #E64980; }
+#lobbyB .btn { white-space: nowrap; flex: none; } #l-mode { gap: 7px; } #l-mode .btn { font-size: 21px; padding: 9px 11px; } #l-rounds { gap: 6px; white-space: nowrap; font-size: 23px; } #l-rounds .btn { min-width: 48px; padding: 8px 10px; font-size: 22px; } #lobbyB #l-start { font-size: 32px; padding: 14px 24px !important; } #l-wait { white-space: nowrap; }
+#re-aw { display: flex; gap: 10px; } #re-aw div { background: #FFF0A8; border: 3px solid var(--ink); border-radius: 14px; padding: 3px 12px; font-size: 19px; } #re-aw b { font-weight: normal; } #re-aw small { display: block; font-size: 14px; color: #6b5a80; }
 /* 오늘의 도전 */
 #b-daily { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: none; background: #FFE3A3; white-space: nowrap; font-size: 22px; }
 #b-daily.on { display: block; }
@@ -651,9 +667,20 @@ i.fc { background-size: cover; background-color: #FFF6E5; } #mscore .r i.fc { wi
     </div>
   </section>
 
+  <section id="s-rpick" class="scr dim">
+    <div class="panel" id="rkpanel"><div class="pill" id="rk-round"></div><h2 id="rk-title"></h2><div id="rk-box"></div><p class="keys">남은 시간 <b id="rk-t"></b></p></div>
+  </section>
+  <section id="s-rres" class="scr dim">
+    <div class="panel" id="rrpanel"><h2 id="rr-title"></h2><div class="lbl" id="rr-why"></div><div id="rr-score"></div><div id="rr-cards"></div><div class="lbl" id="rr-next"></div><button class="btn sm white" id="rr-undo" data-act="rundo">↩ 이 세트 무르고 다시 하기</button></div>
+  </section>
+  <section id="s-rend" class="scr dim">
+    <div class="panel" id="repanel"><h2 id="re-title"></h2><div class="lbl" id="re-why"></div><div id="re-score"></div><div id="re-teams"></div><div id="re-sets"></div><div id="re-aw"></div>
+      <div class="row"><button class="btn mint" id="re-again" data-act="again">🔁 한 번 더</button><button class="btn pink" id="re-lobby" data-act="tolobby">대기실로 돌아가기</button><button class="btn sm white" id="re-undo" data-act="rundo">↩ 마지막 세트 다시</button><span class="lbl" id="re-wait">방장이 다음을 정하기를 기다리는 중…</span></div></div>
+  </section>
+
   <div id="mscore"></div>
   <button id="itembtn" type="button" title="장난 아이템 쓰기 (C)"></button>
-  <div id="cbar"><button class="btn sm white" id="c-restart" data-act="crestart">↻ 이 스테이지 다시</button><button class="btn sm white" data-act="leave">✕ 나가기</button></div>
+  <div id="cbar"><button class="btn sm white rv" id="c-v0" data-act="rview0">1 둘 다</button><button class="btn sm white rv" id="c-v1" data-act="rview1"></button><button class="btn sm white rv" id="c-v2" data-act="rview2"></button><button class="btn sm white" id="c-restart" data-act="crestart">↻ 이 스테이지 다시</button><button class="btn sm white" id="c-redo" data-act="redo">↻ 우리 팀 다시</button><button class="btn sm white" id="c-sit" data-act="csit">🪑 빈자리에 앉기</button><button class="btn sm white" id="c-hold" data-act="rhold" title="두 팀 모두 멈추기">⏸ 퍼즈</button><button class="btn sm white" data-act="leave">✕ 나가기</button></div>
   <div id="pad"><div class="pb" data-k="l">◀</div><div class="pb" data-k="r">▶</div><div class="pb" data-k="j">⬆</div></div>
   <button class="btn sm white" id="quit" data-act="pause">⏸ 잠깐 멈춤</button>
   <div id="pause"><div class="panel">
@@ -674,6 +701,9 @@ i.fc { background-size: cover; background-color: #FFF6E5; } #mscore .r i.fc { wi
       <div class="row"><button class="btn sm white" data-act="gpall">전부 고르기</button><button class="btn sm white" data-act="gpnone">모두 빼기</button><button class="btn pink" data-act="gpok">완료</button></div>
     </div>
   </div>
+  <div id="rpause"><div class="panel"><h2 id="rh-title"></h2><p class="lbl" id="rh-msg"></p><div class="row" id="rh-host"><button class="btn mint" id="rh-go" data-act="rhold"></button><button class="btn sm white" id="rh-more" data-act="rmore">⏸ 더 기다리기</button><button class="btn sm white" data-act="ragain">🔄 이 세트 처음부터</button><button class="btn sm white" data-act="rstop">대기실로</button></div><div id="rh-wait"><p class="lbl">방장이 다시 시작하기를 기다리는 중…</p><button class="btn sm white" style="margin-top:12px" data-act="leave">✕ 나가기</button></div></div></div>
+  <div id="wpop"><div class="panel"><h2>🗺️ 어떤 테마에서 겨룰까요?</h2><div id="wp-grid"></div><p class="lbl">켠 테마의 맵만 나와요. 세트가 갈수록 어려운 맵이 나와요.</p><div class="row"><button class="btn sm white" id="wp-all" data-act="wpall">전체 테마</button><button class="btn pink" data-act="wpclose">완료</button></div></div></div>
+  <div id="spop"><div class="panel"><h2>👀 관전석</h2><p class="lbl">게임에는 끼지 않고 보기만 해요. 중계나 진행을 맡을 때 좋아요. (4명까지)</p><div id="sp-list"></div><div class="row"><button class="btn mint" id="sp-go" data-act="spgo"></button><button class="btn sm white" data-act="spclose">닫기</button></div></div></div>
   <div id="qrpop"><div class="panel"><h2>📱 QR 초대</h2><div id="qr"></div><p class="lbl">휴대폰 카메라로 비추면 이 방으로 들어와요</p><button class="btn white sm" data-act="qrclose">닫기 (QR 지우기)</button></div></div>
   <div id="roompop"><div class="panel">
     <h2 id="rp-title"></h2>
@@ -731,6 +761,7 @@ i.fc { background-size: cover; background-color: #FFF6E5; } #mscore .r i.fc { wi
 <script src="js/teamplay.js"></script>
 <script src="js/teamdraw.js"></script>
 <script src="js/coop.js"></script>
+<script src="js/raceui.js"></script>
 <script src="js/config.js"></script>
 <script src="js/app.js"></script>
 </body>
