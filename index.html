@@ -56,7 +56,7 @@ h2 { font-size: 44px; font-weight: normal; }
 #snd .btn { width: 56px; height: 56px; padding: 0; font-size: 26px; border-radius: 50%; box-shadow: 0 4px 0 var(--ink); background: #fff; }
 #snd .btn.off { background: #bbb; opacity: .7; }
 #snd .btn.hide { display: none; }
-#l-wait:not(:empty) { margin-right: 64px !important; white-space: nowrap; }   /* 오른쪽 아래 소리 버튼에 가리지 않게 */
+#l-wait:not(:empty) { white-space: nowrap; }
 #quit { position: absolute; left: 20px; bottom: 18px; z-index: 30; display: none; }
 #quit.on { display: block; }
 /* 혼자 하기 일시정지 */
@@ -208,7 +208,7 @@ input.inp:focus { border-color: var(--pink); }
 .slot.me { background: #FFF0A8; cursor: pointer; }
 .slot .crown { position: absolute; top: -18px; font-size: 30px; }
 .slot .tap { font-size: 15px; color: #8a7a9c; }
-#lobbyB { position: absolute; left: 30px; right: 170px; bottom: 26px; height: 78px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+#lobbyB { position: absolute; left: 30px; right: 222px; bottom: 26px; height: 78px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .seg { display: flex; align-items: center; gap: 8px; font-size: 26px; color: #fff; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; }
 .seg .btn { -webkit-text-stroke: 0; color: var(--ink); min-width: 64px; padding: 8px 14px; font-size: 25px; background: #fff; }
 .seg .btn.on { background: var(--yellow); }
@@ -227,6 +227,18 @@ input.inp:focus { border-color: var(--pink); }
 .rtab .r .sc { width: 150px; text-align: right; white-space: nowrap; } .rtab .r .pt { width: 70px; text-align: right; color: #E64980; } .rtab .r .tt { width: 110px; text-align: right; white-space: nowrap; }
 .rtab .hd { font-size: 19px; color: #8a7a9c; display: flex; gap: 12px; padding: 0 19px; }
 .rtab .hd span:nth-child(1) { width: 62px; } .rtab .hd span:nth-child(2) { flex: 1; text-align: left; } .rtab .hd span:nth-child(3) { width: 150px; text-align: right; } .rtab .hd span:nth-child(4) { width: 70px; text-align: right; } .rtab .hd span:nth-child(5) { width: 110px; text-align: right; }
+#mscore .r em { font-style: normal; font-size: 15px; color: #FFB3C7; white-space: nowrap; } #mscore .r.me em { color: #fff; }
+#itembtn { position: absolute; right: 18px; bottom: 16px; width: 118px; height: 118px; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 0; border: 5px solid var(--ink); border-radius: 50%; background: rgba(255, 255, 255, .55); box-shadow: 0 6px 0 var(--ink); font-family: inherit; color: var(--ink); z-index: 32; opacity: .5; touch-action: none; padding: 0; pointer-events: none; }
+#itembtn.on { display: flex; } #itembtn span { font-size: 46px; line-height: 1.1; } #itembtn small { font-size: 16px; white-space: nowrap; }
+#itembtn.has { pointer-events: auto; opacity: 1; background: var(--yellow); cursor: pointer; } #itembtn.has:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--ink); }
+#itembtn.pop.has { animation: itempop .5s; } @keyframes itempop { 0% { transform: scale(.4); } 60% { transform: scale(1.2); } 100% { transform: scale(1); } }
+#mr-card { display: none; align-items: center; gap: 14px; background: #FFF0A8; border: 4px solid var(--ink); border-radius: 20px; padding: 8px 22px; text-align: left; animation: itempop .5s .5s backwards; } #mr-card.on { display: flex; } #mr-card.on + .keys { display: none; } #s-mround .panel { gap: 12px; }
+#mr-card span { font-size: 44px; } #mr-card b { display: block; font-size: 25px; font-weight: normal; color: #C2255C; } #mr-card small { font-size: 20px; }
+.rtab .hv { width: 192px; text-align: right; white-space: nowrap; color: #E64980; } .rtab .hd span.hv.hv { width: 192px; color: inherit; } .rtab .hv.back { color: #2b9a55; }
+#f-aw { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; max-width: 1080px; } #f-aw:empty { display: none; }
+#f-aw div { background: #FFF0A8; border: 3px solid var(--ink); border-radius: 14px; padding: 3px 14px; font-size: 21px; } #f-aw b { font-weight: normal; color: #C2255C; } #f-aw small { display: block; font-size: 15px; color: #6b5a80; }
+/* 7명 넘게 한 최종 순위: 시상까지 한 화면에 */
+#s-final.many .panel { gap: 8px; padding-top: 14px; padding-bottom: 16px; } #s-final.many #podium { height: 262px; } #s-final.many .pod .st { font-size: 34px; padding-top: 4px; } #s-final.many .pod canvas { width: 88px; height: 88px; } #s-final.many #f-aw { flex-wrap: nowrap; gap: 8px; } #s-final.many #f-aw div { font-size: 18px; padding: 3px 10px; white-space: nowrap; } #s-final.many #f-aw small { font-size: 13px; }
 #podium { display: flex; align-items: flex-end; gap: 14px; height: 300px; }
 .pod { display: flex; flex-direction: column; align-items: center; font-size: 26px; }
 .pod .st { width: 170px; border: 5px solid var(--ink); border-bottom: none; border-radius: 18px 18px 0 0; display: flex; align-items: flex-start; justify-content: center; font-size: 46px; padding-top: 6px; }
@@ -345,7 +357,28 @@ input.inp:focus { border-color: var(--pink); }
 #slots.ct ~ #l-hint { font-size: 18px !important; }
 #ranklist .thh { font-size: 21px; color: #8a7a9c; text-align: center; margin: 8px 0 2px; flex: none; }
 #ranklist .r.th.sub { margin-left: 40px; font-size: 20px; min-height: 34px; }
-#slots.tm .slot { height: 166px; }
+#slots.tm .slot { height: 134px; font-size: 19px; } #slots.tm .slot canvas { height: 84px; } #slots.tm .slot .tap { font-size: 13px; line-height: 1; } #slots.tm .slot.in { line-height: 1.15; }
+#slots.tm ~ #l-teams { gap: 7px 8px; margin: 9px 0 3px; } #slots.tm ~ #l-teams .btn { font-size: 18px; padding: 4px 11px; } #slots.tm ~ #l-teams .cnt { font-size: 18px; }
+/* 팀전 대기실: 왼쪽 A(청) · 오른쪽 B(백) */
+#slots.duo { display: flex; gap: 6px; align-items: stretch; justify-content: center; }
+.side { width: 384px; border: 4px solid var(--ink); border-radius: 22px; padding: 6px 8px 9px; } .side.t0 { background: #DCEBFF; } .side.t1 { background: #F4F1FA; }
+.side .sh { display: flex; align-items: center; gap: 8px; width: 100%; height: 44px; border: 0; background: none; padding: 0 4px; font: inherit; font-size: 26px; color: var(--ink); text-align: left; } button.sh { cursor: pointer; }
+.side .sh .nm { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .side .sh i { font-style: normal; font-size: 21px; color: #8a7a9c; white-space: nowrap; } .side .sh i.ok { color: #2b9a55; }
+.side .sh .ab { width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: normal; font-size: 24px; color: #fff; background: #2F7BEA; flex: none; } .side.t1 .sh .ab { background: #E64980; }
+.side .sh small { font-size: 15px; background: var(--yellow); border: 2px solid var(--ink); border-radius: 10px; padding: 1px 8px; flex: none; }
+.side .sg { display: flex; flex-wrap: wrap; gap: 13px 7px; justify-content: center; padding-top: 9px; }
+#slots.duo .slot { width: 113px; height: 112px; background: rgba(255, 255, 255, .6); font-size: 18px; } #slots.duo .slot.in { background: #fff; } #slots.duo .slot.me { background: #FFF0A8; } #slots.duo .slot canvas { height: 68px; } #slots.duo .side.one .slot { height: 176px; } #slots.duo .side.one .slot canvas { height: 104px; } #slots.duo .side.two .slot { width: 150px; }
+#slots.duo .slot .crown { top: -20px; font-size: 24px; } #slots.duo .slot.go { cursor: pointer; color: #6b5a80; border-color: #8a7a9c; font-size: 16px; } #slots.duo .slot.go:hover, #slots.duo .slot.to { background: #FFF0A8; } #slots.duo .slot.to { cursor: pointer; border-color: #E64980; border-style: dashed; }
+.slot .pn { max-width: 100%; padding: 0 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #slots.duo .slot .pn { font-size: 16px; } #slots.duo .slot .mic { right: auto; left: 5px; top: auto; bottom: 26px; font-size: 16px; }
+.slot .mv { position: absolute; right: 4px; top: 4px; width: 28px; height: 28px; padding: 0; border: 3px solid var(--ink); border-radius: 50%; background: #fff; font-size: 14px; line-height: 1; cursor: pointer; color: var(--ink); } .slot .mv.on { background: var(--yellow); }
+.slot .want { position: absolute; top: -12px; right: 4px; font-size: 13px; line-height: 1.2; background: var(--yellow); border: 2px solid var(--ink); border-radius: 9px; padding: 1px 6px; }
+.vs { align-self: center; font-size: 27px; color: #E64980; width: 36px; text-align: center; } #l-teams .br { flex-basis: 100%; height: 0; }
+#slots.duo ~ #l-teams .btn { font-size: 17px; padding: 3px 10px; }
+#cpick { position: absolute; inset: 0; background: rgba(59, 42, 74, .55); display: none; align-items: center; justify-content: center; z-index: 45; } #cpick.on { display: flex; }
+#cpanel { width: 1040px; gap: 14px; padding: 20px 28px 22px; } #cp-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; width: 100%; } #cp-grid .btn { display: flex; align-items: center; gap: 6px; font-size: 20px; padding: 4px 8px; min-width: 0; background: #fff; white-space: nowrap; overflow: hidden; } #cp-grid .btn.on { background: var(--yellow); } #cp-in { width: 260px; font-size: 24px; }
+#cpanel .row { align-items: center; }
+.tfb .sc small { font-size: 24px; color: #6b5a80; } .tfb .nm { white-space: nowrap; }
+#mscore .tr b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: normal; }
 .slot.t0 { border-color: #2F7BEA; box-shadow: inset 0 0 0 4px #A9CBFF; }
 .slot.t1 { box-shadow: inset 0 0 0 4px #E6E3EE; }
 .tmb { font-size: 14px; padding: 1px 8px; border-radius: 10px; border: 2px solid var(--ink); white-space: nowrap; }
@@ -558,7 +591,9 @@ input.inp:focus { border-color: var(--pink); }
       <h2 id="mr-name"></h2>
       <p class="how" id="mr-how"></p>
       <p class="ctl" id="mr-ctl"></p>
+      <div id="mr-card"></div>
       <p class="keys">버튼 = 스페이스바 · 마우스 클릭 · 화면 터치</p>
+      <p class="keys" id="mr-item"></p>
     </div>
   </section>
 
@@ -581,6 +616,7 @@ input.inp:focus { border-color: var(--pink); }
       <div id="podium"></div>
       <div id="tfinal"></div>
       <div id="rest"></div>
+      <div id="f-aw"></div>
       <div class="row"><button class="btn mint" id="f-again" data-act="again">🔁 한 판 더</button><button class="btn pink" id="f-lobby" data-act="tolobby">대기실로 돌아가기</button><span class="lbl" id="f-wait">방장이 한 판 더 하거나 대기실로 돌아가기를 기다리는 중…</span></div>
     </div>
   </section>
@@ -597,6 +633,7 @@ input.inp:focus { border-color: var(--pink); }
   </section>
 
   <div id="mscore"></div>
+  <button id="itembtn" type="button" title="장난 아이템 쓰기 (C)"></button>
   <div id="cbar"><button class="btn sm white" id="c-restart" data-act="crestart">↻ 이 스테이지 다시</button><button class="btn sm white" data-act="leave">✕ 나가기</button></div>
   <div id="pad"><div class="pb" data-k="l">◀</div><div class="pb" data-k="r">▶</div><div class="pb" data-k="j">⬆</div></div>
   <button class="btn sm white" id="quit" data-act="pause">⏸ 잠깐 멈춤</button>
@@ -616,6 +653,13 @@ input.inp:focus { border-color: var(--pink); }
       <div class="lbl" id="gp-n"></div>
       <div id="gp-grid"></div>
       <div class="row"><button class="btn sm white" data-act="gpall">전부 고르기</button><button class="btn sm white" data-act="gpnone">모두 빼기</button><button class="btn pink" data-act="gpok">완료</button></div>
+    </div>
+  </div>
+  <div id="cpick">
+    <div class="panel" id="cpanel">
+      <h2 id="cp-title">🚩 크루 고르기</h2>
+      <div id="cp-grid"></div>
+      <div class="row"><span class="lbl">목록에 없으면</span><input class="inp" id="cp-in" maxlength="8" placeholder="크루 이름 (8자)" autocomplete="off"><button class="btn sm pink" data-act="cpown">이 이름으로</button><button class="btn sm white" data-act="cpclose">닫기</button></div>
     </div>
   </div>
   <div id="setpop">
@@ -654,6 +698,7 @@ input.inp:focus { border-color: var(--pink); }
 <script src="js/games5.js"></script>
 <script src="js/games6.js"></script>
 <script src="js/kinds.js"></script>
+<script src="js/battle.js"></script>
 <script src="js/coop.js"></script>
 <script src="js/config.js"></script>
 <script src="js/app.js"></script>
