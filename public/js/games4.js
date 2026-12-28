@@ -170,7 +170,7 @@ GAMES.push({
     const MEAN = ['상대를 이기는 손!', '상대에게 지는 손!', '상대와 같은 손!'];
     const MIS = [['이겨라!', '#69DB7C'], ['져라!', '#FF8FB1'], ['비겨라!', '#74C0FC']];
     const answer = () => mis === 0 ? (opp + 2) % 3 : mis === 1 ? (opp + 1) % 3 : opp;
-    const oppCi = () => (((E.ci + 1 + Math.floor(round / 5)) % NC) + NC) % NC;
+    const oppCi = () => friend(Math.floor(round / 5), E.ci + 1 + Math.floor(round / 5));
     function newRound(self) {
       const a = R(), b = R(), c = R();   // 한 판에 꼭 세 번만 뽑는다
       opp = Math.floor(a * 3); cur = Math.floor(c * 3);

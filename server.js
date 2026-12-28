@@ -567,7 +567,7 @@ function cast(room, o) {
 }
 function roomInfo(room) {
   return {
-    t: 'room', code: room.code, state: room.state, host: room.host, mode: room.mode, ct: room.ct | 0, pool: room.pool || null, rounds: room.rounds, pub: !!room.pub, ep: !!room.ep, title: room.title, team: !!room.team, sv: !!room.sv, item: !!room.item, card: !!room.card, ts: room.ts | 0, tk: room.tk || 'color', tc: room.tc || null, tw: room.tw || [0, 0], tt: room.tt || [0, 0],
+    t: 'room', code: room.code, state: room.state, host: room.host, mode: room.mode, ct: room.ct | 0, pool: room.pool || null, rounds: room.rounds, pub: !!room.pub, pw: !!room.pw, ep: !!room.ep, title: room.title, team: !!room.team, sv: !!room.sv, item: !!room.item, card: !!room.card, ts: room.ts | 0, tk: room.tk || 'color', tc: room.tc || null, tw: room.tw || [0, 0], tt: room.tt || [0, 0],
     n: room.n, of: room.order.length,
     players: room.players.map(p => ({ id: p.id, name: p.name, ci: p.ci, sk: crewMode(room) && p.csk || p.sk || '', want: p.want ? 1 : 0, slot: p.slot, tm: p.tm, total: p.total, rp: p.rp | 0, hp: p.hp | 0, oa: p.oa | 0, bk: p.back ? 1 : 0, playing: p.playing, voice: !!p.voice, away: !!p.away })),
   };
@@ -578,7 +578,7 @@ let listT = null;
 function markList() { if (!listT) listT = setTimeout(() => { listT = null; const o = roomList(); for (const ws of wss.clients) if (ws.listing && !ws.room) send(ws, o); }, 1000); }
 function roomList() {
   const list = [];
-  for (const r of rooms.values()) if (r.pub && r.players.length) list.push({ code: r.code, title: r.title, mode: r.mode, n: r.players.length, max: roomMax(r), tag: teamMode(r) ? (r.tk === 'crew' ? '크루전' : '팀전') + (r.ts ? ' ' + r.ts + ':' + r.ts : '') : r.mode === 'party' && r.sv ? '서바이벌' : '', play: r.state !== 'lobby' });
+  for (const r of rooms.values()) if (r.pub && r.players.length) list.push({ code: r.code, title: r.title, pw: !!r.pw, mode: r.mode, n: r.players.length, max: roomMax(r), tag: teamMode(r) ? (r.tk === 'crew' ? '크루전' : '팀전') + (r.ts ? ' ' + r.ts + ':' + r.ts : '') : r.mode === 'party' && r.sv ? '서바이벌' : '', play: r.state !== 'lobby' });
   list.sort((a, b) => a.play - b.play || (a.n >= a.max) - (b.n >= b.max) || b.n - a.n);
   return { t: 'rooms', list, all: rooms.size, max: MAX_ROOMS };
 }
@@ -1008,6 +1008,7 @@ const HANDLERS = {
     if (rooms.size >= MAX_ROOMS) return send(ws, { t: 'err', msg: '방이 꽉 찼어요 (최대 ' + MAX_ROOMS + '개). 공개 방에 참가하거나 잠시 뒤에 다시 만들어 주세요.' });
     const code = mkCode(), u = ws.user || { name: '손님' };
     const room = { code, pub: !!(m && m.pub), ep: !!(m && m.pub), title: u.name + ' 님의 방', state: 'lobby', host: 0, mode: 'coop', rounds: 5, team: false, sv: false, item: true, card: true, tt: [0, 0], players: [], order: [], n: 0, seed: 0, timer: null, tick: null, sim: null, stage: 0, cticks: 0, cdeaths: 0, acc: 0, last: 0 };
+    room.pw = room.pub ? cleanPw(m && m.pw) : '';
     rooms.set(code, room);
     ws.listing = false;
     addPlayer(room, ws);
@@ -1018,7 +1019,7 @@ const HANDLERS = {
   quick(ws) {
     let best = null;
     const uid = (ws.user && ws.user.uid) || 'none';
-    for (const r of rooms.values()) if (r.pub && r.state === 'lobby' && r.players.length && r.players.length < roomMax(r) && !(r.ban && r.ban.has(uid)) && (!best || r.players.length > best.players.length)) best = r;
+    for (const r of rooms.values()) if (r.pub && !r.pw && r.state === 'lobby' && r.players.length && r.players.length < roomMax(r) && !(r.ban && r.ban.has(uid)) && (!best || r.players.length > best.players.length)) best = r;
     if (best) return HANDLERS.join(ws, { code: best.code });
     HANDLERS.create(ws, { pub: true });
   },
@@ -1028,6 +1029,14 @@ const HANDLERS = {
     if (!room) return send(ws, { t: 'err', msg: '그런 방이 없어요. 초대 코드를 확인해 주세요.' });
     if (room.ban && ws.user && room.ban.has(ws.user.uid || 'none')) return send(ws, { t: 'err', msg: '방장이 내보낸 방이라 다시 들어갈 수 없어요.' });
     if (room.players.length >= roomMax(room)) return send(ws, { t: 'err', msg: roomMax(room) < MAX ? '이 방은 ' + room.ts + ':' + room.ts + ' 팀전이라 ' + roomMax(room) + '명이 다 찼어요.' : '방이 가득 찼어요. (최대 12명)' });
+    if (room.pw) {
+      const now = Date.now(), pw = cleanPw(m.pw), ask = bad => send(ws, ws.user && ws.user.pv >= 3 ? { t: 'needpw', code: room.code, bad } : { t: 'err', msg: '비밀번호 방이에요. 화면을 새로고침한 뒤 다시 들어와 주세요.' });
+      if (!pw) return ask(0);
+      if (!room.pwT || now - room.pwT > 60000) { room.pwT = now; room.pwN = 0; }
+      if (ws.pwN >= 5 && now - ws.pwAt < 30000 || room.pwN >= 40) return ask(2);   // 마구 넣어 보기 막기: 한 사람 5번 틀리면 30초, 방 전체 1분에 40번
+      if (pw !== room.pw) { if (now - (ws.pwAt || 0) > 30000) ws.pwN = 0; ws.pwN = (ws.pwN | 0) + 1; ws.pwAt = now; room.pwN++; return ask(1); }
+      ws.pwN = 0;
+    }
     ws.listing = false;
     addPlayer(room, ws);
     if (room.state === 'coop' && room.sim) { // 협동 중에 들어오면 바로 합류
@@ -1055,7 +1064,8 @@ const HANDLERS = {
     const r = m.rounds | 0;
     if (r >= 1 && r <= 20) room.rounds = r;
     if (m.mode === 'coop' || m.mode === 'party') room.mode = m.mode;
-    if (typeof m.pub === 'boolean') { room.pub = m.pub; if (room.pub) { room.ep = true; dropSkins(room); } }
+    if (typeof m.pub === 'boolean') { room.pub = m.pub; if (!m.pub) room.pw = ''; if (room.pub) { room.ep = true; dropSkins(room); } }
+    if (typeof m.pw === 'string') { room.pw = cleanPw(m.pw); if (room.pw) { room.pub = room.ep = true; dropSkins(room); } }   // 비밀번호 방은 목록에 보인다
     if (typeof m.team === 'boolean') { room.team = m.team; if (m.team) { room.sv = false; if (room.ts === undefined) room.ts = Math.max(2, Math.ceil(room.players.length / 2)); } }
     if (typeof m.sv === 'boolean') { room.sv = m.sv; if (m.sv) room.team = false; }
     if (typeof m.item === 'boolean') room.item = m.item;
@@ -1234,6 +1244,8 @@ const HANDLERS = {
     send(q.ws, { t: 'rtc', from: p.id, d: { type, sdp } });
   },
 };
+// 비밀번호: 방 기억 속에만 두고 누구에게도 보내지 않는다 (roomInfo 에는 있는지만)
+const cleanPw = v => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, '').trim().slice(0, 12);
 const NEED_ROOM = new Set(['team', 'cchar', 'shuffle', 'char', 'cfg', 'start', 'st', 'done', 'in', 'crestart', 'use', 'lobby', 'leave', 'chat', 'voice', 'rtc', 'kick']);
 // 날짜가 바뀌면 접속 중인 모두에게 새 오늘의 도전을 알린다
 let dayNow = kday();

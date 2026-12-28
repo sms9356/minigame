@@ -68,6 +68,7 @@ const Prank = {
       if (t < 0) {   // 날아오는 중: 건 사람이 보이고, 무슨 장난인지 먼저 알려 준다
         const f = 1 + t / this.WARN;
         g.font = '70px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(it.icon, W / 2 + (1 - f) * 420, 230 - Math.sin(f * Math.PI) * 90);
+        drawChar(g, W / 2 + (1 - f) * 420 + 78, 262 - Math.sin(f * Math.PI) * 90, e.ci, { s: 1, face: 'h', flip: true });   // 장난을 건 친구가 함께 날아온다
         txt(g, it.say, W / 2, 150, 40, '#FFD93B', 'center', OL, 12);
         continue;
       }

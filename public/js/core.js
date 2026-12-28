@@ -74,6 +74,28 @@ function skinReady(id, cb) {
   }
   return false;
 }
+// ───────── 함께 나오는 친구들 ─────────
+// 게임 속 상대 · 술래 · 관중을 고른 캐릭터들로 채운다. app.js 가 판을 시작할 때 정한다 (없으면 기본 동물)
+// all: 이 판에 나오는 그리기 번호 (대결에서는 모두 같은 순서), fr: 그중 나를 뺀 목록
+let CAST = null;
+function castSet(all, me) { CAST = all && all.length >= 5 ? { all, fr: all.filter(c => c !== me) } : null; if (CAST) for (const c of all) if (c >= 1000) skinReady(c); }
+// i 번째 친구. alt: 정해 둔 친구가 없을 때 쓰는 기본 동물 번호
+const friend = (i, alt) => CAST ? CAST.fr[i % CAST.fr.length] : ((alt % NC) + NC) % NC;
+// 서로 색이 가장 다른 친구 n 명 (구별해야 하는 게임용)
+function castFar(n) {
+  if (!CAST) return null;
+  const rgb = c => { const h = charOf(c).body, v = parseInt(String(h).slice(1), 16) || 0; return [v >> 16, v >> 8 & 255, v & 255]; };
+  const out = [CAST.all[0]], left = CAST.all.slice(1), d = (a, b) => { const x = rgb(a), y = rgb(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
+  while (out.length < n && left.length) { let bi = 0, bd = -1; left.forEach((c, i) => { const m = Math.min(...out.map(o => d(c, o))); if (m > bd) { bd = m; bi = i; } }); out.push(left.splice(bi, 1)[0]); }
+  return out;
+}
+// 관중석의 한 명: (x, y) 가운데, r 반지름
+function crowd(g, x, y, i, r) {
+  i = Math.abs(i);
+  if (CAST) return drawChar(g, x, y + r * 1.3, CAST.all[i % CAST.all.length], { s: r / 27 });
+  g.fillStyle = CHARS[i % NC].body; ell(g, x, y, r, r); g.fill();
+}
+
 // 크게 줄여 그리면 거칠어지므로 16px 단위로 줄인 그림을 만들어 둔다
 function skinBmp(e, h) {
   const im = e.img, b = Math.min(im.height, Math.max(16, Math.ceil(h / 16) * 16));

@@ -255,7 +255,7 @@ GAMES.push({
         g.fill();
         others.forEach((o, k) => ghostChar(g, o, 44 + (k % 6) * 34, 706 - Math.floor(k / 6) * 18, { s: 0.55, noTag: true }));
         // 상대 친구
-        drawChar(g, 1010, 610, Lv.opp, { flip: true, face: ph === 3 ? (ok ? 'o' : 'h') : 'n', rot: ph === 3 && ok ? -0.15 : 0 });
+        drawChar(g, 1010, 610, friend(Lv.opp, Lv.opp), { flip: true, face: ph === 3 ? (ok ? 'o' : 'h') : 'n', rot: ph === 3 && ok ? -0.15 : 0 });
         // 나
         drawChar(g, 280, 610, E.ci, { face: ph === 3 ? (ok ? 'h' : 'd') : 'n', sy: ph === 2 && pt < 16 ? 1.08 : 1, rot: ph === 2 && pt < 16 ? 0.2 : 0 });
         // 상대 딱지
@@ -368,7 +368,7 @@ GAMES.push({
         // 관중석 (던지면 들썩)
         const so = cam * 0.4, cheer = ph >= 4 ? (ph === 5 && pt < 60 ? 12 : 5) : 2;
         g.fillStyle = '#8E7BD6'; g.fillRect(-20, 250, W + 40, 150); g.fillStyle = OL; g.fillRect(-20, 248, W + 40, 4);
-        for (let i = -1; i < 46; i++) { const sx = ((i * 29 - so) % (46 * 29) + 46 * 29) % (46 * 29) - 30; g.fillStyle = CHARS[((i % NC) + NC) % NC].body; ell(g, sx, 286 + (((i % 3) + 3) % 3) * 36 - Math.abs(Math.sin(t * 0.2 + i)) * cheer, 14, 14); g.fill(); }
+        for (let i = -1; i < 46; i++) { const sx = ((i * 29 - so) % (46 * 29) + 46 * 29) % (46 * 29) - 30; crowd(g, sx, 286 + (((i % 3) + 3) % 3) * 36 - Math.abs(Math.sin(t * 0.2 + i)) * cheer, i + 46, 14); }
         g.fillStyle = '#3FA76A'; g.fillRect(-20, 400, W + 40, 40); g.fillStyle = OL; g.fillRect(-20, 398, W + 40, 4);
         g.fillStyle = '#7ACC5A'; g.fillRect(-20, 440, W + 40, H - 440);
         for (let i = 0; i < 9; i++) { const sx = ((i * 220 - cam) % 1980 + 1980) % 1980 - 200; g.fillStyle = '#86D766'; g.fillRect(sx, 440, 110, H - 440); }
