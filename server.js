@@ -17,10 +17,11 @@ const NCHAR = 22;                                               // 캐릭터 수
 const MAX_GAME_TABLES = 80;                                      // 실시간 랭킹판(게임별) 최대 개수 — 게임 수보다 넉넉하게
 // 커스텀 캐릭터 sk: '' 기본 동물 · 'c:<크루>:<번호>' 기본 크루(public/js/crews.js) · 'u:<번호>' 내 기기에 있는 그림
 // 내 그림은 만들 때부터 줄곧 친구 전용인 방에서만 나눈다(skimg · room.ep = 한 번이라도 공개였던 방: 모르는 사람이 남아 있을 수 있다). 랭킹에는 기본 크루만 남는다 (내 그림은 다른 사람에게 보이지 않으므로)
+const CREW_N = new Map();   // 크루 → 캐릭터 수
 const CREW_KEYS = (() => {
   try {
     const t = fs.readFileSync(path.join(__dirname, 'public', 'js', 'crews.js'), 'utf8'), a = t.indexOf('= /*CREWS*/'), b = t.indexOf('/*END*/', a), set = new Set();
-    for (const c of JSON.parse(t.slice(a + 11, b))) c.chars.forEach((_, i) => set.add('c:' + c.id + ':' + (i + 1)));
+    for (const c of JSON.parse(t.slice(a + 11, b))) { CREW_N.set(c.id, c.chars.length); c.chars.forEach((_, i) => set.add('c:' + c.id + ':' + (i + 1))); }
     return set;
   } catch (e) { console.log('crews.js 를 읽지 못함:', e.message); return new Set(); }
 })();
@@ -417,8 +418,9 @@ process.on('SIGTERM', async () => { // 호스팅이 서버를 내릴 때: 아직
 //                 q / qz: 판 도중 멈춤 → 그만두기 · 처음부터 다시 한 횟수 (챌린지 / 캐주얼)
 //   days[날짜] = { c, z } 날마다 판 수 (STAT_DAYS일 보관)
 const STATS_FILE = path.join(DATA, 'stats.json'), STAT_KEEP = 600, STAT_DAYS = 60, STAT_SAVE = (+process.env.PYONG_STAT_SEC || 300) * 1000;   // 저장소 사용량을 아끼려고 5분에 한 번만 저장
+// party.o = { sv: 서바이벌, tm: 팀전, cr: 그중 크루전, it: 장난 아이템, cd: 깜짝 카드 } — 그 설정으로 시작한 파티 수 (v5.2부터)
 // party = { s: 파티 시작, f: 끝까지, q: 중간에 그만둠, g: { 게임: { n: 라운드, p: 인원 합, to: 시간이 다 돼서 끝난 라운드, t: 최근 라운드 길이(ms) } } }
-const partyRow = () => ({ s: 0, f: 0, q: 0, g: {} });
+const partyRow = () => ({ s: 0, f: 0, q: 0, g: {}, o: { sv: 0, tm: 0, cr: 0, it: 0, cd: 0 } });
 let stats = { games: {}, days: {}, coop: {}, party: partyRow(), since: Date.now() };
 // coop[스테이지 번호] = { s: 시작(다시 하기 포함), c: 클리어, r: 다시 하기, q: 하던 중 그만둠, d: 클리어까지 아이쿠 합, p: 클리어 인원 합, t: 최근 클리어 시간(ms) }
 const COOP_T_KEEP = 200, coopStatRow = () => ({ s: 0, c: 0, r: 0, q: 0, d: 0, p: 0, t: [] });
@@ -440,6 +442,7 @@ function statsClean(o) { // 저장소·파일에서 읽은 통계를 검사해�
   }
   const pa = o.party && typeof o.party === 'object' ? o.party : {};
   for (const f of ['s', 'f', 'q']) out.party[f] = Math.max(0, pa[f] | 0);
+  for (const f in out.party.o) out.party.o[f] = Math.max(0, (pa.o && pa.o[f]) | 0);
   for (const [g, v] of Object.entries(pa.g || {})) {
     if (!GAME_RE.test(g) || !v || typeof v !== 'object') continue;
     out.party.g[g] = { n: Math.max(0, v.n | 0), p: Math.max(0, v.p | 0), to: Math.max(0, v.to | 0), t: Array.isArray(v.t) ? v.t.map(x => x | 0).filter(x => x > 0 && x < 6e5).slice(-COOP_T_KEEP) : [] };
@@ -457,7 +460,7 @@ function statsMerge(o) { // 두 통계 중 판 수가 더 많은 쪽을 게임·
   if (!stats.coop) stats.coop = {};
   for (const [k, v] of Object.entries(o.coop)) if (!stats.coop[k] || v.s > stats.coop[k].s) stats.coop[k] = v;
   if (!stats.party) stats.party = partyRow();
-  if (o.party.s > stats.party.s) { stats.party.s = o.party.s; stats.party.f = o.party.f; stats.party.q = o.party.q; }
+  if (o.party.s > stats.party.s) { stats.party.s = o.party.s; stats.party.f = o.party.f; stats.party.q = o.party.q; stats.party.o = o.party.o; }
   for (const [g, v] of Object.entries(o.party.g)) if (!stats.party.g[g] || v.n > stats.party.g[g].n) stats.party.g[g] = v;
   stats.since = Math.min(stats.since, o.since);
 }
@@ -564,21 +567,58 @@ function cast(room, o) {
 }
 function roomInfo(room) {
   return {
-    t: 'room', code: room.code, state: room.state, host: room.host, mode: room.mode, ct: room.ct | 0, pool: room.pool || null, rounds: room.rounds, pub: !!room.pub, ep: !!room.ep, title: room.title, team: !!room.team, tt: room.tt || [0, 0],
+    t: 'room', code: room.code, state: room.state, host: room.host, mode: room.mode, ct: room.ct | 0, pool: room.pool || null, rounds: room.rounds, pub: !!room.pub, ep: !!room.ep, title: room.title, team: !!room.team, sv: !!room.sv, item: !!room.item, card: !!room.card, ts: room.ts | 0, tk: room.tk || 'color', tc: room.tc || null, tw: room.tw || [0, 0], tt: room.tt || [0, 0],
     n: room.n, of: room.order.length,
-    players: room.players.map(p => ({ id: p.id, name: p.name, ci: p.ci, sk: p.sk || '', slot: p.slot, tm: p.tm, total: p.total, rp: p.rp | 0, playing: p.playing, voice: !!p.voice, away: !!p.away })),
+    players: room.players.map(p => ({ id: p.id, name: p.name, ci: p.ci, sk: crewMode(room) && p.csk || p.sk || '', want: p.want ? 1 : 0, slot: p.slot, tm: p.tm, total: p.total, rp: p.rp | 0, hp: p.hp | 0, oa: p.oa | 0, bk: p.back ? 1 : 0, playing: p.playing, voice: !!p.voice, away: !!p.away })),
   };
 }
 // 방 상태가 바뀌면 방 사람들에게 알리고, 공개 방 목록을 보고 있는 사람들에게도 (1초에 한 번 묶어서) 알린다
-function castRoom(room) { cast(room, roomInfo(room)); markList(); }
+function castRoom(room) { crewFit(room); cast(room, roomInfo(room)); markList(); }
 let listT = null;
 function markList() { if (!listT) listT = setTimeout(() => { listT = null; const o = roomList(); for (const ws of wss.clients) if (ws.listing && !ws.room) send(ws, o); }, 1000); }
 function roomList() {
   const list = [];
-  for (const r of rooms.values()) if (r.pub && r.players.length) list.push({ code: r.code, title: r.title, mode: r.mode, n: r.players.length, max: MAX, play: r.state !== 'lobby' });
-  list.sort((a, b) => a.play - b.play || (a.n >= MAX) - (b.n >= MAX) || b.n - a.n);
+  for (const r of rooms.values()) if (r.pub && r.players.length) list.push({ code: r.code, title: r.title, mode: r.mode, n: r.players.length, max: roomMax(r), tag: teamMode(r) ? (r.tk === 'crew' ? '크루전' : '팀전') + (r.ts ? ' ' + r.ts + ':' + r.ts : '') : r.mode === 'party' && r.sv ? '서바이벌' : '', play: r.state !== 'lobby' });
+  list.sort((a, b) => a.play - b.play || (a.n >= a.max) - (b.n >= b.max) || b.n - a.n);
   return { t: 'rooms', list, all: rooms.size, max: MAX_ROOMS };
 }
+// ── 팀전: 인원 맞대결(ts = 2~6 → 2:2~6:6, 0 = 자유) · 일반 팀전(tk 'color': 청팀 · 백팀) · 크루전(tk 'crew': tc = [A, B] 크루) ──
+// tc 의 값: 기본 크루 id, 또는 '~이름'(목록에 없는 크루. 캐릭터는 각자 쓰던 그대로)
+const teamMode = room => room.mode === 'party' && !!room.team, crewMode = room => teamMode(room) && room.tk === 'crew' && !!room.tc;
+const sideCap = room => room.ts || 6, roomMax = room => teamMode(room) && room.ts ? room.ts * 2 : MAX;
+const sideN = (room, k) => room.players.filter(p => p.tm === k).length;
+const skCrew = sk => { const m = /^c:([^:]+):/.exec(sk || ''); return m ? m[1] : ''; };
+// 크루전: 팀원은 자기 팀 크루의 캐릭터로 나온다. 원래 그 크루 캐릭터를 쓰면 그대로, 아니면 안 겹치게 하나 골라 준다
+function crewFit(room) {
+  if (!crewMode(room)) return;
+  for (const k of [0, 1]) {
+    const id = room.tc[k], n = CREW_N.get(id) | 0, ms = room.players.filter(p => p.tm === k), used = new Set();
+    if (!n) { for (const p of ms) p.csk = ''; continue; }
+    const take = (p, sk) => { if (skCrew(sk) !== id || used.has(sk)) return false; p.csk = sk; used.add(sk); return true; };
+    const left = ms.filter(p => !take(p, p.csk)).filter(p => !take(p, p.sk));
+    for (const p of left) { const free = []; for (let i = 1; i <= n; i++) if (!used.has('c:' + id + ':' + i)) free.push(i); take(p, 'c:' + id + ':' + (free.length ? free[Math.floor(Math.random() * free.length)] : 1)); }
+  }
+}
+// 한쪽이 정한 인원을 넘지 않게 (넘친 사람은 늦게 들어온 순서로 반대편에)
+function fitTeam(room) {
+  if (!teamMode(room)) return;
+  if (room.ts && room.players.length > room.ts * 2) room.ts = Math.min(6, Math.ceil(room.players.length / 2));
+  for (const k of [0, 1]) while (sideN(room, k) > sideCap(room)) { const ms = room.players.filter(p => p.tm === k); ms[ms.length - 1].tm = 1 - k; }
+}
+// 크루전에서 크루를 고르면 그 크루 캐릭터를 쓰던 사람은 자기 크루 쪽으로 간다
+function crewSides(room) {
+  if (!crewMode(room)) return;
+  const side = p => room.tc.indexOf(skCrew(p.sk)), ps = room.players, sure = ps.filter(p => side(p) >= 0), n = [0, 0];
+  for (const p of [...sure, ...ps.filter(p => side(p) < 0)]) {
+    const w = side(p) >= 0 ? side(p) : n[0] === n[1] ? p.tm : n[0] < n[1] ? 0 : 1;
+    p.tm = n[w] < sideCap(room) ? w : 1 - w; n[p.tm]++;
+  }
+}
+function crewDefault(room) { // 방 사람들이 많이 쓰는 크루 둘
+  const n = new Map(); for (const p of room.players) { const c = skCrew(p.sk); if (c) n.set(c, (n.get(c) | 0) + 1); }
+  return [...[...n].sort((a, b) => b[1] - a[1]).map(x => x[0]), ...CREW_N.keys()].filter((c, i, l) => l.indexOf(c) === i).slice(0, 2);
+}
+const cleanCrew = v => { v = typeof v === 'string' ? v : ''; if (CREW_N.has(v)) return v; if (v[0] !== '~' || !v.slice(1).replace(/[\u0000-\u001f<>&"']/g, '').trim()) return ''; return '~' + cleanName(v.slice(1)); };
 function freeSlot(room) {
   for (let i = 0; i < MAX; i++) if (!room.players.some(p => p.slot === i)) return i;
   return -1;
@@ -596,7 +636,8 @@ function addPlayer(room, ws) {
     playing: false, done: false, score: 0, a: 0, b: 0, dead: false, voice: false, chatAt: 0,
   };
   p.ci = freeChar(room, u.ci, p.id);
-  p.tm = room.players.filter(q => q.tm === 0).length <= room.players.filter(q => q.tm === 1).length ? 0 : 1;   // 팀전: 사람이 적은 팀으로 (청팀 0 · 백팀 1)
+  p.tm = sideN(room, 0) <= sideN(room, 1) ? 0 : 1;   // 팀전: 사람이 적은 팀으로 (청팀 0 · 백팀 1)
+  if (crewMode(room) && room.state === 'lobby') { const w = room.tc.indexOf(skCrew(p.sk)); if (w >= 0 && sideN(room, w) < sideCap(room)) p.tm = w; }   // 크루전: 자기 크루 쪽으로
   room.players.push(p);
   ws.room = room; ws.player = p;
   if (!room.host) room.host = p.id;
@@ -608,23 +649,63 @@ function addPlayer(room, ws) {
 // 친구 전용 방: 다른 사람들이 올린 캐릭터 그림을 새로 온 사람에게
 function sendSkins(ws, room) { if (room.ep) return; for (const q of room.players) if (q.skimg && q.ws !== ws) send(ws, { t: 'skimg', id: q.id, d: q.skimg }); }
 function dropSkins(room) { for (const q of room.players) if (q.skimg) { q.skimg = ''; cast(room, { t: 'skimg', id: q.id, d: '' }); } }
-function stopTimers(room) { clearTimeout(room.timer); clearInterval(room.tick); room.timer = room.tick = null; }
+function stopTimers(room) { clearTimeout(room.timer); clearTimeout(room.ghostT); clearInterval(room.tick); room.timer = room.tick = room.ghostT = null; }
 
 // ── 대결 파티 ──
+// 깜짝 카드: 첫 판은 그냥, 가운데 판은 60% 확률로 하나, 마지막 판은 승점 2배. 판단 게임에는 빨리 감기 · 거울을 쓰지 않는다 (생각할 시간 · 글자)
+const BRAIN = new Set(['mole', 'rps', 'shape', 'order', 'stroop', 'odd', 'nback']);
+const NOMIRROR = new Set([...BRAIN, 'stick', 'slap', 'potato', 'ddakji']);   // 오른쪽 위의 하트 · 횟수가 거울에서는 이름표에 가린다
+const PROTO = 2;   // 화면(app.js)과 맞춘 대결 규칙 번호. 예전 화면이 섞인 방에서는 아이템 · 카드를 쉰다 (그 화면에는 안 보여서 불공평하다)
+const modern = room => room.players.every(p => p.ws.user && p.ws.user.pv >= PROTO);
+function dealCards(room) {
+  const N = room.order.length, out = room.order.map(() => ''); if (!room.card) return out;
+  let bag = [];
+  for (let i = 1; i < N; i++) {
+    if (!room.sv && N >= 3 && i === N - 1) { out[i] = 'x2'; continue; }
+    if (Math.random() > 0.6) continue;
+    if (!bag.length) { bag = room.sv ? ['fast', 'mini', 'mirror', 'blind'] : ['x2', 'fast', 'mini', 'mirror', 'blind', 'chance']; for (let k = bag.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [bag[k], bag[j]] = [bag[j], bag[k]]; } }
+    const g = room.order[i][0], at = bag.findIndex(c => !(c === 'fast' && BRAIN.has(g)) && !(c === 'mirror' && NOMIRROR.has(g)) && !(c === 'chance' && room.team));
+    if (at >= 0) out[i] = bag.splice(at, 1)[0];
+  }
+  return out;
+}
+const lowTotal = room => Math.min(...room.players.filter(p => p.rp).map(p => p.total));   // 역전 찬스: 지금까지의 합계 꼴찌
+// 장난 아이템: 시작 6초 뒤부터, 쓰고 10초가 지나면 또 하나. 먼저 끝난 사람도 받는다. 맞은 사람은 잠깐(8.5초) 다시 맞지 않는다
+const ITEM_FIRST = 6000, ITEM_NEXT = 10000, ITEM_REST = 8500, ATTACKS = ['ink', 'shrink', 'sway', 'parade'];
+const itemTargets = (room, p) => room.players.filter(q => q !== p && q.playing && !q.done && !q.away && !(room.team && q.tm === p.tm) && !(room.sv && !q.hp));
+function itemTick(room) {
+  if (!room.rItem) return;
+  const t = Date.now() - room.rAt - INTRO_MS; if (t < ITEM_FIRST || t > room.rCap * 1000 - 4000) return;
+  const aim = p => p.playing && !p.done && !(room.sv && !p.hp);   // 장난을 맞을 수 있는 사람만 방패를 받는다 (유령 · 먼저 끝난 사람은 공격만)
+  let top = null; for (const p of room.players) if (aim(p) && (!top || p.score > top.score)) top = p;
+  const atk = BRAIN.has(room.rGame) ? ATTACKS.filter(k => k !== 'ink') : ATTACKS;   // 판단 게임: 먹물이 문제를 가리면 찍을 수밖에 없다
+  for (const p of room.players) {
+    if (!p.playing || p.away || p.item || t < p.itAt || !itemTargets(room, p).length) continue;
+    p.item = aim(p) && !p.sh && Math.random() < (p === top ? 0.5 : 0.12) ? 'shield' : atk[Math.floor(Math.random() * atk.length)];   // 1등은 방패가 잘 나온다
+    send(p.ws, { t: 'item', k: p.item });
+  }
+}
 function startRound(room) {
   if (!rooms.has(room.code) || !room.players.length) return;
+  if (room.sv && room.n > 0 && room.players.filter(p => p.hp > 0).length < 2) return endParty(room);   // 결과를 보는 사이 나가서 한 명만 남았다
   const [game, cap] = room.order[room.n];
   room.n++;
   room.state = 'play';
   room.seed = (Math.random() * 2147483647) | 0;
-  for (const p of room.players) { p.playing = true; p.done = false; p.score = 0; p.a = 0; p.b = 0; p.dead = false; }
+  for (const p of room.players) { p.playing = true; p.done = false; p.score = 0; p.a = 0; p.b = 0; p.dead = false; p.item = ''; p.sh = false; p.imm = 0; p.itAt = ITEM_FIRST; }
+  let card = (room.cards && room.cards[room.n - 1]) || '';
+  if (card === 'chance') { const low = lowTotal(room); if (room.players.length < 3 || room.players.every(p => !p.rp || p.total === low)) card = 'x2'; }   // 모두 같은 점수면 뜻이 없다
+  const ok = modern(room); if (!ok && card !== 'x2') card = '';
+  room.rCard = card; room.rLow = card === 'chance' ? lowTotal(room) : null; room.rCap = cap; room.rItem = room.item && ok && room.players.length > 1; room.rCut = room.sv ? svCut(room) : 0;
   castRoom(room);
-  cast(room, { t: 'round', n: room.n, of: room.order.length, game, seed: room.seed, delay: INTRO_MS, cap, wait: INTRO_MS + cap * 1000 + 2500 });
+  room.lastRound = { t: 'round', n: room.n, of: room.order.length, game, seed: room.seed, delay: INTRO_MS, cap, card, item: !!room.rItem, cut: room.rCut || undefined, low: card === 'chance' ? room.players.filter(p => p.rp && p.total === room.rLow).map(p => p.id) : undefined, wait: INTRO_MS + cap * 1000 + 2500 };
+  cast(room, room.lastRound);
   stopTimers(room);
   room.rAt = Date.now(); room.rGame = game;
   room.timer = setTimeout(() => endRound(room, true), INTRO_MS + cap * 1000 + 2500);
   room.lastSts = '';
   room.tick = setInterval(() => {
+    itemTick(room);
     const s = JSON.stringify({ t: 'sts', p: room.players.filter(p => p.playing).map(p => [p.id, p.score, p.a, p.b, p.dead ? 1 : 0]) });
     if (s === room.lastSts) return;
     room.lastSts = s;
@@ -634,7 +715,10 @@ function startRound(room) {
 function checkAllDone(room) {
   if (room.state !== 'play') return;
   const ps = room.players.filter(p => p.playing);
-  if (ps.length && ps.every(p => p.done)) endRound(room);
+  if (ps.length && ps.every(p => p.done)) return endRound(room);
+  // 서바이벌: 살아 있는 사람이 다 끝나면 유령은 4초만 더 기다린다 (시간제 게임은 유령도 거의 같이 끝난다)
+  const live = room.sv ? ps.filter(p => p.hp > 0) : [];
+  if (live.length && live.every(p => p.done) && !room.ghostT) room.ghostT = setTimeout(() => endRound(room), 4000);
 }
 function endRound(room, timedOut) {
   if (room.state !== 'play') return;
@@ -645,10 +729,12 @@ function endRound(room, timedOut) {
   let rk = 0, prev = null;
   const rows = ps.map((p, i) => {
     if (p.score !== prev) { rk = i; prev = p.score; }
-    const pts = PTS[rk] || 1;
-    p.total += pts;
+    const pts = (PTS[rk] || 1) * (room.rCard === 'x2' || (room.rCard === 'chance' && p.rp > 1 && p.total === room.rLow) ? 2 : 1);
+    p.total += pts; (p.rks || (p.rks = [])).push(rk + 1);
     return { id: p.id, score: p.score, rank: rk + 1, pts, total: p.total, tm: p.tm };
   });
+  for (const p of ps) (p.pl || (p.pl = [])).push(1 + ps.filter(q => q.total > p.total).length);   // 이 판까지의 종합 순위 (역전왕)
+  if (room.sv) survive(room, ps, rows);
   // 팀전 (청팀 · 백팀): 팀원 승점을 더한다. 인원이 다르면 적은 팀의 합을 큰 팀 인원에 맞춰 늘린다. 팀마다 가장 잘한 친구도 알려 준다
   let teams = null;
   if (room.team) {
@@ -660,13 +746,62 @@ function endRound(room, timedOut) {
       return { n: ms.length, raw, pts, total: room.tt[k], sum: ms.reduce((a, p) => a + p.score, 0), best: ms.length ? { id: ms[0].id, score: ms[0].score } : null };
     });
   }
+  if (teams) { if (teams[0].pts !== teams[1].pts) room.tw[teams[0].pts > teams[1].pts ? 0 : 1]++; teams.forEach((t, k) => { t.w = room.tw[k]; }); }
+  if (room.sv && room.players.filter(p => p.hp > 0).length <= 1) room.order.length = room.n;   // 한 명만 남으면 바로 끝
   const last = room.n >= room.order.length;
   room.state = last ? 'final' : 'result';
   if (last) notePartyStat('f');
-  room.lastResult = { t: 'result', n: room.n, of: room.order.length, rows, last, next: RESULT_MS, teams };
+  room.lastResult = { t: 'result', n: room.n, of: room.order.length, rows, last, next: RESULT_MS, teams, card: room.rCard || '', sv: !!room.sv, aw: last ? awards(room) : undefined };
   cast(room, room.lastResult);
   castRoom(room);
   if (!last) room.timer = setTimeout(() => startRound(room), RESULT_MS);
+}
+
+// 라운드 사이에 파티가 끝났을 때 (서바이벌에서 한 명만 남음): 새 라운드 없이 바로 최종 순위로
+function endParty(room) {
+  stopTimers(room); room.order.length = room.n; room.state = 'final'; notePartyStat('f');
+  room.lastResult = Object.assign({}, room.lastResult, { of: room.n, last: true, aw: awards(room) });
+  castRoom(room); cast(room, { t: 'final', aw: room.lastResult.aw });
+}
+// 서바이벌 하트: 정한 라운드 안에 한 명이 남을 수 있게 사람 · 라운드 수로 정한다
+const svHearts = (n, r) => n <= 2 ? Math.min(3, Math.ceil(r / 2)) : n === 3 ? (r <= 5 ? 2 : 3) : Math.max(1, Math.min(3, Math.round(r * n / 3 / (n - 1))));
+// 이번 판에 하트를 잃는 사람 수: 남은 라운드에 맞춰 1명 ~ 살아 있는 사람의 절반. 마지막 판은 1등만 하트를 지킨다
+function svCut(room) {
+  const hs = room.players.filter(p => p.hp > 0).map(p => p.hp), need = hs.reduce((a, b) => a + b, 0) - Math.max(0, ...hs);
+  if (room.n >= room.order.length) return Math.max(1, hs.length - 1);
+  return Math.max(1, Math.min(hs.length >> 1, Math.ceil(need / Math.max(1, room.order.length - room.n + 1))));
+}
+// 서바이벌: 뒤에서 rCut명이 하트를 잃는다. 꼴찌와 같은 점수는 함께 잃고, 그 위의 동점은 정한 수를 넘기면 봐준다. 가장 높은 점수는 잃지 않는다
+// 하트가 없으면 유령이 되어 함께 하고, 유령이 혼자 1등을 하면 한 번 부활한다 (마지막 판 빼고)
+function survive(room, ps, rows) {
+  const live = ps.filter(p => p.hp > 0), row = p => rows.find(r => r.id === p.id);
+  if (live.length >= 2) {
+    const k = room.rCut || 1, top = live[0].score, g = ps[0], ghost = !g.hp && !g.back && g.score > ps[1].score ? g : null, hit = [];
+    for (let i = live.length; i > 0 && hit.length < k;) {
+      const s = live[i - 1].score, same = live.filter(p => p.score === s);
+      if (s === top || (hit.length && hit.length + same.length > k)) break;
+      hit.push(...same); i -= same.length;
+    }
+    for (const p of hit) { p.hp--; row(p).ev = p.hp ? 'lose' : 'out'; if (!p.hp) p.oa = room.n; }
+    if (ghost && room.n < room.order.length && room.players.filter(p => p.hp > 0).length >= 2) { ghost.hp = 1; ghost.oa = 0; ghost.back = true; row(ghost).ev = 'back'; }
+  }
+  for (const r of rows) { const p = room.players.find(q => q.id === r.id); r.hp = p ? p.hp : 0; }
+}
+// 마지막 시상: 한 사람에 하나씩, 많아야 네 개 (1등은 이미 축하받으므로 다른 사람을 먼저 본다)
+function awards(room) {
+  const ps = room.players.filter(p => p.rp), out = [], has = new Set(); if (ps.length < 2) return out;
+  const place = p => 1 + ps.filter(q => q.total > p.total).length;
+  const give = (k, val, min) => {
+    const mx = Math.max(...ps.map(val)); if (mx < min) return;
+    const c = ps.filter(p => !has.has(p.id) && val(p) === mx).sort((a, b) => place(b) - place(a))[0];   // 정말 가장 많이 한 사람만. 그 사람이 이미 다른 상을 받았으면 건너뛴다
+    if (c && out.length < 4) { has.add(c.id); out.push({ k, id: c.id, n: val(c) }); }
+  };
+  if (!room.sv) give('up', p => p.pl && p.pl.length >= 3 ? Math.max(...p.pl.slice(0, -1)) - p.pl[p.pl.length - 1] : 0, 2);
+  give('prank', p => p.hits | 0, 2);
+  give('second', p => (p.rks || []).filter(r => r === 2).length, 2);
+  if (ps.length >= 5) give('steady', p => p.rks && p.rks.length >= 3 && p.rks.length === room.n && p.rks.every(r => r <= 3) ? 1 : 0, 1);
+  give('star', p => p.got | 0, 2);
+  return out;
 }
 
 // ── 협동 모험 (서버가 물리를 돌리고 30Hz로 상태를 보낸다) ──
@@ -776,7 +911,7 @@ function leave(ws) {
 const HANDLERS = {
   hello(ws, m) {
     const uid = /^[a-z0-9]{8,32}$/.test(String(m.uid)) ? String(m.uid) : '';
-    ws.user = { uid, name: cleanName(m.name), ci: ((m.ci | 0) % NCHAR + NCHAR) % NCHAR, sk: cleanSk(m.sk) };
+    ws.user = { uid, name: cleanName(m.name), ci: ((m.ci | 0) % NCHAR + NCHAR) % NCHAR, sk: cleanSk(m.sk), pv: m.pv | 0 };
     const rsk = rankSk(ws.user.sk);
     if (uid) { // 닉네임·캐릭터를 바꾸면 랭킹에도 반영
       let changed = false;
@@ -872,7 +1007,7 @@ const HANDLERS = {
     if (ws.room) leave(ws);
     if (rooms.size >= MAX_ROOMS) return send(ws, { t: 'err', msg: '방이 꽉 찼어요 (최대 ' + MAX_ROOMS + '개). 공개 방에 참가하거나 잠시 뒤에 다시 만들어 주세요.' });
     const code = mkCode(), u = ws.user || { name: '손님' };
-    const room = { code, pub: !!(m && m.pub), ep: !!(m && m.pub), title: u.name + ' 님의 방', state: 'lobby', host: 0, mode: 'coop', rounds: 5, team: false, tt: [0, 0], players: [], order: [], n: 0, seed: 0, timer: null, tick: null, sim: null, stage: 0, cticks: 0, cdeaths: 0, acc: 0, last: 0 };
+    const room = { code, pub: !!(m && m.pub), ep: !!(m && m.pub), title: u.name + ' 님의 방', state: 'lobby', host: 0, mode: 'coop', rounds: 5, team: false, sv: false, item: true, card: true, tt: [0, 0], players: [], order: [], n: 0, seed: 0, timer: null, tick: null, sim: null, stage: 0, cticks: 0, cdeaths: 0, acc: 0, last: 0 };
     rooms.set(code, room);
     ws.listing = false;
     addPlayer(room, ws);
@@ -883,7 +1018,7 @@ const HANDLERS = {
   quick(ws) {
     let best = null;
     const uid = (ws.user && ws.user.uid) || 'none';
-    for (const r of rooms.values()) if (r.pub && r.state === 'lobby' && r.players.length && r.players.length < MAX && !(r.ban && r.ban.has(uid)) && (!best || r.players.length > best.players.length)) best = r;
+    for (const r of rooms.values()) if (r.pub && r.state === 'lobby' && r.players.length && r.players.length < roomMax(r) && !(r.ban && r.ban.has(uid)) && (!best || r.players.length > best.players.length)) best = r;
     if (best) return HANDLERS.join(ws, { code: best.code });
     HANDLERS.create(ws, { pub: true });
   },
@@ -892,7 +1027,7 @@ const HANDLERS = {
     const room = rooms.get(String(m.code || '').trim().toUpperCase());
     if (!room) return send(ws, { t: 'err', msg: '그런 방이 없어요. 초대 코드를 확인해 주세요.' });
     if (room.ban && ws.user && room.ban.has(ws.user.uid || 'none')) return send(ws, { t: 'err', msg: '방장이 내보낸 방이라 다시 들어갈 수 없어요.' });
-    if (room.players.length >= MAX) return send(ws, { t: 'err', msg: '방이 가득 찼어요. (최대 12명)' });
+    if (room.players.length >= roomMax(room)) return send(ws, { t: 'err', msg: roomMax(room) < MAX ? '이 방은 ' + room.ts + ':' + room.ts + ' 팀전이라 ' + roomMax(room) + '명이 다 찼어요.' : '방이 가득 찼어요. (최대 12명)' });
     ws.listing = false;
     addPlayer(room, ws);
     if (room.state === 'coop' && room.sim) { // 협동 중에 들어오면 바로 합류
@@ -921,8 +1056,22 @@ const HANDLERS = {
     if (r >= 1 && r <= 20) room.rounds = r;
     if (m.mode === 'coop' || m.mode === 'party') room.mode = m.mode;
     if (typeof m.pub === 'boolean') { room.pub = m.pub; if (room.pub) { room.ep = true; dropSkins(room); } }
-    if (typeof m.team === 'boolean') room.team = m.team;
+    if (typeof m.team === 'boolean') { room.team = m.team; if (m.team) { room.sv = false; if (room.ts === undefined) room.ts = Math.max(2, Math.ceil(room.players.length / 2)); } }
+    if (typeof m.sv === 'boolean') { room.sv = m.sv; if (m.sv) room.team = false; }
+    if (typeof m.item === 'boolean') room.item = m.item;
+    if (typeof m.card === 'boolean') room.card = m.card;
     if (Number.isInteger(m.ct) && m.ct >= 0 && m.ct <= Coop.WORLDS.length) room.ct = m.ct;
+    if (Number.isInteger(m.ts) && (m.ts === 0 || (m.ts >= 2 && m.ts <= 6))) {
+      if (m.ts && room.players.length > m.ts * 2) return send(ws, { t: 'err', msg: '지금 ' + room.players.length + '명이라 ' + m.ts + ':' + m.ts + '는 고를 수 없어요.' });
+      room.ts = m.ts;
+    }
+    if (m.tk === 'color') room.tk = 'color';
+    if (m.tk === 'crew') { room.tk = 'crew'; if (!room.tc) room.tc = crewDefault(room); if (room.tc.length < 2) { room.tk = 'color'; room.tc = null; } crewSides(room); }
+    if (Array.isArray(m.tc) && room.tc && (m.tc[0] === 0 || m.tc[0] === 1)) { // [자리, 크루]: 반대편 크루를 고르면 서로 바꾼다
+      const k = m.tc[0], c = cleanCrew(m.tc[1]);
+      if (c) { if (room.tc[1 - k] === c) room.tc[1 - k] = room.tc[k]; room.tc[k] = c; crewSides(room); }
+    }
+    fitTeam(room);
     if (m.pool === null) room.pool = null;
     else if (Array.isArray(m.pool)) { const l = [...new Set(m.pool.map(String))].filter(g => GAME_LIST.includes(g)); if (l.length >= 2) room.pool = l.length >= GAME_LIST.length ? null : l; }
     castRoom(room);
@@ -941,16 +1090,41 @@ const HANDLERS = {
       if (!Array.isArray(it) || typeof it[0] !== 'string' || !GAME_LIST.includes(it[0])) return;
       order.push([it[0].slice(0, 20), Math.max(10, Math.min(120, it[1] | 0))]);
     }
-    if (room.team && [0, 1].some(k => !room.players.some(p => p.tm === k))) return send(ws, { t: 'err', msg: '팀전은 청팀과 백팀에 한 명 이상씩 있어야 해요. 팀을 골라 주세요!' });
-    room.order = order; room.n = 0; room.tt = [0, 0];
-    for (const p of room.players) { p.total = 0; p.rp = 0; }
+    if (room.team && room.ts && [0, 1].some(k => sideN(room, k) !== room.ts)) return send(ws, { t: 'err', msg: room.ts + ':' + room.ts + '는 양쪽에 ' + room.ts + '명씩 있어야 해요 (지금 ' + sideN(room, 0) + ':' + sideN(room, 1) + '). 인원이 안 맞으면 대기실에서 "자유"를 골라 주세요!' });
+    if (room.team && [0, 1].some(k => !sideN(room, k))) return send(ws, { t: 'err', msg: '팀전은 양쪽에 한 명 이상씩 있어야 해요. 빈자리를 눌러 팀을 옮겨 주세요!' });
+    if (room.sv && room.players.length < 2) return send(ws, { t: 'err', msg: '서바이벌은 2명부터 할 수 있어요. 초대 코드를 친구에게 보내 주세요!' });
+    if (room.sv && !modern(room)) return send(ws, { t: 'err', msg: '예전 화면을 쓰는 친구가 있어요: ' + room.players.filter(p => !(p.ws.user && p.ws.user.pv >= PROTO)).map(p => p.name).join(', ') + '. 새로고침한 뒤에 서바이벌을 시작해 주세요!' });
+    room.order = order; room.n = 0; room.tt = [0, 0]; room.tw = [0, 0];
+    const hp = room.sv ? svHearts(room.players.length, order.length) : 0;
+    if (!modern(room) && (room.item || room.card)) cast(room, { t: 'chat', sys: 1, msg: '예전 화면을 쓰는 친구가 있어서 장난 아이템과 깜짝 카드는 쉬어요. 새로고침하면 다시 나와요!' });
+    for (const p of room.players) { p.total = 0; p.rp = 0; p.hp = hp; p.oa = 0; p.back = false; p.hits = p.got = 0; p.rks = []; p.pl = []; }
+    room.cards = dealCards(room);
     notePartyStat('s');
+    for (const [k, on] of [['sv', room.sv], ['tm', room.team], ['cr', crewMode(room)], ['it', room.item], ['cd', room.card]]) if (on) stats.party.o[k]++;
     startRound(room);
   },
   // 팀전: 대기실에서 내 팀 고르기 (0 = 청팀, 1 = 백팀)
   team(ws, m) {
     const room = ws.room; if (!room || room.state !== 'lobby') return;
-    ws.player.tm = m.tm === 1 ? 1 : 0;
+    const me = ws.player, k = m.tm === 1 ? 1 : 0, host = room.host === me.id;
+    const p = Number.isInteger(m.id) && host ? room.players.find(q => q.id === m.id) : me; if (!p) return;
+    if (host && Number.isInteger(m.sw)) { // 방장: 두 사람의 자리를 맞바꾼다
+      const q = room.players.find(x => x.id === m.sw); if (q && q.tm !== p.tm) { [p.tm, q.tm] = [q.tm, p.tm]; p.want = q.want = false; }
+      return castRoom(room);
+    }
+    if (p.tm === k) p.want = false;
+    else if (sideN(room, k) < sideCap(room)) { p.tm = k; p.want = false; }
+    else { // 반대편이 꽉 찼다: 저쪽에도 옮기고 싶은 사람이 있으면 맞바꾸고, 없으면 신호를 켜 둔다
+      const q = room.players.find(x => x.tm === k && x.want);
+      if (q) { q.tm = p.tm; p.tm = k; p.want = q.want = false; } else p.want = !p.want;
+    }
+    castRoom(room);
+  },
+  // 크루전: 내 팀 크루 안에서 다음 캐릭터로 (다른 팀원과 겹치지 않게)
+  cchar(ws) {
+    const room = ws.room, p = ws.player; if (!room || room.state !== 'lobby' || !crewMode(room) || !p.csk) return;
+    const id = room.tc[p.tm], n = CREW_N.get(id) | 0, at = +p.csk.split(':')[2] || 1;
+    for (let i = 1; i < n; i++) { const sk = 'c:' + id + ':' + ((at - 1 + i) % n + 1); if (!room.players.some(q => q !== p && q.tm === p.tm && q.csk === sk)) { p.csk = sk; break; } }
     castRoom(room);
   },
   // 방장: 팀 고루 섞기
@@ -959,7 +1133,7 @@ const HANDLERS = {
     const ps = room.players.slice();
     for (let i = ps.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ps[i], ps[j]] = [ps[j], ps[i]]; }
     const k0 = Math.random() < 0.5 ? 0 : 1;
-    ps.forEach((p, i) => { p.tm = i % 2 ? 1 - k0 : k0; });
+    ps.forEach((p, i) => { p.tm = i % 2 ? 1 - k0 : k0; p.want = false; });
     castRoom(room);
   },
   st(ws, m) {
@@ -969,7 +1143,24 @@ const HANDLERS = {
   done(ws, m) {
     const room = ws.room, p = ws.player; if (!room || room.state !== 'play' || !p.playing || p.done) return;
     p.score = Math.max(0, m.s | 0); p.dead = !!m.d; p.done = true;
+    if (p.item === 'shield') { p.item = ''; send(ws, { t: 'item', k: '' }); }   // 끝나면 방패는 쓸모가 없다: 곧 다른 장난으로 바꿔 준다
     checkAllDone(room);
+  },
+  // 장난 아이템 쓰기: 방패는 나에게, 나머지는 지금 가장 점수가 높은 다른 사람에게 (팀전은 상대 팀)
+  use(ws) {
+    const room = ws.room, p = ws.player, now = Date.now(); if (!room || room.state !== 'play' || !p.playing || !p.item) return;
+    const k = p.item, t = now - room.rAt - INTRO_MS;
+    if (k === 'shield') p.sh = true;
+    else {
+      const all = itemTargets(room, p), q = all.filter(x => !(x.imm > now)).map(x => [x, Math.random()]).sort(([a, i], [b, j]) => b.score - a.score || (a.got | 0) - (b.got | 0) || i - j).map(x => x[0])[0];   // 점수가 같으면 덜 맞은 사람, 그다음은 아무나
+      if (!q) { if (!all.length) p.item = ''; return send(ws, { t: 'item', k: p.item, no: 1 }); }   // 방금 다 맞았으면 조금 뒤에 다시
+      const b = q.sh ? 1 : 0;
+      if (b) q.sh = false; else { q.imm = now + ITEM_REST; q.got = (q.got | 0) + 1; p.hits = (p.hits | 0) + 1; }
+      cast(room, { t: 'hit', from: p.id, to: q.id, k, b });
+    }
+    p.item = ''; p.itAt = t + ITEM_NEXT;
+    send(ws, { t: 'item', k: '' });
+    if (k === 'shield') cast(room, { t: 'shield', id: p.id });
   },
   in(ws, m) {
     const room = ws.room; if (!room || !room.sim) return;
@@ -997,6 +1188,12 @@ const HANDLERS = {
     send(ws, { t: 'joined', id: p.id, code: room.code, key: p.key, re: 1 });
     castRoom(room);
     sendSkins(ws, room);
+    if (room.state === 'play' && p.playing && !p.done && Number.isInteger(m.rn) && m.rn !== room.seed) {
+      const el = Date.now() - room.rAt;
+      if (el < INTRO_MS - 1000) send(ws, Object.assign({}, room.lastRound, { delay: INTRO_MS - el, wait: room.lastRound.wait - el }));   // 아직 소개 화면이면 함께 시작
+      else { p.playing = false; p.item = ''; castRoom(room); send(ws, { t: 'skip' }); return checkAllDone(room); }   // 이미 시작했으면 이번 판은 쉰다 (기다리게 하지도, 하트를 잃지도 않는다)
+    }
+    if (room.state === 'play') send(ws, { t: 'item', k: p.item || '' });
     if (room.state === 'coop' && room.sim) send(ws, cstageMsg(room));
     else if ((room.state === 'result' || room.state === 'final') && room.lastResult) send(ws, room.lastResult);
     else if (room.state === 'coopend' && room.lastCend) send(ws, room.lastCend);
@@ -1037,7 +1234,7 @@ const HANDLERS = {
     send(q.ws, { t: 'rtc', from: p.id, d: { type, sdp } });
   },
 };
-const NEED_ROOM = new Set(['team', 'shuffle', 'char', 'cfg', 'start', 'st', 'done', 'in', 'crestart', 'lobby', 'leave', 'chat', 'voice', 'rtc', 'kick']);
+const NEED_ROOM = new Set(['team', 'cchar', 'shuffle', 'char', 'cfg', 'start', 'st', 'done', 'in', 'crestart', 'use', 'lobby', 'leave', 'chat', 'voice', 'rtc', 'kick']);
 // 날짜가 바뀌면 접속 중인 모두에게 새 오늘의 도전을 알린다
 let dayNow = kday();
 setInterval(() => { const d = kday(); if (d !== dayNow) { dayNow = d; const D = daily(); saveRank(); castAll({ t: 'daily', day: D.day, game: D.game }); } }, 60000).unref();

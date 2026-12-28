@@ -2,7 +2,7 @@
 // ───────── 화면 흐름 · 혼자 하기 · 실시간 랭킹 · 멀티(협동 모험 / 대결 파티) 클라이언트 ─────────
 (function () {
   // 업데이트 직후 예전 화면(index.html)과 새 파일이 섞여 열렸으면 잠시 뒤 다시 연다 (세 번까지)
-  if (typeof Skin === 'undefined') {
+  if (typeof Skin === 'undefined' || typeof Prank === 'undefined') {
     let n = 9; try { n = +sessionStorage.getItem('pyong_reload') || 0; sessionStorage.setItem('pyong_reload', n + 1); } catch (e) { }
     if (n < 3) setTimeout(() => location.reload(), 800 + n * 2000);
     return;
@@ -26,7 +26,7 @@
   const NOSERVER = '멀티·랭킹 서버에 연결할 수 없어요. PC에서 "게임 시작.bat"으로 서버를 켠 뒤, 그 주소로 들어와 주세요.';
 
   // ── 버전·패치노트 ──
-  const VERSION = '5.1';
+  const VERSION = '5.2';
   // 오늘의 도전: 날짜(한국 시간)로 정해지는 게임 하나. 서버가 알려 주는 값이 우선, 서버가 없으면 같은 방식으로 계산
   const kday = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   function dailyGameOf(day) {
@@ -40,6 +40,13 @@
   const dailyGame = () => (dailyFromServer && dailyFromServer.day === kday() && GAME_BY_ID[dailyFromServer.game]) || dailyGameOf(kday());
   const seenNow = () => (parseFloat(Save.d.seen) || 0) >= parseFloat(VERSION);   // 이미 본 버전이 더 높아도(예전 2.2) 본 것으로
   const NOTES = [
+    { v: '5.2', date: '2026.12.28', title: '크루전 · 대결 파티 새 놀이 · 새 크루 5곳', secs: [
+      ['🚩 크루전 · 팀전 인원 맞대결', ["팀전을 2:2 · 3:3 · 4:4 · 5:5 · 6:6 맞대결로 할 수 있어요. 대기실이 양쪽으로 나뉘고, 빈자리를 누르면 팀을 옮겨요. 인원이 안 맞으면 \"자유\"를 골라요.","일반 팀전은 청팀과 백팀, 🚩 크루전은 A 크루와 B 크루로 겨뤄요. 크루전에서는 팀원이 자기 크루 캐릭터로 나오고, 목록에 없는 크루는 이름을 직접 적을 수 있어요."]],
+      ['😈 장난 아이템', ["게임 중에 아이템이 와요. 오른쪽 아래 버튼이나 C 키로 쓰면 지금 1등(팀전은 상대 팀 1등)에게 🐙 먹물 · 🔬 작아져라 · 🌀 어질어질 · 📣 응원단을 보내요. 🛡️ 방패는 장난을 한 번 막아 줘요.","먼저 탈락해도 기다리는 동안 계속 장난을 걸 수 있어요. 장난은 화면만 어지럽히고 게임 규칙은 그대로예요."]],
+      ['👑 서바이벌', ["새 대결 방식! 라운드마다 점수가 낮은 친구들이 하트를 잃고, 마지막까지 남으면 우승이에요. 몇 명이 잃는지는 라운드 시작 전에 알려 줘요.","하트가 없어지면 유령 👻이 되어 함께 해요. 유령이 혼자 1등을 하면 한 번 부활해요 (마지막 판 빼고). 끝까지 여럿이 남으면 하트, 승점 순서로 순위를 정해요."]],
+      ['🃏 깜짝 카드 · 시상', ["라운드마다 특별 규칙이 나올 수 있어요: 승점 2배 · 빨리 감기 · 꼬마 화면 · 거울 나라 · 깜깜이 · 역전 찬스. 개인전 · 팀전은 3라운드 이상이면 마지막 판이 늘 승점 2배예요.","마지막에 역전왕 · 장난왕 · 아깝상 · 꾸준왕 · 인기왕을 뽑아요. 아이템과 카드는 방장이 대기실에서 끌 수 있어요."]],
+      ['✨ 새 크루', ["새 크루 5곳 60명이 들어왔어요: 조적단 · 버블란 · 진드기 · 장지수용소 · 강씨세가. 이제 크루는 15곳, 캐릭터는 175명이에요."]],
+    ] },
     { v: '5.1', date: '2026.12.27', title: '커스텀 캐릭터 · 크루 10곳', secs: [
       ['✨ 커스텀 캐릭터', ["캐릭터 고르기가 🐾 기본 동물 · ✨ 커스텀으로 나뉘었어요. 커스텀에는 크루 10곳의 캐릭터 115명이 있고, 별 없이 바로 고를 수 있어요. 게임 · 협동 · 대결 · 랭킹에 모두 나와요.","📷 이미지 올리기: 내 그림이 바로 캐릭터가 돼요. 배경은 자동으로 지워요. 그림은 내 기기에만 저장되고, 친구 전용 방에서만 친구에게 보여요. 공개 방(공개였던 방 포함)에서는 기본 동물로 보여요.","🛠 크루 파일 만들기: 여러 명이 그려진 그림을 넣으면 한 명씩 잘라 크루 파일로 만들어 줘요. 친구에게 파일을 주면 📦 불러오기로 함께 쓸 수 있어요."]],
       ['🔧 고친 점', ["새 게임 6종(막대 잡기 · 손바닥 피하기 · 뜨거운 감자 · 색깔 글자 · 다른 하나 찾기 · 방금 그거!)의 기록이 랭킹에 오르지 않던 문제를 고쳤어요. 이미 낸 최고 기록도 랭킹에 올라가요.","대결 파티에서 점수판이 하트를 가리던 문제를 고쳤어요.","유기동 캐릭터를 발끝까지 온전한 그림으로 바꿨어요."]],
@@ -353,7 +360,7 @@
     $('#b-set').classList.toggle('hide', id === 'play'); if (id === 'play') closeSet();
     if (id === 'title') syncInstall();
     $('#snd').style.display = (id === 'play' && Play.multi) || id === 'coop' || id === 'ach' ? 'none' : 'flex';   // 업적 화면: 마지막 줄과 겹치지 않게
-    $('#cbar').classList.toggle('on', id === 'coop');
+    $('#cbar').classList.toggle('on', id === 'coop'); syncItem();
     $('#pad').classList.toggle('on', id === 'coop' && touchDev);
     if (id === 'title') syncTitle();
     syncComm();
@@ -405,7 +412,8 @@
       this.others = o.others || null; this.onOver = o.onOver || null; this.onEnd = o.onEnd || null;
       this.casual = !!o.casual; this.assist = this.casual; this.goal = o.goal || 0;   // 캐주얼: 처음 도우미가 판 내내 켜져 있다
       this.g = meta.make({ rng: mulberry32(seed), ci: o.ci, assist: this.assist });
-      this.speed = this.casual ? 0.8 : 1; this.acc = 0; this.lives = this.casual ? 3 : 1; this.bank = 0; this.rv = 0; this.reT = 0; this.seed = seed;
+      Prank.clear(o.card); this.item = !!o.item;
+      this.speed = this.casual ? 0.8 : o.speed || 1; this.acc = 0; this.lives = this.casual ? 3 : 1; this.bank = 0; this.rv = 0; this.reT = 0; this.seed = seed;
       this.frames = 0; this.capF = (o.cap || 0) * 60; this.over = false; this.overT = 0; this.why = '';
       this.started = false; this.startAt = performance.now() + (o.delay || 1500); this.lastC = 0; this.paused = false; this.goF = 0; this.goTxt = '시작!';
       // 누르면 시작 (규칙 G1): 한 번 실수하면 끝나고 가만히 있으면 금방 쓰러지는 게임은, 혼자 할 때 카운트다운 대신 내가 처음 누를 때 시작한다
@@ -454,6 +462,7 @@
       if (!this.over) {
         this.acc += this.speed;
         if (this.acc < 1) { FX.update(); return; }   // 캐주얼 0.8배속: 다섯 번에 한 번은 쉰다 (누른 건 다음 칸으로 넘어간다)
+        do {   // 빨리 감기 카드(1.25배): 네 번에 한 번은 두 칸을 간다
         this.acc -= 1;
         const inp = Input.take();
         this.g.update(inp); this.frames++;
@@ -465,6 +474,7 @@
           if (this.why !== 'dead') S.win();
           if (this.onOver) this.onOver(this.total(), this.why);
         }
+        } while (!this.over && this.acc >= 1);
       } else {
         if (this.g.dead || this.g.fin) this.g.update(NOINP);
         if (++this.overT === 80 && this.onEnd) this.onEnd(this.total(), this.why);
@@ -472,8 +482,11 @@
       FX.update();
     },
     draw(g) {
+      const now = performance.now();
+      if (this.multi) Prank.begin(g, now); else g.save();
       g.save(); this.g.draw(g, this.others ? this.others() : []); g.restore();
       FX.draw(g);
+      g.restore(); if (this.multi) Prank.over(g, now);
       g.fillStyle = 'rgba(59,42,74,.84)'; rr(g, 16, 14, 262, 74, 22); g.fill();
       txt(g, this.meta.name, 34, 35, 20, '#FFE9A8', 'left');
       const tot = this.total();
@@ -529,6 +542,7 @@
           const left = Net.rEnd ? Math.max(0, Math.ceil((Net.rEnd - performance.now()) / 1000)) : 0;
           txt(g, '다른 친구들을 기다리는 중…', 640, 400, 34, '#fff', 'center', OL);
           if (left > 0) txt(g, '늦어도 ' + left + '초 뒤에 결과가 나와요', 640, 450, 24, '#FFE9A8', 'center', OL, 6);
+          if (this.item) txt(g, '😈 장난 아이템은 계속 쓸 수 있어요!', 640, 494, 24, '#fff', 'center', OL, 6);
         }
       }
     },
@@ -553,11 +567,11 @@
   }
 
   // ───────── 서버 연결 (접속해 있는 동안 계속 유지: 랭킹·소식·방) ─────────
-  const Net = { ws: null, ok: false, fails: 0, id: 0, room: null, sts: {}, gm: {}, boards: {}, online: 0, sub: null };
+  const Net = { ws: null, ok: false, fails: 0, id: 0, room: null, sts: {}, gm: {}, boards: {}, online: 0, sub: null, item: '', fx: {}, sh: {}, card: '', aw: null };
   let mstate = '', introTimer = 0, finalTimer = 0, info = null, lastRows = null, pending = null, retryT = 0;
   function send(o) { if (Net.ws && Net.ws.readyState === 1) Net.ws.send(JSON.stringify(o)); }
   function hello() {
-    send({ t: 'hello', uid: Save.d.uid, name: Save.d.name || '손님', ci: Save.d.ci, sk: Save.d.sk || '' });
+    send({ t: 'hello', pv: 2, uid: Save.d.uid, name: Save.d.name || '손님', ci: Save.d.ci, sk: Save.d.sk || '' });
     // 서버 기록이 지워졌더라도 이 기기에 남은 최고 기록으로 랭킹을 되살린다
     const best = {}; let n = 0;
     for (const m of GAMES) { const v = bestOf(m); if (v > 0) { best[m.id] = v; n++; } }
@@ -577,7 +591,7 @@
     Net.ws = ws;
     ws.onopen = () => {
       Net.ok = true; Net.fails = 0; hello();
-      if (Net.rejoin) send(Object.assign({ t: 'rejoin' }, Net.rejoin));
+      if (Net.rejoin) send(Object.assign({ t: 'rejoin', rn: Net.rn | 0 }, Net.rejoin));
       if (Net.sub) send({ t: 'sub', board: Net.sub });
       if (screen === 'title') syncTitle();
       if (screen === 'rank') renderRank();
@@ -998,7 +1012,7 @@
     box.innerHTML = '';
     for (const r of d.list) {
       const full = r.n >= r.max, row = document.createElement('div'); row.className = 'pr';
-      row.innerHTML = '<span class="t"></span><span class="m">' + (r.mode === 'coop' ? '🤝 협동 모험' : '⚔ 대결 파티') + '</span>' +
+      row.innerHTML = '<span class="t"></span><span class="m">' + (r.mode === 'coop' ? '🤝 협동 모험' : r.tag ? '⚔ ' + esc(r.tag) : '⚔ 대결 파티') + '</span>' +
         '<span class="st' + (full ? ' full' : r.play ? ' play' : '') + '">' + (full ? '가득 참' : r.play ? '게임 중' : '대기 중') + '</span>' +
         '<span class="n">' + r.n + ' / ' + r.max + '</span><button class="btn sm sky"' + (full ? ' disabled' : '') + '>참가</button>';
       row.querySelector('.t').textContent = r.title;
@@ -1011,7 +1025,7 @@
     if (!silent) send({ t: 'leave' });
     clearTimeout(Net.rejoinT); Net.rejoin = null; Net.key = '';
     voiceLeave(true); chatHist = [];
-    Net.room = null; Net.id = 0; mstate = ''; Net.skSent = ''; Skin.clearRemote();
+    closeCPick(); moveId = 0; Net.room = null; Net.id = 0; mstate = ''; Net.skSent = ''; Skin.clearRemote();
     CV.on = false; setInp(0, 0, 0);
     $('#mscore').classList.remove('on');
     Play.stop(); BGM.play('menu'); show('title');
@@ -1085,6 +1099,11 @@
       }
       case 'round': startRound(m); break;
       case 'sts': for (const r of m.p) Net.sts[r[0]] = { s: r[1], a: r[2], b: r[3], d: r[4] }; break;
+      case 'item': gotItem(m); break;
+      case 'skip': clearTimeout(introTimer); clearTimeout(finalTimer); mstate = 'wait'; Play.stop(); $('#mscore').classList.remove('on'); show('mwait'); break;   // 끊긴 사이 시작한 라운드는 쉬고 다음 판부터
+      case 'final': clearTimeout(finalTimer); Net.aw = m.aw || null; showFinal(); break;
+      case 'hit': onHit(m); break;
+      case 'shield': Net.sh[m.id] = 1; break;
       case 'result': showRoundResult(m); break;
       case 'cstage': coopStart(m); break;
       case 'cs': coopSnap(m); break;
@@ -1106,7 +1125,59 @@
   }
   const inviteLink = () => Net.room ? shareUrl() + '/?room=' + Net.room.code : '';
   let qrFor = '';
-  const TEAM = ['🔵 청팀', '⚪ 백팀'];   // 대결 파티 팀전
+  // 대결 파티 팀전: 일반(청팀 · 백팀) / 크루전(A 크루 · B 크루). 크루 이름은 직접 적은 것일 수 있으니 화면에 넣을 때 esc() 를 거친다
+  const TEAM = ['🔵 청팀', '⚪ 백팀'], isCrew = r => !!(r && r.team && r.tk === 'crew' && r.tc);
+  const crewOf = v => Skin.crews().find(c => c.id === v), crewNm = v => String(v)[0] === '~' ? String(v).slice(1) : (crewOf(v) || { name: '크루' }).name;
+  const tnm = k => { const r = Net.room; return isCrew(r) ? 'AB'[k] + ' ' + crewNm(r.tc[k]) : TEAM[k]; };
+  const tch = k => isCrew(Net.room) ? 'AB'[k] : k ? '백' : '청';
+  const roomMax = r => r.mode === 'party' && r.team && r.ts ? r.ts * 2 : 12;
+  let moveId = 0, cpK = 0;   // 방장이 옮기려고 고른 사람 · 크루를 고르는 자리
+  // 팀전 대기실의 한쪽: 팀 이름 · 인원 · 자리. 빈자리를 누르면 그쪽으로 옮긴다. 방장은 ↔ 로 다른 사람도 옮기거나 맞바꾼다
+  function sideEl(r, k, host, slotEl) {
+    const cap = r.ts || 6, ms = r.players.filter(p => (p.tm | 0) === k).sort((a, b) => a.slot - b.slot), I = me(), crew = isCrew(r);
+    const box = document.createElement('div'); box.className = 'side t' + k + (cap <= 3 ? ' one' : '') + (cap === 2 || cap === 4 ? ' two' : '');
+    const h = document.createElement(crew && host ? 'button' : 'div'); h.className = 'sh';
+    if (crew) {
+      const c = crewOf(r.tc[k]), l = document.createElement('b'); l.className = 'ab'; l.textContent = 'AB'[k]; h.appendChild(l);
+      if (c) h.appendChild(charCanvas(c.chars[0].id, 38, 'h'));
+      const n = document.createElement('span'); n.className = 'nm'; n.textContent = crewNm(r.tc[k]); h.appendChild(n);
+      if (host) { const e = document.createElement('small'); e.textContent = '바꾸기'; h.appendChild(e); h.onclick = () => { S.click(); openCPick(k); }; }
+    } else { const n = document.createElement('span'); n.className = 'nm'; n.textContent = TEAM[k]; h.appendChild(n); }
+    const c = document.createElement('i'); c.textContent = r.ts ? ms.length + ' / ' + r.ts : ms.length + '명'; if (r.ts && ms.length === r.ts) c.className = 'ok'; h.appendChild(c);
+    box.appendChild(h);
+    const g = document.createElement('div'); g.className = 'sg'; box.appendChild(g);
+    const mv = moveId && r.players.find(p => p.id === moveId);
+    for (let i = 0; i < Math.max(cap, ms.length); i++) {
+      const p = ms[i], d = slotEl(p);
+      if (p && p.want) { const w = document.createElement('div'); w.className = 'want'; w.textContent = '↔ 바꿔요'; d.appendChild(w); }
+      if (p && host && r.players.length > 1) {
+        const b = document.createElement('button'); b.className = 'mv' + (moveId === p.id ? ' on' : ''); b.textContent = '↔'; b.title = '자리 옮기기';
+        b.onclick = e => { e.stopPropagation(); S.click(); moveId = moveId === p.id ? 0 : p.id; renderLobby(); if (moveId) toast(p.name + ' 님을 옮길 자리(반대편 친구나 빈자리)를 눌러 주세요'); };
+        d.appendChild(b);
+      }
+      if (mv && (mv.tm | 0) !== k) { // 옮길 곳 고르는 중
+        d.classList.add('to'); d.onclick = () => { S.pop(); const id = moveId; moveId = 0; send(p ? { t: 'team', id, sw: p.id } : { t: 'team', id, tm: k }); renderLobby(); };
+      } else if (!p && I && (I.tm | 0) !== k) { d.classList.add('go'); d.textContent = '이쪽으로 오기'; d.onclick = () => { S.click(); send({ t: 'team', tm: k }); }; }
+      g.appendChild(d);
+    }
+    return box;
+  }
+  // 크루전: 크루 고르기 창 (목록에 없으면 이름을 직접 적는다)
+  function openCPick(k) {
+    const r = Net.room; if (!isCrew(r) || r.host !== Net.id) return; cpK = k;
+    $('#cp-title').textContent = '🚩 ' + 'AB'[k] + '팀 크루 고르기';
+    const box = $('#cp-grid'); box.innerHTML = '';
+    for (const c of Skin.crews()) {
+      const b = document.createElement('button'), at = r.tc.indexOf(c.id); b.className = 'btn sm' + (at === k ? ' on' : '');
+      b.appendChild(charCanvas(c.chars[0].id, 54, 'h')); const n = document.createElement('span'); n.textContent = c.name + (at === 1 - k ? ' (' + 'AB'[1 - k] + '팀)' : ''); b.appendChild(n);
+      b.onclick = () => { S.click(); send({ t: 'cfg', tc: [k, c.id] }); closeCPick(); };
+      box.appendChild(b);
+    }
+    const v = r.tc[k]; $('#cp-in').value = v[0] === '~' ? v.slice(1) : '';
+    $('#cpick').classList.add('on');
+  }
+  function closeCPick() { $('#cpick').classList.remove('on'); }
+  function cpickOwn() { const v = $('#cp-in').value.trim(); if (!v) return toast('크루 이름을 적어 주세요!'); send({ t: 'cfg', tc: [cpK, '~' + v] }); closeCPick(); }
   function renderLobby() {
     const r = Net.room; if (!r) return;
     loadInfo();
@@ -1116,18 +1187,17 @@
     kind.textContent = (r.pub ? '🌐 공개 방' : '🔒 친구 전용') + (host ? ' · 눌러서 바꾸기' : '');
     kind.className = (r.pub ? '' : 'priv') + (host ? ' host' : '');
     kind.onclick = host ? () => { S.click(); send({ t: 'cfg', pub: !r.pub }); } : null;
-    $('#l-count').textContent = r.players.length + ' / 12명';
+    $('#l-count').textContent = r.players.length + ' / ' + roomMax(r) + '명';
     const full = inviteLink();
     $('#share').textContent = full.replace(/^https?:\/\//, '').replace('?room=', '\u200b?room=');   // 줄이 넘치면 코드 앞에서 끊는다
     if (qrFor !== full && typeof qrcode === 'function') {
       try { const q = qrcode(0, 'M'); q.addData(full); q.make(); $('#qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); qrFor = full; } catch (e) { }
     }
     const slots = $('#slots'); slots.innerHTML = '';
-    for (let i = 0; i < 12; i++) {
-      const p = r.players.find(q => q.slot === i), d = document.createElement('div');
+    const slotEl = p => {
+      const d = document.createElement('div');
       if (p) {
         d.className = 'slot in' + (p.id === Net.id ? ' me' : '') + (p.away ? ' away' : '') + (team ? ' t' + (p.tm | 0) : '');
-        if (team) { const b = document.createElement('div'); b.className = 'tmb t' + (p.tm | 0); b.textContent = p.tm ? '백팀' : '청팀'; d.appendChild(b); }
         if (p.away) { const a = document.createElement('div'); a.className = 'aw'; a.textContent = '연결 끊김…'; d.appendChild(a); }
         if (host && p.id !== Net.id) {
           const k = document.createElement('button'); k.className = 'kick'; k.textContent = '✕'; k.title = '내보내기';
@@ -1136,12 +1206,17 @@
         }
         if (p.id === r.host) { const c = document.createElement('div'); c.className = 'crown'; c.textContent = '👑'; d.appendChild(c); }
         d.appendChild(charCanvas(pci(p), 100, p.id === Net.id ? 'h' : 'n', 1.16));
-        const n = document.createElement('div'); n.textContent = p.name; d.appendChild(n);
+        const n = document.createElement('div'); n.className = 'pn'; n.textContent = p.name; d.appendChild(n);
         if (p.voice) { const v = document.createElement('div'); v.className = 'mic'; v.textContent = '🎤'; d.appendChild(v); }
-        if (p.id === Net.id) { const t = document.createElement('div'); t.className = 'tap'; t.textContent = '눌러서 바꾸기'; d.appendChild(t); d.onclick = () => { S.pop(); if (Save.d.sk) toast('✨ 커스텀 캐릭터를 쓰는 중이에요 · 처음 화면 → 캐릭터에서 바꿀 수 있어요'); else send({ t: 'char', ci: p.ci + 1 }); }; }
+        if (p.id === Net.id) { const t = document.createElement('div'); t.className = 'tap'; t.textContent = '눌러서 바꾸기'; d.appendChild(t); d.onclick = () => { S.pop(); if (isCrew(r) && crewOf(r.tc[p.tm | 0])) send({ t: 'cchar' }); else if (Save.d.sk) toast('✨ 커스텀 캐릭터를 쓰는 중이에요 · 처음 화면 → 캐릭터에서 바꿀 수 있어요'); else send({ t: 'char', ci: p.ci + 1 }); }; }
       } else { d.className = 'slot'; d.textContent = '빈자리'; }
-      slots.appendChild(d);
-    }
+      return d;
+    };
+    if (!team || !r.players.some(p => p.id === moveId)) moveId = 0;
+    slots.classList.toggle('duo', team);
+    if (!team) for (let i = 0; i < 12; i++) slots.appendChild(slotEl(r.players.find(q => q.slot === i)));
+    else [0, 1].forEach(k => slots.appendChild(sideEl(r, k, host, slotEl)));
+    if (team) { const v = document.createElement('div'); v.className = 'vs'; v.textContent = 'VS'; slots.insertBefore(v, slots.lastChild); }
     slots.classList.toggle('tm', !coop); slots.classList.toggle('ct', coop);
     const lt = $('#l-teams'); lt.classList.toggle('on', true); lt.classList.toggle('ct', coop); lt.innerHTML = '';
     const ct = r.ct | 0, cth = Save.d.cth || {};
@@ -1152,14 +1227,19 @@
     }
     if (!coop) {
       const btn = (label, on, fn, dis) => { const b = document.createElement('button'); b.className = 'btn sm' + (on ? ' on' : ''); b.textContent = label; b.disabled = !!dis; if (fn) b.onclick = () => { S.click(); fn(); }; lt.appendChild(b); };
-      for (const [v, label] of [[false, '👤 개인전'], [true, '🔵⚪ 팀전']]) btn(label, team === v, host ? () => send({ t: 'cfg', team: v }) : null, !host && team !== v);
+      const kindNow = r.sv ? 'sv' : team ? 'team' : 'solo';
+      for (const [k, label, cfg] of [['solo', '👤 개인전', { team: false, sv: false }], ['team', '🔵⚪ 팀전', { team: true }], ['sv', '👑 서바이벌', { sv: true }]]) btn(label, kindNow === k, host ? () => send(Object.assign({ t: 'cfg' }, cfg)) : null, !host && kindNow !== k);
       const pn = r.pool ? r.pool.length : GAMES.length;
       btn('🎮 게임 ' + pn + '종' + (host ? ' · 고르기' : ''), !!r.pool, host ? openGPick : null, !host);
+      btn('😈 ' + (team ? '' : '장난 ') + '아이템 ' + (r.item ? '켜짐' : '꺼짐'), !!r.item, host ? () => send({ t: 'cfg', item: !r.item }) : null, !host && !r.item);
+      btn('🃏 ' + (team ? '' : '깜짝 ') + '카드 ' + (r.card ? '켜짐' : '꺼짐'), !!r.card, host ? () => send({ t: 'cfg', card: !r.card }) : null, !host && !r.card);
       if (host && !r.pool && Array.isArray(Save.d.ppool) && Save.d.ppool.length >= 2 && poolSent !== r.code) { poolSent = r.code; send({ t: 'cfg', pool: Save.d.ppool }); }
       if (team) {
-        const n0 = r.players.filter(p => !p.tm).length, I = r.players.find(p => p.id === Net.id);
-        const c = document.createElement('span'); c.className = 'cnt'; c.textContent = '청팀 ' + n0 + '명 · 백팀 ' + (r.players.length - n0) + '명'; lt.appendChild(c);
-        if (I) btn(I.tm ? '🔵 청팀으로 옮기기' : '⚪ 백팀으로 옮기기', false, () => send({ t: 'team', tm: I.tm ? 0 : 1 }));
+        const br = document.createElement('div'); br.className = 'br'; lt.appendChild(br);
+        const I = me(), cr = isCrew(r), ts = r.ts | 0;
+        for (const [k, label] of [['color', '🔵⚪ 일반 팀전'], ['crew', '🚩 크루전']]) if (host || cr === (k === 'crew')) btn(label, cr === (k === 'crew'), host ? () => send({ t: 'cfg', tk: k }) : null, false);
+        for (const n of [2, 3, 4, 5, 6, 0]) if (host || ts === n) btn(n ? n + ':' + n : '자유', ts === n, host ? () => send({ t: 'cfg', ts: n }) : null, host && n > 0 && r.players.length > n * 2);
+        if (I && !host && ts && r.players.filter(p => (p.tm | 0) !== (I.tm | 0)).length >= ts) btn(I.want ? '↔ 바꾸기 취소' : '↔ 팀 바꾸고 싶어요', !!I.want, () => send({ t: 'team', tm: I.tm ? 0 : 1 }));
         if (host) btn('🔀 팀 섞기', false, () => send({ t: 'shuffle' }));
       }
     }
@@ -1167,7 +1247,8 @@
     $('#l-hint').textContent = r.ep && !r.pub && String(Save.d.sk).startsWith('u:') ? '📷 공개였던 방이라 올린 그림은 친구에게 안 보여요 · 새 친구 전용 방을 만들면 보여요'
       : coop
       ? (ct ? '🤝 ' + Coop.WORLDS[ct - 1].icon + ' ' + Coop.WORLDS[ct - 1].name + ' 테마 5스테이지만 해요 · 기록은 랭킹의 테마별 최고 기록에 올라가요' : '🤝 50스테이지를 처음부터 다 깨면 협동 랭킹에 올라가요 · 짧게 하려면 테마를 골라요 (2~12명)')
-      : team ? '⚔ 팀전: 청팀 · 백팀으로 나눠 팀원 승점을 더해 겨뤄요. ' + who
+      : r.sv ? '👑 서바이벌: 점수가 낮은 친구들이 하트를 잃어요. 하트가 없으면 유령 👻, 유령이 혼자 1등 하면 한 번 부활! (2명부터)'
+      : team ? (isCrew(r) ? '🚩 크루전: 팀원이 자기 크루 캐릭터로 나와요. 내 캐릭터를 누르면 바뀌어요. ' : '⚔ 팀전: 팀원 승점을 더해 겨뤄요. 빈자리를 누르면 팀을 옮겨요. ') + (r.ts && r.players.length < r.ts * 2 ? '(' + (r.ts * 2 - r.players.length) + '명 더 필요해요)' : '')
       : '⚔ 대결 파티: 같은 미니게임을 동시에 하고 순위로 승점을 겨뤄요. ' + who;
     const mode = $('#l-mode'); mode.innerHTML = '';
     for (const [id, label] of [['coop', '🤝 협동 모험'], ['party', '⚔ 대결 파티']]) {
@@ -1177,7 +1258,7 @@
     }
     const seg = $('#l-rounds'); seg.innerHTML = '';
     if (!coop) {
-      seg.innerHTML = '<span>라운드</span>';
+      seg.innerHTML = '<span>' + (r.sv ? '최대 라운드' : '라운드') + '</span>';
       for (const n of [3, 5, 7, 10]) {
         const b = document.createElement('button'); b.className = 'btn sm' + (r.rounds === n ? ' on' : ''); b.textContent = n; b.disabled = !host && r.rounds !== n;
         if (host) b.onclick = () => { S.click(); send({ t: 'cfg', rounds: n }); };
@@ -1197,8 +1278,13 @@
   function hostStart() {
     const r = Net.room; if (!r || r.host !== Net.id) return;
     if (r.mode === 'coop') return send({ t: 'start' });
-    if (r.team && [0, 1].some(k => !r.players.some(p => (p.tm | 0) === k))) return toast('팀전은 청팀과 백팀에 한 명 이상씩 있어야 해요. 팀을 골라 주세요!');
-    closeGPick();
+    if (r.team) {
+      const n = [0, 1].map(k => r.players.filter(p => (p.tm | 0) === k).length);
+      if (r.ts && (n[0] !== r.ts || n[1] !== r.ts)) return toast(r.ts + ':' + r.ts + '는 양쪽에 ' + r.ts + '명씩 있어야 해요 (지금 ' + n[0] + ':' + n[1] + '). ' + (mstate === 'lobby' ? '인원이 안 맞으면 "자유"를 골라 주세요!' : '대기실로 돌아가 인원을 바꿔 주세요!'));
+      if (!n[0] || !n[1]) return toast('팀전은 양쪽에 한 명 이상씩 있어야 해요. 빈자리를 눌러 팀을 옮겨 주세요!');
+    }
+    if (r.sv && r.players.length < 2) return toast('서바이벌은 2명부터 할 수 있어요. 친구를 초대해 주세요!');
+    closeGPick(); closeCPick();
     const src = r.pool ? GAMES.filter(m => r.pool.includes(m.id)) : GAMES;
     if (src.length < 2) return toast('게임을 2종 이상 골라 주세요!');
     const order = []; let pool = [];
@@ -1223,16 +1309,44 @@
     }
     return out.sort((x, y) => x.slot - y.slot);
   }
+  // 장난 아이템: 받기 · 쓰기 · 맞기 (누구에게 걸리는지는 서버가 정한다)
+  function syncItem() {
+    const b = $('#itembtn'), it = ITEMS[Net.item], on = screen === 'play' && Play.multi && Play.item && mstate === 'play';
+    b.classList.toggle('on', on); b.classList.toggle('has', !!it);
+    b.innerHTML = it ? '<span>' + it.icon + '</span><small>' + it.name + (touchDev ? '' : ' · C') + '</small>' : '<span>😈</span><small>기다려요</small>';
+  }
+  function gotItem(m) {
+    const fresh = m.k && m.k !== Net.item; Net.item = ITEMS[m.k] ? m.k : ''; syncItem();
+    if (fresh) { S.coin(); const b = $('#itembtn'); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
+    else if (m.no && m.k) toast('지금은 장난을 걸 친구가 없어요. 조금 뒤에 다시!');
+  }
+  function useItem() { if (Net.item && mstate === 'play') send({ t: 'use' }); }
+  function onHit(m) {
+    const r = Net.room, now = performance.now(); if (!r || mstate !== 'play' || !ITEMS[m.k]) return;
+    const a = r.players.find(p => p.id === m.from), b = r.players.find(p => p.id === m.to), it = ITEMS[m.k]; if (!a || !b) return;
+    if (m.b) { Net.sh[b.id] = 0; Prank.say('🛡️ ' + b.name + ' 님이 ' + a.name + ' 님의 ' + it.name + ' 장난을 막았어요!', now); if (b.id === Net.id || a.id === Net.id) S.good(); return; }
+    Net.fx[b.id] = { k: m.k, until: now + Prank.WARN + Prank.DUR };
+    Prank.say('😈 ' + a.name + ' → ' + b.name + '  ' + it.icon + ' ' + it.name + '!', now);
+    if (b.id === Net.id) { if (!Play.over) Prank.add(m.k, pci(a), now); S.bad(); buzz(60); } else if (a.id === Net.id) S.pop();
+  }
   function startRound(m) {
-    Net.lastSt = '';
+    Net.lastSt = ''; Net.rn = m.seed;
     const meta = GAME_BY_ID[m.game], I = me(); if (!meta || !I) return;
     clearTimeout(introTimer); clearTimeout(finalTimer);
-    mstate = 'play'; Net.sts = {}; Net.gm = {}; CV.on = false; closeGPick();
+    mstate = 'play'; Net.sts = {}; Net.gm = {}; Net.item = ''; Net.fx = {}; Net.sh = {}; Net.card = CARDS[m.card] ? m.card : ''; CV.on = false; closeGPick(); closeCPick();
     Net.rEnd = performance.now() + (m.wait || m.delay + m.cap * 1000 + 2500);
     $('#mr-icon').textContent = meta.icon; $('#mr-icon').style.background = meta.color;
-    $('#mr-round').textContent = 'ROUND ' + m.n + ' / ' + m.of;
+    $('#mr-round').textContent = 'ROUND ' + m.n + ' / ' + m.of + (Net.room.team ? ' · ' + tnm(0) + ' vs ' + tnm(1) : '');
     $('#mr-name').textContent = meta.name; $('#mr-how').textContent = meta.how; $('#mr-ctl').textContent = meta.ctl;
+    const cd = CARDS[Net.card], cb = $('#mr-card'); cb.classList.toggle('on', !!cd);
+    if (cd) {
+      const low = Array.isArray(m.low) ? m.low.map(id => (Net.room.players.find(p => p.id === id) || {}).name).filter(Boolean) : [];
+      cb.innerHTML = '<span>' + cd.icon + '</span><div><b>깜짝 카드 · ' + cd.name + '</b><small>' + cd.how + (low.length ? ' (' + esc(low.slice(0, 3).join(' · ')) + (low.length > 3 ? ' 외 ' + (low.length - 3) + '명' : '') + ')' : '') + '</small></div>';
+    }
+    const ghost = Net.room.sv && !(I.hp | 0);
+    $('#mr-item').textContent = ghost ? (!I.bk && m.n < m.of ? '👻 유령이에요. 이번 판에서 혼자 1등을 하면 부활할 수 있어요!' : '👻 유령이에요. ' + (m.item ? '장난을 걸면서 끝까지 함께 놀아요!' : '끝까지 함께 놀아요!')) : m.cut ? '👑 이번 판은 뒤에서 ' + m.cut + '명이 하트를 잃어요!' : m.item ? '😈 장난 아이템이 오면 ' + (touchDev ? '오른쪽 아래 버튼을 눌러요' : 'C 키나 오른쪽 아래 버튼을 눌러요') : '';
     Play.start(meta, m.seed, {
+      card: Net.card, item: !!m.item, speed: Net.card === 'fast' ? 1.25 : 1,
       ci: pci(I), cap: m.cap, delay: m.delay, multi: true, label: m.n + ' / ' + m.of + ' 라운드', others: getOthers,
       onOver: (score, why) => send({ t: 'done', s: score, d: why === 'dead' ? 1 : 0 }),
     });
@@ -1242,20 +1356,21 @@
   }
   function renderScore() {
     const r = Net.room; if (!r || mstate !== 'play') return;
-    const rows = [];
+    if (Net.card === 'blind') { const h = '<div class="r me"><b>🙈 점수판은 비밀!</b></div>'; if ($('#mscore').innerHTML !== h) $('#mscore').innerHTML = h; return; }
+    const rows = [], now = performance.now();
     for (const p of r.players) {
-      const mine = p.id === Net.id, s = Net.sts[p.id];
+      const mine = p.id === Net.id, s = Net.sts[p.id], fx = Net.fx[p.id];
       if (!mine && !s) continue;
-      rows.push({ name: p.name, ci: pci(p), mine, tm: p.tm | 0, sc: mine && Play.g ? Play.g.score : (s ? s.s : 0), out: mine ? Play.over && Play.why === 'dead' : !!(s && s.d) });
+      rows.push({ tag: (r.sv ? ((p.hp | 0) ? '♥'.repeat(p.hp) : '👻') : '') + (Net.sh[p.id] ? '🛡️' : '') + (fx && now < fx.until ? ITEMS[fx.k].icon : ''), name: p.name, ci: pci(p), mine, tm: p.tm | 0, sc: mine && Play.g ? Play.g.score : (s ? s.s : 0), out: mine ? Play.over && Play.why === 'dead' : !!(s && s.d) });
     }
     rows.sort((a, b) => b.sc - a.sc);
     let head = '';
     if (r.team) {   // 팀전: 맨 위에 팀별 점수 합 (앞선 팀에 왕관)
       const sum = [0, 0]; for (const q of rows) sum[q.tm] += q.sc;
       const lead = sum[0] === sum[1] ? -1 : sum[0] > sum[1] ? 0 : 1;
-      head = [0, 1].map(k => '<div class="tr t' + k + (lead === k ? ' lead' : '') + '"><b>' + TEAM[k] + (lead === k ? ' 👑' : '') + '</b><span>' + sum[k] + '</span></div>').join('');
+      head = [0, 1].map(k => '<div class="tr t' + k + (lead === k ? ' lead' : '') + '"><b>' + esc(tnm(k)) + (lead === k ? ' 👑' : '') + '</b><span>' + sum[k] + '</span></div>').join('');
     }
-    $('#mscore').innerHTML = head + rows.map((q, i) => '<div class="r' + (q.mine ? ' me' : '') + (q.out ? ' out' : '') + (r.team ? ' t' + q.tm : '') + '"><i style="background:' + charOf(q.ci).body + '"></i><b>' + (i + 1) + '. ' + esc(q.name) + '</b><span>' + q.sc + '</span></div>').join('');
+    $('#mscore').innerHTML = head + rows.map((q, i) => '<div class="r' + (q.mine ? ' me' : '') + (q.out ? ' out' : '') + (r.team ? ' t' + q.tm : '') + '"><i style="background:' + charOf(q.ci).body + '"></i><b>' + (i + 1) + '. ' + esc(q.name) + '</b>' + (q.tag ? '<em>' + q.tag + '</em>' : '') + '<span>' + q.sc + '</span></div>').join('');
   }
   setInterval(() => {
     const now = performance.now();
@@ -1271,9 +1386,10 @@
     const r = Net.room; if (!r) return;
     clearTimeout(introTimer);
     mstate = 'result'; Play.freeze(); $('#mscore').classList.remove('on');
-    lastRows = m.rows;
+    lastRows = m.rows; Net.aw = m.aw || null; Net.item = ''; syncItem();
+    const sv = !!m.sv, cd = CARDS[m.card];
     const meta = Play.meta || GAMES[0];
-    $('#mres-title').textContent = 'ROUND ' + m.n + ' / ' + m.of + ' · ' + meta.name + ' 결과';
+    $('#mres-title').textContent = 'ROUND ' + m.n + ' / ' + m.of + ' · ' + meta.name + ' 결과' + (cd ? ' · ' + cd.icon + ' ' + cd.name : '');
     const by = id => r.players.find(p => p.id === id), tms = m.teams;
     const tb = $('#mres-teams'); tb.classList.toggle('on', !!tms); tb.innerHTML = '';
     $('#mres-tab').classList.toggle('cmp', !!tms && m.rows.length > 8);
@@ -1281,13 +1397,13 @@
     if (tms) {   // 팀전: 이번 판 팀 승점 합 · 누적 합계 · 팀마다 가장 잘한 친구
       tw = tms[0].pts === tms[1].pts ? -1 : tms[0].pts > tms[1].pts ? 0 : 1;
       tb.innerHTML = [0, 1].map(k => { const t = tms[k], b = t.best && by(t.best.id);
-        return '<div class="tcard t' + k + (tw === k ? ' win' : '') + '"><div class="h"><b>' + TEAM[k] + '</b><span>' + (tw === k ? '👑 이번 판 승리' : tw < 0 ? '🤝 비김' : '') + '</span></div>' +
-          '<div class="big">+' + t.pts + '점 <small>· 합계 ' + t.total + '점</small></div>' +
+        return '<div class="tcard t' + k + (tw === k ? ' win' : '') + '"><div class="h"><b>' + esc(tnm(k)) + '</b><span>' + (tw === k ? '👑 이번 판 승리' : tw < 0 ? '🤝 비김' : '') + '</span></div>' +
+          '<div class="big">+' + t.pts + '점 <small>· 합계 ' + t.total + '점 · ' + (t.w | 0) + '승</small></div>' +
           '<div class="sm">게임 점수 합 ' + t.sum + meta.unit + ' · ' + t.n + '명' + (t.pts !== t.raw ? ' (인원 보정)' : '') + '</div>' +
           '<div>⭐ 에이스 ' + (b ? esc(b.name) + ' ' + t.best.score + meta.unit : '-') + '</div></div>'; }).join('');
     }
-    $('#mres-tab').innerHTML = '<div class="hd"><span>순위</span><span>이름</span><span>기록</span><span>승점</span><span>합계</span></div>' +
-      m.rows.map(q => { const p = by(q.id); if (!p) return ''; return '<div class="r' + (q.id === Net.id ? ' me' : '') + '"><span class="rk">' + q.rank + '등</span><span class="n"><i style="background:' + charOf(pci(p)).body + '"></i>' + (tms ? '<span class="tg t' + (q.tm | 0) + '">' + (q.tm ? '백' : '청') + '</span>' : '') + esc(p.name) + '</span><span class="sc">' + q.score + meta.unit + '</span><span class="pt">+' + q.pts + '</span><span class="tt">' + q.total + '점</span></div>'; }).join('');
+    $('#mres-tab').innerHTML = '<div class="hd"><span>순위</span><span>이름</span><span>기록</span>' + (sv ? '<span class="hv">서바이벌</span>' : '<span>승점</span><span>합계</span>') + '</div>' +
+      m.rows.map(q => { const p = by(q.id); if (!p) return ''; return '<div class="r' + (q.id === Net.id ? ' me' : '') + '"><span class="rk">' + q.rank + '등</span><span class="n"><i style="background:' + charOf(pci(p)).body + '"></i>' + (tms ? '<span class="tg t' + (q.tm | 0) + '">' + tch(q.tm | 0) + '</span>' : '') + esc(p.name) + '</span><span class="sc">' + q.score + meta.unit + '</span>' + (sv ? '<span class="hv ' + (q.ev || '') + '">' + ({ lose: '하트 -1 ', out: '탈락! ', back: '부활! ' }[q.ev] || '') + (q.hp ? '♥'.repeat(q.hp) : '👻') + '</span>' : '<span class="pt">+' + q.pts + '</span><span class="tt">' + q.total + '점</span>') + '</div>'; }).join('');
     $('#mres-next').textContent = m.last ? '잠시 후 최종 순위 발표!' : '잠시 후 다음 라운드가 시작돼요';
     const mine = m.rows.find(q => q.id === Net.id);
     if (tms ? mine && (mine.tm | 0) === tw : mine && mine.rank === 1) S.fanfare(); else S.win();
@@ -1298,15 +1414,16 @@
   function showFinal() {
     const r = Net.room; if (!r || !lastRows) return;
     mstate = 'final'; Play.stop(); BGM.play('menu'); S.fanfare();
-    const ps = r.players.slice().sort((a, b) => b.total - a.total);
+    const sv = !!r.sv, ord = (a, b) => (sv ? (b.hp | 0) - (a.hp | 0) || (b.oa | 0) - (a.oa | 0) : 0) || b.total - a.total, ps = r.players.slice().sort(ord);   // 서바이벌: 남은 하트 → 늦게 탈락한 순서 → 승점
+    const alive = ps.filter(p => (p.hp | 0) > 0).length, ptOf = p => sv ? ((p.hp | 0) ? '♥'.repeat(p.hp) + (alive > 1 ? ' · 승점 ' + p.total : ' 생존') : (p.oa | 0) ? p.oa + '라운드 탈락' : '유령 👻') : p.total + '점';
     const rof = r.of | 0, part = p => rof && (p.rp | 0) < rof ? ' (' + (p.rp | 0) + '/' + rof + '판)' : '';   // 중간에 들어온 친구
     const tmode = !!r.team, tt = r.tt || [0, 0], tw = tt[0] === tt[1] ? -1 : tt[0] > tt[1] ? 0 : 1;
-    $('#f-title').textContent = tmode ? (tw < 0 ? '🤝 팀전 결과: 비겼어요! 🤝' : '🏆 ' + TEAM[tw] + ' 승리! 🏆') : '🏆 최종 순위 🏆';
+    $('#f-title').textContent = tmode ? (tw < 0 ? '🤝 ' + (isCrew(r) ? '크루전' : '팀전') + ' 결과: 비겼어요! 🤝' : '🏆 ' + tnm(tw) + ' 승리! 🏆') : sv ? (alive === 1 ? '👑 ' + ps[0].name + ' 님이 끝까지 살아남았어요!' : '👑 서바이벌 결과 👑') : '🏆 최종 순위 🏆';
     $('#podium').style.display = tmode ? 'none' : ''; $('#rest').style.display = tmode ? 'none' : '';
     const tf = $('#tfinal'); tf.classList.toggle('on', tmode); tf.innerHTML = '';
     if (tmode) for (const k of [0, 1]) {   // 팀전: 두 팀 합계 · 팀원 · MVP
       const ms = ps.filter(p => (p.tm | 0) === k), d = document.createElement('div'); d.className = 'tfb t' + k + (tw === k ? ' win' : '');
-      d.innerHTML = '<div class="nm">' + TEAM[k] + (tw === k ? ' 👑' : '') + '</div><div class="sc">' + tt[k] + '점</div>';
+      d.innerHTML = '<div class="nm">' + esc(tnm(k)) + (tw === k ? ' 👑' : '') + '</div><div class="sc">' + tt[k] + '점 <small>' + ((r.tw || [])[k] | 0) + '승</small></div>';
       const ch = document.createElement('div'); ch.className = 'chars'; for (const p of ms.slice(0, 6)) ch.appendChild(charCanvas(pci(p), 54, tw === k || tw < 0 ? 'h' : 'n')); d.appendChild(ch);
       const li = document.createElement('div'); li.className = 'ms'; li.innerHTML = ms.map((p, i) => '<span>' + (i ? '' : '⭐MVP ') + esc(p.name) + ' ' + p.total + '점' + esc(part(p)) + '</span>').join(''); d.appendChild(li);
       tf.appendChild(d);
@@ -1318,13 +1435,15 @@
       const d = document.createElement('div'); d.className = 'pod';
       d.appendChild(charCanvas(pci(p), 110, 'h'));
       const n = document.createElement('div'); n.textContent = p.name; d.appendChild(n);
-      const pt = document.createElement('div'); pt.className = 'pts'; pt.textContent = p.total + '점' + part(p); d.appendChild(pt);
-      const st = document.createElement('div'); st.className = 'st'; st.style.height = hs[k] + 'px'; st.style.background = cols[k]; st.textContent = medal[k]; d.appendChild(st);
+      const pt = document.createElement('div'); pt.className = 'pts'; pt.textContent = ptOf(p) + (sv ? '' : part(p)); d.appendChild(pt);
+      const st = document.createElement('div'); st.className = 'st'; st.style.height = Math.round(hs[k] * (!tmode && ps.length > 6 ? 0.7 : 1)) + 'px'; st.style.background = cols[k]; st.textContent = medal[k]; d.appendChild(st);
       pod.appendChild(d);
     }
-    const rankOf = p => ps.filter(q => q.total > p.total).length + 1;
+    const rankOf = p => ps.filter(q => ord(q, p) < 0).length + 1;
+    $('#s-final').classList.toggle('many', !tmode && ps.length > 6);
+    $('#f-aw').innerHTML = (Net.aw || []).map(a => { const p = ps.find(q => q.id === a.id), w = AWARDS[a.k]; return p && w ? '<div title="' + w.how + '"><b>' + w.icon + ' ' + w.name + '</b> ' + esc(p.name) + '<small>' + w.how + '</small></div>' : ''; }).join('');
     const I = me(); if (I) { Ach.add('parties'); if (tmode ? (I.tm | 0) === tw : rankOf(I) === 1) Ach.add('wins'); if (ps.length >= 6) Ach.max('crowd', 1); Ach.check(); }
-    $('#rest').innerHTML = ps.slice(3).map(p => '<div><span>' + rankOf(p) + '등 ' + esc(p.name) + '</span><span>' + p.total + '점' + (part(p) ? '<small>' + esc(part(p)) + '</small>' : '') + '</span></div>').join('');
+    $('#rest').innerHTML = ps.slice(3).map(p => '<div><span>' + rankOf(p) + '등 ' + esc(p.name) + '</span><span>' + ptOf(p) + (!sv && part(p) ? '<small>' + esc(part(p)) + '</small>' : '') + '</span></div>').join('');
     const host = r.host === Net.id;
     $('#f-lobby').style.display = host ? 'block' : 'none'; $('#f-again').style.display = host ? 'block' : 'none'; $('#f-wait').style.display = host ? 'none' : 'block';
     for (let i = 0; i < 5; i++) FX.burst(200 + i * 220, 200, ['#FFD93B', '#FF7FA8', '#6EC6FF', '#8BE04E', '#C9A7FF'][i], 18, 10);
@@ -2891,7 +3010,10 @@
     $('#gp-n').textContent = gpSel.size + '종 골랐어요 · 라운드마다 이 중에서 무작위로 나와요 (2종 이상)';
   }
   $('#gpick').addEventListener('click', e => { if (e.target.id === 'gpick') closeGPick(); });
+  $('#cpick').addEventListener('click', e => { if (e.target.id === 'cpick') closeCPick(); });
+  $('#cp-in').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing) cpickOwn(); else if (e.key === 'Escape') closeCPick(); });
   const ACT = {
+    cpown: cpickOwn, cpclose: closeCPick,
     solo() { kbSel = false; selIdx = 0; openSelect(); }, chars: openChars, multi: openMp, rank() { openRank('total'); }, notes: openNotes, ach: openAch,
     daily() { openIntro(dailyGame()); },
     chat() { if (chatOpen) closeChat(); else openChat(); }, chatsend() { sendChat(); }, chatclose: closeChat, mic: toggleMic, micoff() { voiceLeave(false); },
@@ -2924,6 +3046,10 @@
       Save.d.ppool = pool; Save.store(); send({ t: 'cfg', pool }); closeGPick();
     },
   };
+  // 장난 버튼: 누르는 순간 바로. 게임 버튼을 누르고 있던 다른 손가락이 떼어진 것으로 여기지 않게 여기서 멈춘다
+  let itemPtr = -1;
+  $('#itembtn').addEventListener('pointerdown', e => { itemPtr = e.pointerId; e.preventDefault(); e.stopPropagation(); AU.init(); useItem(); });
+  for (const k of ['pointerup', 'pointercancel']) $('#itembtn').addEventListener(k, e => { if (e.pointerId === itemPtr) { itemPtr = -1; e.stopPropagation(); } });   // 게임을 누른 채 끌고 와서 여기서 뗀 것은 그대로 게임에 알린다
   document.addEventListener('click', e => {
     AU.init();
     const b = e.target.closest('[data-act]');
@@ -3020,6 +3146,7 @@
     }
     const dg = /^(Digit|Numpad)([1-9])$/.exec(e.code);   // 두더지 잡기처럼 칸을 직접 고르는 게임: 1~9 (숫자패드는 7 8 9 가 윗줄)
     if (dg && screen === 'play') { e.preventDefault(); if (!e.repeat) { const n = +dg[2] - 1; Input.key(dg[1] === 'Digit' ? n : (2 - Math.floor(n / 3)) * 3 + n % 3); } return; }
+    if (e.code === 'KeyC' && screen === 'play' && Play.multi) { e.preventDefault(); if (!e.repeat) useItem(); return; }
     if (!KEYS.has(e.code)) return;
     e.preventDefault();
     if (e.repeat) return;
@@ -3036,7 +3163,7 @@
     if (e.target.closest('button, input, .pb, #chatpop, #comm, #pause')) return;
     if (screen === 'play') {
       e.preventDefault(); Input.press();
-      const r = cv.getBoundingClientRect(); if (r.width > 0) Input.tap((e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H);
+      const r = cv.getBoundingClientRect(); if (r.width > 0) { const q = { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }, u = Play.multi ? Prank.unview(q.x, q.y, performance.now()) : q; Input.tap(u.x, u.y); }
     }
   });
   addEventListener('pointerup', () => Input.release());
