@@ -26,7 +26,7 @@
   const NOSERVER = '멀티·랭킹 서버에 연결할 수 없어요. PC에서 "게임 시작.bat"으로 서버를 켠 뒤, 그 주소로 들어와 주세요.';
 
   // ── 버전·패치노트 ──
-  const VERSION = '5.6.1';
+  const VERSION = '5.7';
   // 오늘의 도전: 날짜(한국 시간)로 정해지는 게임 하나. 서버가 알려 주는 값이 우선, 서버가 없으면 같은 방식으로 계산
   const kday = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   function dailyGameOf(day) {
@@ -40,6 +40,9 @@
   const dailyGame = () => (dailyFromServer && dailyFromServer.day === kday() && GAME_BY_ID[dailyFromServer.game]) || dailyGameOf(kday());
   const seenNow = () => (parseFloat(Save.d.seen) || 0) >= parseFloat(VERSION);   // 이미 본 버전이 더 높아도(예전 2.2) 본 것으로
   const NOTES = [
+    { v: '5.7', date: '2026.12.28', title: '크루 새 그림', secs: [
+      ['🎨 크루', ["아홉 크루의 캐릭터 그림을 새 그림으로 바꿨어요: 지력사무소 · 꾸한성 · 버인협회 · 어인섬 · 뚱딴지 · 홍신소 · 버컴퍼니 · 유기동 · 조적단.","버인협회에 백청미가 들어왔어요. 이제 캐릭터는 189명이에요."]]
+    ] },
     { v: '5.6', date: '2026.12.28', title: '새 크루 천타버스', secs: [
       ['✨ 새 크루', ["새 크루 「천타버스」 13명이 들어왔어요: 천양 · 김웰로 · 나나문 · 달타 · 마다옴 · 모카 · 문모모 · 빙밍 · 임하밍 · 체비 · 카푸 · 캬앙 · 플리.","캐릭터 고르기의 ✨ 커스텀과 크루전에서 고를 수 있어요. 이제 크루는 16곳, 캐릭터는 188명이에요.","뚱딴지 · 홍신소 · 원더독 · 버컴퍼니 · 올림푸스 64명은 신발 밑이 덜 잘린 그림으로 바꿨어요."]],
     ] },
